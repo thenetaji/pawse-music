@@ -135,6 +135,8 @@ export interface Player {
   skipTo(index: number): void;
   setShuffle(on: boolean): void;
   setRepeat(mode: RepeatMode): void;
+  /** Plays the current song `plays` times in all (this play included), then moves on. */
+  repeatTimes(plays: number): void;
   /** Minutes, 'endOfTrack', or null to cancel. */
   setSleepTimer(value: number | "endOfTrack" | null): void;
   setNormalize(on: boolean): void;

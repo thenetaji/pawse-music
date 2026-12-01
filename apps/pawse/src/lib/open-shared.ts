@@ -9,7 +9,7 @@ import { startEngine, yt } from "./engine";
 import { autoplayOn } from "./settings";
 import { parseSharedSong, pickMatch, type SharedSong } from "./shared-song";
 
-const tracksIn = (r: SearchResults): Track[] =>
+export const tracksIn = (r: SearchResults): Track[] =>
   (r.items ?? r.shelves.flatMap((s) => s.items)).flatMap((i) =>
     i.type === "track" ? [(({ type: _t, ...t }) => t)(i) as Track] : [],
   );

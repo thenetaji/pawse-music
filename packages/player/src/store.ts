@@ -16,6 +16,8 @@ export interface StoreState extends Queue {
   source?: QueueSource;
   shuffle: boolean;
   repeat: RepeatMode;
+  /** Repeat one for a set number of plays: how many more times the song plays after this one. */
+  repeatLeft?: number;
   sleepAt?: number | "endOfTrack";
   sleepFading: boolean;
   normalize: boolean;
@@ -48,6 +50,7 @@ export interface PlayerSnapshot {
   source?: QueueSource;
   shuffle: boolean;
   repeat: RepeatMode;
+  repeatLeft?: number;
   sleepAt?: number | "endOfTrack";
   normalize: boolean;
   error?: string;
@@ -63,6 +66,7 @@ const snapshot = (s: StoreState): PlayerSnapshot => ({
   source: s.source,
   shuffle: s.shuffle,
   repeat: s.repeat,
+  repeatLeft: s.repeatLeft,
   sleepAt: s.sleepAt,
   normalize: s.normalize,
   error: s.error,

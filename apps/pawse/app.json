@@ -123,6 +123,15 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "lfreedallen",
+    "extra": { "eas": { "projectId": "d6a0066d-e39e-4a5b-a7d3-02ae1fad253f" } },
+    "runtimeVersion": "1",
+    "updates": {
+      "url": "https://u.expo.dev/d6a0066d-e39e-4a5b-a7d3-02ae1fad253f",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": { "expo-channel-name": "production" }
     }
   }
 }

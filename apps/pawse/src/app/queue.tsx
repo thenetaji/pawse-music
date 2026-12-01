@@ -1,5 +1,10 @@
 import { artistLine, type Track } from "@pawse/music-core";
-import { player, usePlayerState, usePlayerStore } from "@pawse/player";
+import {
+  player,
+  type RepeatMode,
+  usePlayerState,
+  usePlayerStore,
+} from "@pawse/player";
 import { router } from "expo-router";
 import { memo, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -17,7 +22,7 @@ import ReorderableList, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
 
-import { showSheet } from "../components/action-sheet";
+import { askText, showSheet } from "../components/action-sheet";
 import { Artwork, TrackArt } from "../components/artwork";
 import { EqBars } from "../components/eq-bars";
 import { SwipeRow, swipedRecently } from "../components/swipe-row";
@@ -31,12 +36,7 @@ import { ShuffleGlyph } from "../features/pages/collection";
 import { hasMouse, rightClick } from "../lib/context-menu";
 import { haptic } from "../lib/haptics";
 import { useAutoplayOn, useSetting } from "../lib/settings";
-import {
-  setSmoothShuffle,
-  toggleShuffle,
-  useShuffleOn,
-  useSmoothShuffle,
-} from "../lib/smooth-queue";
+import { toggleShuffle, useShuffleOn } from "../lib/smooth-queue";
 import { display } from "../lib/type";
 
 const SLEEP = [15, 30, 45, 60, 90];
@@ -86,13 +86,67 @@ function undoLast() {
   u.revert();
 }
 
+const TIMES = [2, 3, 5];
+
+/** Repeat as a list: the whole queue, this song forever, or this song a set number of times. */
+function showRepeat(repeat: RepeatMode, left?: number) {
+  const plays = (n: number) => () => player.repeatTimes(n);
+  showSheet({
+    title: "Repeat",
+    actions: [
+      {
+        label: "Off",
+        checked: repeat === "off",
+        onPress: () => player.setRepeat("off"),
+      },
+      {
+        label: "Repeat the queue",
+        checked: repeat === "all",
+        onPress: () => player.setRepeat("all"),
+      },
+      {
+        label: "Repeat this song",
+        checked: repeat === "one" && left === undefined,
+        onPress: () => player.setRepeat("one"),
+      },
+      ...TIMES.map((n) => ({
+        label: `Play this song ${n} times`,
+        onPress: plays(n),
+      })),
+      {
+        label: "Play this song… times",
+        onPress: () =>
+          askText({
+            title: "Play this song how many times?",
+            placeholder: "4",
+            confirm: "Repeat",
+            numeric: true,
+            maxLength: 2,
+            onSubmit: (text) => {
+              const n = parseInt(text, 10);
+              if (n > 0) player.repeatTimes(n);
+            },
+          }),
+      },
+    ],
+  });
+}
+
 export default function Queue() {
-  const { queue, index, repeat, sleepAt, status, source, radio, endless } =
-    usePlayerState();
+  const {
+    queue,
+    index,
+    repeat,
+    repeatLeft,
+    sleepAt,
+    status,
+    source,
+    radio,
+    endless,
+  } = usePlayerState();
   const autoplaySetting = useAutoplayOn();
   const autoplay = radio || (endless ?? autoplaySetting);
   const shuffle = useShuffleOn();
-  const smooth = useSmoothShuffle();
   const accent = useAccent();
   const palette = useNowPalette((s) => s.palette);
   const color = useSetting<CatColor>("catColor", "orange");
@@ -155,17 +209,9 @@ export default function Queue() {
           onPress={toggleShuffle}
         />
         <Toggle
-          on={smooth}
-          accent={accent}
-          label="Smooth"
-          onPress={() => setSmoothShuffle(!smooth)}
-        />
-        <Toggle
           on={autoplay}
           accent={accent}
-          label="∞"
-          a11y={autoplay ? "Autoplay on" : "Autoplay off"}
-          narrow
+          label="Autoplay"
           onPress={() => {
             haptic.tick();
             player.setAutoplay(!autoplay);
@@ -174,12 +220,14 @@ export default function Queue() {
         <Toggle
           on={repeat !== "off"}
           accent={accent}
-          label={repeat === "one" ? "Repeat 1" : "Repeat"}
-          onPress={() =>
-            player.setRepeat(
-              repeat === "off" ? "all" : repeat === "all" ? "one" : "off",
-            )
+          label={
+            repeatLeft !== undefined
+              ? `${repeatLeft + 1}× left`
+              : repeat === "one"
+                ? "Repeat 1"
+                : "Repeat"
           }
+          onPress={() => showRepeat(repeat, repeatLeft)}
         />
         <Toggle
           on={!!sleepAt}
@@ -198,6 +246,21 @@ export default function Queue() {
                   label: `${m} minutes`,
                   onPress: () => player.setSleepTimer(m),
                 })),
+                {
+                  label: "Custom…",
+                  onPress: () =>
+                    askText({
+                      title: "Sleep after how many minutes?",
+                      placeholder: "20",
+                      confirm: "Start",
+                      numeric: true,
+                      maxLength: 3,
+                      onSubmit: (text) => {
+                        const m = parseInt(text, 10);
+                        if (m > 0) player.setSleepTimer(m);
+                      },
+                    }),
+                },
                 {
                   label: "End of this song",
                   onPress: () => player.setSleepTimer("endOfTrack"),
@@ -250,7 +313,7 @@ export default function Queue() {
             <Text style={styles.emptyText}>
               {autoplay
                 ? "Similar songs play when this one ends."
-                : "Nothing after this song. Turn on ∞ to keep playing similar songs."}
+                : "Nothing after this song. Turn on Autoplay to keep playing similar songs."}
             </Text>
           </Animated.View>
         }
@@ -456,30 +519,26 @@ function Toggle({
   accent,
   label,
   icon,
-  a11y,
-  narrow,
   onPress,
 }: {
   on: boolean;
   accent: string;
   label: string;
   icon?: React.ReactNode;
-  a11y?: string;
-  narrow?: boolean;
   onPress: () => void;
 }) {
   return (
     <PressScale
       onPress={onPress}
-      accessibilityLabel={a11y}
-      style={[
-        styles.toggle,
-        narrow && styles.narrow,
-        on ? { backgroundColor: accent } : {},
-      ]}
+      style={[styles.toggle, on ? { backgroundColor: accent } : {}]}
     >
       {icon}
-      <Text style={[styles.tText, on && styles.tOn]} numberOfLines={1}>
+      <Text
+        style={[styles.tText, on && styles.tOn]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+      >
         {label}
       </Text>
     </PressScale>
@@ -531,6 +590,8 @@ const styles = StyleSheet.create({
   },
   toggle: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 6,
     height: 42,
     borderRadius: 14,
     flexDirection: "row",
@@ -539,7 +600,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.09)",
   },
-  narrow: { flex: 0, width: 48 },
   tText: { color: "#fff", fontSize: 14, ...display("700") },
   tOn: { color: "#000" },
   sheetTitle: { color: "#fff", fontSize: 17, ...display("700"), marginTop: 4 },

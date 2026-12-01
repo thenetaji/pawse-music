@@ -419,3 +419,14 @@ Not now: music-fan extras (radio, setlists, credits, concerts, LRCLIB syncing, l
 - [x] 8. Desktop: Play, Shuffle and the like stop at 200 px instead of filling the page (search top result, albums, artists); channel banners stay short; short song lists spread evenly across columns.
 - [x] 9. Albums with music videos offered "Watch" and opened the video player; albums always play.
 - [x] 10. Desktop pictures could stay blank after loading: expo-image's fade is off on web and desktop.
+
+## Tonight (approved 2026-12-01)
+
+1. [x] First song after opening the app keeps loading while Next and Previous play at once (1.16.1: the stuck song is loaded again).
+2. [x] No press-and-hold 2× on videos (1.16.1).
+3. [x] 3× video skips frames and sound: speeds stop at 2× (1.16.1).
+4. [x] Queue chips: Shuffle cut off, "Smooth" and "∞" unclear (1.16.1: Shuffle, Autoplay, Repeat, Sleep; Smooth shuffle stays in Settings → Playback).
+5. [ ] Video playback doesn't feel as smooth as YouTube's: waiting on a screen recording to see which part.
+6. [x] Play a song a set number of times (2, 3, 5 or any) and a custom sleep timer (1.16.1).
+7. [x] Siri: play a song, play or shuffle liked songs, like this song (1.16.1).
+8. [x] Over-the-air updates with EAS Update (1.16.1). JS-only changes: `pnpm ota "message"` from apps/pawse. Native changes (modules/, targets/, plugins/, patches, native packages) need `runtimeVersion` bumped in app.json and a tagged build.

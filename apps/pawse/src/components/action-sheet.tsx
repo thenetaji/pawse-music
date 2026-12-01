@@ -91,6 +91,8 @@ export function askText(o: {
   /** Hands over an empty answer instead of the placeholder, e.g. to clear a description. */
   allowEmpty?: boolean;
   maxLength?: number;
+  /** A number pad instead of the keyboard. */
+  numeric?: boolean;
 }) {
   let text = o.initial ?? "";
   const submit = () =>
@@ -114,6 +116,7 @@ export function askText(o: {
           }}
           returnKeyType="done"
           maxLength={o.maxLength ?? 80}
+          keyboardType={o.numeric ? "number-pad" : "default"}
           selectionColor="#fff"
           style={styles.input}
         />

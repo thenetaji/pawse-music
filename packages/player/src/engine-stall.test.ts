@@ -380,3 +380,58 @@ test("a client that plays a song through is forgiven its earlier refusal", async
   await jest.advanceTimersByTimeAsync(0);
   expect(diag).not.toHaveBeenCalledWith("source-avoided", expect.anything());
 });
+
+test("a first song stuck at 0:00 with its bytes in hand is loaded again once, on the same stream", async () => {
+  const diag = jest.fn();
+  const byClient = resolver(["youtube:a", "youtube:b"]);
+  await setupPlayer({ resolver: { resolve: byClient }, onDiagnostic: diag });
+  await start("x", "y");
+  native.duration = 200;
+  const url = urlAt(0);
+  const TrackPlayer = jest.requireMock("@rntp/player").default as {
+    replaceMediaItem: jest.Mock;
+    play: jest.Mock;
+  };
+  TrackPlayer.replaceMediaItem.mockClear();
+  TrackPlayer.play.mockClear();
+  await secs(3);
+  expect(diag).toHaveBeenCalledWith("reload-stuck", "x after 3 s");
+  expect(TrackPlayer.replaceMediaItem).toHaveBeenCalledWith(
+    0,
+    expect.objectContaining({ mediaId: state().keys[state().index] }),
+  );
+  expect(TrackPlayer.play).toHaveBeenCalled();
+  expect(urlAt(0)).toBe(url);
+
+  await secs(6);
+  expect(diag.mock.calls.filter(([k]) => k === "reload-stuck")).toHaveLength(1);
+  expect(byClient).toHaveBeenCalledTimes(2);
+});
+
+test("play this song 3 times loops it twice more, then moves on; another song ends it", async () => {
+  await setupPlayer({ resolver: { resolve: resolver(["youtube:a"]) } });
+  await start("x", "y");
+  const TrackPlayer = jest.requireMock("@rntp/player").default as {
+    setRepeatMode: jest.Mock;
+  };
+  const key = () => state().keys[state().index];
+  const loop = () =>
+    rntp.__emit("event.media-item-transition", {
+      item: { mediaId: key() },
+      reason: "repeat",
+    });
+  player.repeatTimes(3);
+  expect(state()).toMatchObject({ repeat: "one", repeatLeft: 2 });
+  await loop();
+  expect(state()).toMatchObject({ repeat: "one", repeatLeft: 1 });
+  await loop();
+  expect(state()).toMatchObject({ repeat: "off", repeatLeft: undefined });
+  expect(TrackPlayer.setRepeatMode).toHaveBeenLastCalledWith("off");
+
+  player.repeatTimes(5);
+  await rntp.__emit("event.media-item-transition", {
+    item: { mediaId: state().keys[state().index + 1] },
+    reason: "auto",
+  });
+  expect(state()).toMatchObject({ repeat: "off", repeatLeft: undefined });
+});

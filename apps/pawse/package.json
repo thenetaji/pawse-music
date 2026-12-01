@@ -48,6 +48,7 @@
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.3",
     "expo-system-ui": "~57.0.4",
+    "expo-updates": "~57.0.29",
     "expo-video": "~57.0.5",
     "expo-web-browser": "~57.0.3",
     "hls.js": "1.6.15",
@@ -87,7 +88,8 @@
     "bundle:ios": "expo export --platform ios --output-dir .export-ios",
     "bundle:web": "expo export --platform web --output-dir .export-web",
     "doctor": "pnpm dlx expo-doctor",
-    "typegen": "CI=1 timeout 75 expo start --port 8097 >/dev/null 2>&1 || true"
+    "typegen": "CI=1 timeout 75 expo start --port 8097 >/dev/null 2>&1 || true",
+    "ota": "pnpm dlx eas-cli update --channel production --non-interactive --message"
   },
   "private": true,
   "license": "GPL-3.0-or-later"

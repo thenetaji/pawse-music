@@ -669,6 +669,11 @@ function entered(key: string, rearmSleep: boolean): void {
   }
   if (i !== s.index) set({ index: i });
   if (key !== currentKey) {
+    // "Play n times" belongs to the song it was set on.
+    if (currentKey !== undefined && s.repeatLeft !== undefined) {
+      set({ repeat: "off", repeatLeft: undefined });
+      if (nativeLoaded) TrackPlayer.setRepeatMode(NativeRepeat.Off);
+    }
     currentKey = key;
     playedFired = false;
     finishedFired = false;
@@ -833,6 +838,7 @@ async function start(
     done: false,
   };
   retried.clear();
+  reloaded.clear();
   failedVia.clear();
   failedStarts = 0;
   set({ failed: {} });
@@ -1060,6 +1066,11 @@ interface Watching extends Watch {
 }
 let watch: Watching | undefined;
 let sourceSeq = 0;
+/** Entries already reloaded once for sitting at 0:00 (see reloadStuck). */
+const reloaded = new Set<string>();
+// The player can sit at 0:00 on the first song after launch with its bytes in hand, or with the server's probe
+// timing out, while the same item plays at once when loaded again (Next then Previous did it by hand).
+const STUCK_RELOAD_MS = 3000;
 
 const sampleNow = (): Sample => {
   const p = TrackPlayer.getProgress() as Sample & { cached?: number };
@@ -1180,6 +1191,14 @@ function watchTick(): void {
       if (answer === "refused") w.refused = true;
     });
   }
+  if (
+    !w.midSong &&
+    w.sourceMs >= STUCK_RELOAD_MS &&
+    cur.position < 0.05 &&
+    (w.gotData || w.probe === "unreachable") &&
+    !reloaded.has(key)
+  )
+    return reloadStuck(w, key, track);
   const v = judge(w);
   if (v.kind === "weak" && !w.weakShown) {
     w.weakShown = true;
@@ -1195,6 +1214,20 @@ function watchTick(): void {
     giveUp(track, w.refused ? "refused" : "slow");
     void skipFailed(navGen, w.last.position);
   }
+}
+
+/** Loads the same stream into the player again, once per entry; the source is not blamed and keeps its turn. */
+function reloadStuck(w: Watching, key: string, track: Track): void {
+  reloaded.add(key);
+  diag("reload-stuck", `${track.id} after ${Math.round(w.songMs / 1000)} s`);
+  w.sourceMs = 0;
+  w.idleMs = 0;
+  w.gotData = false;
+  w.probe = undefined;
+  changedAt = Date.now();
+  TrackPlayer.replaceMediaItem(get().index, mediaItem(key, track));
+  TrackPlayer.play();
+  w.last = sampleNow();
 }
 
 /** Hands a source that is not delivering to onError: the next source starts at once, from the one prepared if any. */
@@ -1521,6 +1554,16 @@ function guardStop(): void {
   }, STOP_GRACE_MS);
 }
 
+/** A repeat-one loop began another play: counts it, and lets the last counted play move on. */
+function countRepeat(): void {
+  const left = get().repeatLeft;
+  if (left === undefined) return;
+  if (left > 1) return set({ repeatLeft: left - 1 });
+  set({ repeat: "off", repeatLeft: undefined });
+  TrackPlayer.setRepeatMode(NativeRepeat.Off);
+  saveQueue();
+}
+
 function endByHand(): void {
   const s = get();
   const n = Q.stepIndex(
@@ -1537,6 +1580,7 @@ function endByHand(): void {
     return;
   }
   if (s.repeat === "one" || n === s.index) {
+    if (s.repeat === "one") countRepeat();
     TrackPlayer.seekTo(0);
     TrackPlayer.play();
     return;
@@ -1675,6 +1719,7 @@ export function setupPlayer(o: SetupOptions): Promise<void> {
       changedAt = Date.now();
       entered(item.mediaId, reason === "seek" || reason === "playlistChanged");
       if (reason === "repeat") {
+        countRepeat();
         playedFired = finishedFired = false;
         emitPlayerEvent("seeked", get().tracks[get().index]);
       }
@@ -1984,8 +2029,15 @@ export const player: Player = {
     ensureAhead();
   },
   setRepeat(mode) {
-    set({ repeat: mode });
+    set({ repeat: mode, repeatLeft: undefined });
     if (nativeLoaded) TrackPlayer.setRepeatMode(NATIVE_REPEAT[mode]);
+    saveQueue();
+  },
+  repeatTimes(plays) {
+    const n = Math.round(plays);
+    if (n < 2) return player.setRepeat("off");
+    set({ repeat: "one", repeatLeft: n - 1 });
+    if (nativeLoaded) TrackPlayer.setRepeatMode(NativeRepeat.One);
     saveQueue();
   },
   setSleepTimer(value) {
@@ -2104,6 +2156,7 @@ export function __resetForTests(): void {
   streams.clear();
   inflight.clear();
   upgraded.clear();
+  reloaded.clear();
   live.clear();
   retried.clear();
   failedVia.clear();

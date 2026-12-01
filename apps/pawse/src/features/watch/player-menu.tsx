@@ -72,9 +72,10 @@ export type PlayerMenuProps = {
   onCommunity?: () => void;
 };
 
-const SPEEDS = [1, 1.25, 1.5, 2, 3];
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const SLOW = 0.25;
-const FAST = 3;
+// Above 2× iOS plays a streamed video as fast-forward: frames skip and the sound drops out.
+const FAST = 2;
 const STEP = 0.05;
 const SLEEP_MIN = [15, 30, 45, 60];
 // "Data saver" plays the tallest quality at or under this.

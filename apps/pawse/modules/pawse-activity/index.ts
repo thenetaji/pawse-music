@@ -3,11 +3,7 @@ import { NativeModule, requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 
 export type ActivityAction =
-  | "toggle"
-  | "next"
-  | "previous"
-  | "like"
-  | "dislike";
+  "toggle" | "next" | "previous" | "like" | "dislike";
 /** Classic shows a ring that fills as the song plays; time swaps it for the time left. */
 export type IslandStyle = "classic" | "time";
 
@@ -35,6 +31,12 @@ export interface ActivityState {
   glow: string | null;
 }
 
+/** What Siri or a shortcut asked Pawse to do. */
+export type SiriRequest = {
+  action: "liked" | "shuffle" | "search";
+  query?: string;
+};
+
 type Events = { onAction(event: { action: ActivityAction }): void };
 
 declare class PawseActivityNative extends NativeModule<Events> {
@@ -46,6 +48,7 @@ declare class PawseActivityNative extends NativeModule<Events> {
   squareArtwork(urls: string[], px: number): Promise<string | null>;
   setResumeAfterInterruption(on: boolean): void;
   claimAudioSession(): void;
+  takeSiriRequest(): SiriRequest | null;
   saveBackupFolder(uri: string): boolean;
   clearBackupFolder(): void;
   writeBackupFile(name: string, text: string): Promise<boolean>;
@@ -144,6 +147,15 @@ export const PawseActivity = {
       native?.claimAudioSession();
     } catch {
       // Older native build without the function.
+    }
+  },
+
+  /** Siri's latest request, once; null when there is none or the native build predates Siri. */
+  takeSiriRequest(): SiriRequest | null {
+    try {
+      return native?.takeSiriRequest() ?? null;
+    } catch {
+      return null;
     }
   },
 

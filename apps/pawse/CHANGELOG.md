@@ -2,6 +2,22 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.16.1] - 2026-12-01
+
+### Added
+- **Siri.** Say "Play a song in Pawse" and Siri asks what to play, or "Play my liked songs in Pawse", "Shuffle my liked songs in Pawse" or "Like this song in Pawse". They're in the Shortcuts app too, for the Action button or automations.
+- **Play a song a set number of times.** Repeat in the Queue now opens a list: off, the whole queue, this song forever, or this song 2, 3, 5 or any number of times, after which the queue carries on. The button counts down the plays left.
+- **Any length for the sleep timer.** Custom… asks how many minutes.
+- **Updates without a new build.** Pawse now downloads small updates by itself and uses them the next time it opens. Bigger changes still come as a new version.
+
+### Fixed
+- **The first song after opening Pawse could keep loading,** while Next and then Previous played it at once. When a song sits at 0:00 for 3 seconds, Pawse now loads it again itself.
+- **Videos at 3× skipped frames and lost their sound.** Speeds now go up to 2×.
+- **The Queue's buttons didn't fit:** Shuffle was cut off and "∞" didn't say what it did. The row is now Shuffle, Autoplay, Repeat and Sleep. Smooth shuffle is still in Settings → Playback and on playlist pages.
+
+### Removed
+- **Press and hold on a video no longer plays it at 2×.** Speed is still in the video's settings.
+
 ## [1.16.0] - 2026-11-23
 
 ### Added

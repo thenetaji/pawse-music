@@ -456,11 +456,6 @@ export function WatchSession({ id }: { id: string }) {
       () => useWatch.getState().playing,
     );
   }, [id, started]);
-  // Press and hold the picture: 2x while the finger is down, like YouTube, then back to your speed.
-  const hold2x = (on: boolean) => {
-    if (on && !useWatch.getState().playing) video.toggle();
-    video.setRate(on ? 2 : useWatch.getState().speed);
-  };
   // Closing (or the next video replacing this one) keeps your exact spot too.
   const keepRef = useRef(keepSpot);
   useEffect(() => {
@@ -870,7 +865,6 @@ export function WatchSession({ id }: { id: string }) {
           onFullscreen={toggleFs}
           fullscreen={fs}
           onZoom={setWatchFill}
-          onHold={hold2x}
           title={fs ? title : undefined}
           cc={cc.available ? cc.on : undefined}
           cues={cc.cues}

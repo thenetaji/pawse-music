@@ -33,6 +33,7 @@ import { startDiscordStatus } from "../lib/discord-status";
 import { startEngine } from "../lib/engine";
 import { startFreshFeeds } from "../lib/fresh-feeds";
 import { startSharedSongs } from "../lib/open-shared";
+import { startSiri } from "../lib/siri";
 import { lockPortrait } from "../lib/orientation";
 import { getSetting, useSetting } from "../lib/settings";
 import { checkOnLaunch } from "../lib/updates";
@@ -70,6 +71,7 @@ export default function RootLayout() {
     const stopShake = startShakeShuffle();
     const stopSorted = startSortKeeper();
     const stopShared = startSharedSongs();
+    const stopSiri = startSiri();
     // First launch: meet the cat once the persisted library has loaded.
     const onboard = () => {
       maybeShowWhatsNew();
@@ -98,6 +100,7 @@ export default function RootLayout() {
       stopShake();
       stopSorted();
       stopShared();
+      stopSiri();
       unsub();
     };
   }, []);

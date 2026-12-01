@@ -119,6 +119,18 @@ public class PawseActivityModule: Module {
 
     // expo-video turns on "mix with others" when its players go quiet, and iOS gives a mixing app
     // no Now Playing or Dynamic Island; music playing takes the session back.
+    // What Siri or a shortcut asked for (PawseSiri.swift in the app target); taken once, and only while fresh.
+    Function("takeSiriRequest") { () -> [String: String]? in
+      let key = "pawse.siri.request"
+      guard let request = UserDefaults.standard.dictionary(forKey: key) else { return nil }
+      UserDefaults.standard.removeObject(forKey: key)
+      let at = request["at"] as? Double ?? 0
+      guard Date().timeIntervalSince1970 - at < 120, let action = request["action"] as? String else { return nil }
+      var out = ["action": action]
+      if let query = request["query"] as? String { out["query"] = query }
+      return out
+    }
+
     Function("claimAudioSession") {
       let session = AVAudioSession.sharedInstance()
       var options = session.categoryOptions

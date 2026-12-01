@@ -42,11 +42,11 @@ const DOUBLE_MS = 300;
 export const SIDE = 0.35;
 // Fingers lifting just after a pinch aren't a tap.
 const PINCH_GRACE_MS = 400;
+// A press held longer than this is not a tap.
+const TAP_MAX_MS = 600;
 const SKIP_KEEP_MS = 1000;
 // A drag of this share of the picture's height goes from nothing to everything.
 const LEVEL_SPAN = 0.7;
-// Press and hold the picture this long to play at 2x, like YouTube.
-const HOLD_MS = 450;
 // A swipe down faster than this (px/s) leaves full screen, from the middle or, on a long drag, a side.
 export const LEAVE_V = 800;
 // On a side a slow drag is the volume; only a swipe this share of the height or more can leave instead.
@@ -120,8 +120,6 @@ export type ControlsProps = {
   channel?: string;
   /** Full screen only: pinch out fills the screen, pinch in fits the whole picture. Must be stable. */
   onZoom?: (fill: boolean) => void;
-  /** Press and hold: true plays at 2x until the finger lifts. Must be stable. */
-  onHold?: (on: boolean) => void;
   /** Pictures to show above the time while dragging along the bar. */
   storyboard?: Storyboard;
   /** The chapter playing now, shown by the time; tapping it opens the list of chapters. */
@@ -136,14 +134,14 @@ function tapGesture(o: {
   setShown: (f: (s: boolean) => boolean) => void;
   onTap: () => void;
   onSkip: (side: -1 | 1) => void;
-  /** A pinch or a hold is under way or just ended: its fingers aren't taps. */
+  /** A pinch or a swipe is under way or just ended: its fingers aren't taps. */
   pinching: () => boolean;
 }) {
   const last = { at: 0, side: 0, was: true, skipping: false };
   return Gesture.Tap()
     .runOnJS(true)
     .maxDistance(20)
-    .maxDuration(HOLD_MS + 150)
+    .maxDuration(TAP_MAX_MS)
     .onEnd((e, ok) => {
       if (!ok || o.pinching()) return;
       const side =
@@ -191,43 +189,21 @@ function stageGesture(
   o: Omit<Parameters<typeof tapGesture>[0], "pinching"> & {
     height: number;
     onZoom?: (fill: boolean) => void;
-    onHold?: (on: boolean) => void;
     levels?: Levels;
     onLeave?: () => void;
   },
 ) {
   const pinch = { at: 0, on: false };
-  const held = { at: 0, on: false };
   const swipe = { at: 0, on: false, side: 0, down: 0 };
   const taps = tapGesture({
     ...o,
     pinching: () =>
       pinch.on ||
-      held.on ||
       swipe.on ||
       Date.now() - pinch.at < PINCH_GRACE_MS ||
-      Date.now() - held.at < PINCH_GRACE_MS ||
       Date.now() - swipe.at < PINCH_GRACE_MS,
   });
-  const { onZoom, onHold } = o;
-  const hold = onHold
-    ? Gesture.LongPress()
-        .runOnJS(true)
-        .minDuration(HOLD_MS)
-        .maxDistance(30)
-        .onStart(() => {
-          held.on = true;
-          haptic.light();
-          onHold(true);
-        })
-        .onFinalize(() => {
-          if (!held.on) return;
-          held.on = false;
-          held.at = Date.now();
-          onHold(false);
-        })
-    : undefined;
-  const touch = hold ? Gesture.Simultaneous(hold, taps) : taps;
+  const { onZoom } = o;
   const { levels, onLeave } = o;
   // The outer thirds only: the middle is the swipe down that leaves full screen, which a side joins when it's fast.
   const drag = levels
@@ -247,7 +223,7 @@ function stageGesture(
             e.x < o.width * SIDE ? -1 : e.x > o.width * (1 - SIDE) ? 1 : 0;
         })
         .onStart(() => {
-          if (!swipe.side || held.on || pinch.on) return;
+          if (!swipe.side || pinch.on) return;
           swipe.on = levels.begin(swipe.side as -1 | 1);
         })
         .onUpdate((e) => {
@@ -268,7 +244,7 @@ function stageGesture(
           } else levels.end();
         })
     : undefined;
-  const base = drag ? Gesture.Simultaneous(drag, touch) : touch;
+  const base = drag ? Gesture.Simultaneous(drag, taps) : taps;
   if (!onZoom) return base;
   const zoom = Gesture.Pinch()
     .runOnJS(true)
@@ -293,7 +269,6 @@ export function VideoControls(p: ControlsProps) {
   const [poke, setPoke] = useState(0);
   const [skip, setSkip] = useState<{ side: -1 | 1; n: number }>();
   const [zoomNote, setZoomNote] = useState<string>();
-  const [fast, setFast] = useState(false);
   const [scrub, setScrub] = useState<number>();
   const [barW, setBarW] = useState(0);
   const [stageW, setStageW] = useState(0);
@@ -418,7 +393,7 @@ export function VideoControls(p: ControlsProps) {
   }, [p.fullscreen]);
   // Built once per layout, never per frame: a gesture rebuilt while a finger is down drops the tap (iOS, Android).
   // Two fingers are a pinch, never taps: pinching used to read as a double tap and skip.
-  const { onZoom, fullscreen, onHold } = p;
+  const { onZoom, fullscreen } = p;
   const stage = useMemo(
     () =>
       stageGesture({
@@ -444,15 +419,8 @@ export function VideoControls(p: ControlsProps) {
                 setZoomNote(fill ? "Zoomed to fill" : "Original");
               }
             : undefined,
-        onHold: onHold
-          ? (on) => {
-              setFast(on);
-              if (on) setShown(false);
-              onHold(on);
-            }
-          : undefined,
       }),
-    [stageW, stageH, levels, dur, onSeek, getTime, fullscreen, onZoom, onHold],
+    [stageW, stageH, levels, dur, onSeek, getTime, fullscreen, onZoom],
   );
   // A tick under the finger at each chapter start, like YouTube's scrubber.
   const marks = useMemo(
@@ -568,17 +536,6 @@ export function VideoControls(p: ControlsProps) {
           style={styles.zoomWrap}
         >
           <Text style={styles.zoomNote}>{zoomNote}</Text>
-        </Animated.View>
-      ) : null}
-
-      {fast ? (
-        <Animated.View
-          entering={FadeIn.duration(120)}
-          exiting={FadeOut.duration(160)}
-          pointerEvents="none"
-          style={[styles.fast, p.fullscreen && styles.fastFull]}
-        >
-          <Text style={styles.fastText}>2× ▸▸</Text>
         </Animated.View>
       ) : null}
 
@@ -1163,15 +1120,4 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: RED,
   },
-  fast: {
-    position: "absolute",
-    top: 12,
-    alignSelf: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: "rgba(0,0,0,0.6)",
-  },
-  fastFull: { top: 24 },
-  fastText: { color: "#fff", fontSize: 13.5, ...display("700") },
 });
