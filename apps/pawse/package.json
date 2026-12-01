@@ -89,7 +89,7 @@
     "bundle:web": "expo export --platform web --output-dir .export-web",
     "doctor": "pnpm dlx expo-doctor",
     "typegen": "CI=1 timeout 75 expo start --port 8097 >/dev/null 2>&1 || true",
-    "ota": "pnpm dlx eas-cli update --channel production --non-interactive --message"
+    "ota": "pnpm dlx eas-cli update --channel production --environment production --non-interactive --message"
   },
   "private": true,
   "license": "GPL-3.0-or-later"
