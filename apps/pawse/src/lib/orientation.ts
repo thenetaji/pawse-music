@@ -35,6 +35,16 @@ const SIDEWAYS = new Set([
   ScreenOrientation.Orientation.LANDSCAPE_RIGHT,
 ]);
 
+/** Whether the screen is sideways right now, asked of the system rather than taken from an event. */
+export async function isSideways(): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  try {
+    return SIDEWAYS.has(await ScreenOrientation.getOrientationAsync());
+  } catch {
+    return false;
+  }
+}
+
 /** Calls back with true when the screen turns sideways, false when it turns upright. */
 export function onTurn(cb: (sideways: boolean) => void): () => void {
   if (Platform.OS === "web") return () => {};

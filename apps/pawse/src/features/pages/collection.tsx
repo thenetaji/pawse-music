@@ -1,7 +1,7 @@
 import { bestThumbnail, type Thumbnail, type Track } from "@pawse/music-core";
 import { type PlayOptions, player, type QueueSource } from "@pawse/player";
 import { router } from "expo-router";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Platform,
@@ -150,6 +150,21 @@ export function Collection({
   const bottom = useBottomSpace();
   const palette = useArtworkPalette(bestThumbnail(thumbnails, 120));
   const [editing, setEditing] = useState(false);
+  // The spinner shows only for a pull: a background reload passed to iOS's refresh control while you
+  // scroll moves the list's top, and it snaps back as you scroll.
+  const [pulled, setPulled] = useState(false);
+  const [pullSeen, setPullSeen] = useState(false);
+  if (pulled && refreshing && !pullSeen) setPullSeen(true);
+  if (pulled && pullSeen && !refreshing) {
+    setPulled(false);
+    setPullSeen(false);
+  }
+  // A pull whose reload never starts doesn't leave the spinner turning.
+  useEffect(() => {
+    if (!pulled || pullSeen) return;
+    const t = setTimeout(() => setPulled(false), 1500);
+    return () => clearTimeout(t);
+  }, [pulled, pullSeen]);
   const canEdit = !!editableId || !!ytEdit;
   const rename = editableId
     ? (name: string) => useLibrary.getState().renamePlaylist(editableId, name)
@@ -626,8 +641,12 @@ export function Collection({
           onRefresh ? (
             <RefreshControl
               tintColor="#fff"
-              refreshing={!!refreshing}
-              onRefresh={onRefresh}
+              refreshing={pulled}
+              onRefresh={() => {
+                setPulled(true);
+                setPullSeen(false);
+                onRefresh();
+              }}
             />
           ) : undefined
         }

@@ -2,6 +2,15 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.16.2] - 2026-12-02
+
+Delivered as an over-the-air update to 1.16.1.
+
+### Fixed
+- **Scrolling a YouTube playlist kept snapping back** while Pawse refreshed it in the background. The refresh spinner now only shows when you pull down.
+- **Turning the phone upright after a full-screen video went back into full screen** for a moment, with a black screen and the video in the middle. Pawse now waits for the turn to settle.
+- **The video page flashed its wide layout** when you turned the phone upright again. Phones now keep the page laid out upright the whole time.
+
 ## [1.16.1] - 2026-12-01
 
 ### Added

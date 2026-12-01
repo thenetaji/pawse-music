@@ -94,6 +94,7 @@ import { push } from "../../lib/nav";
 import { networkKind } from "../../lib/net";
 import {
   allowRotation,
+  isSideways,
   lockLandscape,
   onTurn,
   releaseToPortrait,
@@ -186,7 +187,12 @@ function useAfter(on: boolean, ms: number) {
 /** One watch session: the video full screen over the whole app, or shrunk into the mini player while it keeps playing. */
 export function WatchSession({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const win = useWindowDimensions();
+  // A phone lays the page out upright even while full screen turns it sideways, so turning back
+  // shows the page as it was instead of a moment of the wide layout.
+  const phone = Platform.OS !== "web" && Math.min(win.width, win.height) < 600;
+  const width = phone ? Math.min(win.width, win.height) : win.width;
+  const height = phone ? Math.max(win.width, win.height) : win.height;
   const mode = useWatch((s) => s.mode);
   const seed = useWatch((s) => s.seed);
   const t = useWatch((s) => s.t);
@@ -579,7 +585,11 @@ export function WatchSession({ id }: { id: string }) {
     if (Platform.OS === "web" || mode !== "full" || fs || !started || upright)
       return;
     allowRotation();
-    const off = onTurn((sideways) => sideways && enterFs(true));
+    // The turn that just left full screen can still report sideways: wait it out, then ask the system.
+    const off = onTurn((sideways) => {
+      if (!sideways || Date.now() - fullscreenLeftAt < TURN_SETTLE_MS) return;
+      void isSideways().then((still) => still && enterFs(true));
+    });
     return () => {
       off();
       releaseToPortrait();
@@ -1539,6 +1549,7 @@ function useFullscreenPad() {
 let showingBar: ReturnType<typeof setTimeout> | undefined;
 let fullscreenLeftAt = 0;
 const SWAP_MS = 500;
+const TURN_SETTLE_MS = 1200;
 
 /** Full screen: the phone turns to landscape (iPhone then hides the status bar), the video fills
  * the black screen, and swiping down leaves, like YouTube. */
