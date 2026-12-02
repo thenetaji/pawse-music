@@ -435,3 +435,22 @@ test("play this song 3 times loops it twice more, then moves on; another song en
   });
   expect(state()).toMatchObject({ repeat: "off", repeatLeft: undefined });
 });
+
+test("a browser's interrupted play() during a skip is not a failed song", async () => {
+  const diag = jest.fn();
+  await setupPlayer({
+    resolver: { resolve: resolver(["youtube:a", "youtube:b"]) },
+    onDiagnostic: diag,
+  });
+  await start("x", "y", "z");
+  for (let i = 0; i < 4; i++)
+    await rntp.__emit("event.playback-error", {
+      code: "unknown",
+      message:
+        "The play() request was interrupted by a new load request. https://goo.gl/LdLk22",
+    });
+  await secs(1);
+  expect(diag).not.toHaveBeenCalledWith("skip-guard", expect.anything());
+  expect(state().index).toBe(0);
+  expect(urlAt(0)).toMatch("/x/youtube:a/");
+});

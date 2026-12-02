@@ -933,8 +933,12 @@ function syncNativeOrder(oldIndex: number, oldLength: number): void {
     TrackPlayer.addMediaItems(items.slice(s.index + 1));
 }
 
+// A browser's answer to a skip or pause while a song loads, not a source that failed.
+const INTERRUPTED = /play\(\) request was interrupted/i;
+
 async function onError(e: PlaybackErrorEvent): Promise<void> {
   if (e.code === "play-not-permitted") return;
+  if (INTERRUPTED.test(e.message ?? "")) return;
   const s = get();
   const key = s.keys[s.index];
   const track = s.tracks[s.index];
@@ -1750,7 +1754,9 @@ export function setupPlayer(o: SetupOptions): Promise<void> {
       (nativeState === PlaybackState.Ready ||
         nativeState === PlaybackState.Buffering);
     if (!on && wantPlay && !loading && !settling) {
-      diag("paused-by-system", nativeState);
+      // A browser reports every wait for data as a pause; only a real one is worth a log line.
+      if (nativeState !== PlaybackState.Buffering)
+        diag("paused-by-system", nativeState);
       guardStop();
     }
     // A file on the phone that went missing (cache cleanup) leaves the player idle with no error: get the song again.

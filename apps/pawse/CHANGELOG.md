@@ -2,6 +2,17 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.16.3] - 2026-12-02
+
+Delivered as an over-the-air update to 1.16.1.
+
+### Changed
+- **Softer haptics.** Taps use a gentle, rounded tap instead of a click, and saving or liking no longer buzzes twice.
+
+### Fixed
+- **Skipping quickly could stop playback** with "3 songs in a row did not start". The browser's "play() request was interrupted" when you skip mid-load no longer counts as a song failing.
+- **The diagnostics log filled with "paused-by-system"** while a song was still loading, pushing out the lines that explain a problem.
+
 ## [1.16.2] - 2026-12-02
 
 Delivered as an over-the-air update to 1.16.1.
