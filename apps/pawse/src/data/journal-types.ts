@@ -1,8 +1,9 @@
 // The listening journal: every play, never trimmed, for stats and the yearly Wrapped.
 // Shared by the recorder (journal.ts), backups and the past-plays importers.
 
-/** Where a play came from: played in Pawse, or read from another app's export. */
-export type JournalOrigin = "pawse" | "ytm-takeout" | "apple-music";
+/** Where a play came from: played in Pawse, seen in the account's YouTube history (other devices), or read from another app's export. */
+export type JournalOrigin =
+  "pawse" | "ytm-history" | "ytm-takeout" | "apple-music";
 
 export type JournalPlay = {
   /** Source track id; "" for imported plays that have none. */

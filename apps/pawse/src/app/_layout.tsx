@@ -136,6 +136,7 @@ export default function RootLayout() {
             <Stack.Screen name="settings/videos" options={modal} />
             <Stack.Screen name="settings/look" options={modal} />
             <Stack.Screen name="settings/library" options={modal} />
+            <Stack.Screen name="settings/backup" options={modal} />
             <Stack.Screen name="settings/privacy" options={modal} />
             <Stack.Screen name="settings/accounts" options={modal} />
             <Stack.Screen name="settings/about" options={modal} />
@@ -161,6 +162,14 @@ export default function RootLayout() {
             <Stack.Screen name="import" options={modal} />
             <Stack.Screen name="downloads" options={modal} />
             <Stack.Screen name="share-card" options={modal} />
+            <Stack.Screen
+              name="wrapped"
+              options={{
+                presentation: "fullScreenModal",
+                animation: "fade",
+                contentStyle: { backgroundColor: "#000" },
+              }}
+            />
             <Stack.Screen
               name="onboarding"
               options={{

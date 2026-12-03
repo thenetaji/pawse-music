@@ -1,3 +1,4 @@
+import type { Href } from "expo-router";
 import type {
   HomeFeed,
   Shelf as ShelfT,
@@ -16,6 +17,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
 import { showSheet } from "../../components/action-sheet";
@@ -50,6 +52,7 @@ import { useSessionLost } from "../../lib/session-state";
 import { autoplayOn, useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
+import { wrappedYear } from "../../lib/wrapped";
 import { refreshResources, useResource } from "../../lib/use-resource";
 import { videoColumns } from "../../lib/video-columns";
 import { useCatKind } from "../cat/alt/cat-kind";
@@ -256,6 +259,7 @@ export default function HomePage() {
       {!signedIn || sessionLost ? (
         <SignInCard accent={accent} lost={sessionLost} />
       ) : null}
+      <WrappedCard />
       {sections.map((sec) => {
         switch (sec.id) {
           case "continue":
@@ -474,6 +478,34 @@ function SignInCard({ accent, lost }: { accent: string; lost?: boolean }) {
   );
 }
 
+// December (and the first week of January): the year's Wrapped, one tap away.
+function WrappedCard() {
+  const color = useSetting<CatColor>("catColor", "orange");
+  const year = wrappedYear();
+  if (!year) return null;
+  return (
+    <PressScale
+      onPress={() => push(`/wrapped?year=${year}` as Href)}
+      style={styles.wrapped}
+    >
+      <LinearGradient
+        colors={["#5b2bd9", "#c2245a"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <Cat mood="excited" size={54} color={color} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.signTitle}>Your {year} Wrapped</Text>
+        <Text style={[styles.signSub, { color: "rgba(255,255,255,0.85)" }]}>
+          Your top songs, artists and minutes of the year.
+        </Text>
+      </View>
+      <Text style={[styles.signGo, { color: "#fff" }]}>Open</Text>
+    </PressScale>
+  );
+}
+
 // Built on the phone from your plays, likes and picks, so it works signed out too.
 function ForYou({ lead, waiting }: { lead: ShelfT[]; waiting: boolean }) {
   const fy = useForYou(lead);
@@ -669,6 +701,16 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     backgroundColor: "rgba(255,255,255,0.07)",
+  },
+  wrapped: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 20,
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 20,
+    overflow: "hidden",
   },
   signTitle: { color: "#fff", fontSize: 16, ...display("800") },
   signSub: {

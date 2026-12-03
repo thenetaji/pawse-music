@@ -30,7 +30,8 @@
       "src/**",
       "web/**",
       "build/icon.png",
-      "package.json"
+      "package.json",
+      "build/icons/**"
     ],
     "mac": {
       "category": "public.app-category.music",
@@ -47,7 +48,7 @@
       "hardenedRuntime": false
     },
     "dmg": {
-      "artifactName": "Pawse-${version}-mac.${ext}"
+      "artifactName": "Pawse-mac.${ext}"
     },
     "win": {
       "target": [
@@ -65,7 +66,7 @@
       "oneClick": true,
       "perMachine": false,
       "shortcutName": "Pawse",
-      "artifactName": "Pawse-Setup-${version}.${ext}"
+      "artifactName": "Pawse-Setup.${ext}"
     },
     "linux": {
       "target": [
@@ -92,26 +93,34 @@
         }
       ],
       "category": "Audio",
-      "icon": "build/icon.png",
+      "icon": "build/icons",
       "synopsis": "A free music and video app with a cat",
       "maintainer": "thenetaji <thenetaji@users.noreply.github.com>",
       "syncDesktopName": true,
       "executableName": "pawse"
     },
     "appImage": {
-      "artifactName": "Pawse-${version}-linux-${arch}.${ext}"
+      "artifactName": "Pawse-linux-${arch}.${ext}"
     },
     "deb": {
-      "artifactName": "Pawse-${version}-linux-${arch}.${ext}"
+      "artifactName": "Pawse-linux-${arch}.${ext}"
     },
-    "publish": null,
+    "publish": {
+      "provider": "github",
+      "owner": "thenetaji",
+      "repo": "pawse-music",
+      "releaseType": "release"
+    },
     "rpm": {
-      "artifactName": "Pawse-${version}-linux-${arch}.${ext}"
+      "artifactName": "Pawse-linux-${arch}.${ext}"
     }
   },
   "desktopName": "pawse.desktop",
   "repository": {
     "type": "git",
     "url": "https://github.com/thenetaji/pawse-music.git"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

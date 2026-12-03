@@ -10,6 +10,7 @@ import {
 import { AppState } from "react-native";
 
 import { getSetting } from "../lib/settings";
+import { wrappedPlaying } from "../lib/wrapped-soundtrack";
 import { recordEvent, recordPlay } from "./journal";
 import type { JournalPlay } from "./journal-types";
 import { onLike } from "./library";
@@ -34,7 +35,9 @@ type Current = {
 type StoreState = ReturnType<typeof usePlayerStore.getState>;
 
 const paused = () =>
-  getSetting("pauseHistory", false) || getSetting("incognito", false);
+  getSetting("pauseHistory", false) ||
+  getSetting("incognito", false) ||
+  wrappedPlaying();
 
 let stopRecorder: (() => void) | null = null;
 

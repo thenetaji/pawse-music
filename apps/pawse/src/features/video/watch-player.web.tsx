@@ -44,7 +44,9 @@ export function useWatchPlayer(
   const [video] = useState(() => {
     const v = document.createElement("video");
     v.playsInline = true;
-    v.style.cssText = "width:100%;height:100%;background:#000;display:block";
+    // Pinned to the box's edges: a percentage height alone resolves to the picture's own height, top-aligned.
+    v.style.cssText =
+      "position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block";
     return v;
   });
   useEffect(() => {
@@ -170,4 +172,6 @@ export function VideoSurface({
   return <View ref={box} style={[styles.box, style]} />;
 }
 
-const styles = StyleSheet.create({ box: { backgroundColor: "#000" } });
+const styles = StyleSheet.create({
+  box: { backgroundColor: "#000", overflow: "hidden" },
+});

@@ -30,6 +30,10 @@ type DesktopBridge = {
       end?: number;
     } | null,
   ): void;
+  /** Downloads the newest release and restarts into it; false when this build can't (a Mac). Absent before 1.17.0. */
+  updateInstall?(): Promise<boolean>;
+  /** Download progress 0..1 while updateInstall runs; returns an unsubscribe. */
+  onUpdateProgress?(cb: (p: number) => void): () => void;
 };
 
 export const desktop = (globalThis as { pawseDesktop?: DesktopBridge })

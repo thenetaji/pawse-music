@@ -14,6 +14,7 @@ import { create } from "zustand";
 import { appVersion } from "../lib/app-version";
 import { appFetch, networkStore } from "../lib/net";
 import { getSetting } from "../lib/settings";
+import { wrappedPlaying } from "../lib/wrapped-soundtrack";
 import { kv } from "./storage";
 import { vaultGet, vaultSet } from "./vault";
 
@@ -177,7 +178,9 @@ const enqueue = (item: Queued) => {
 };
 
 const off = () =>
-  getSetting("incognito", false) || getSetting("pauseHistory", false);
+  getSetting("incognito", false) ||
+  getSetting("pauseHistory", false) ||
+  wrappedPlaying();
 
 const isSong = (t: Track) =>
   (t.kind !== "video" || !!t.official) && !!t.artists[0]?.name;

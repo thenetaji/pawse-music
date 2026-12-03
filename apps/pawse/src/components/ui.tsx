@@ -20,6 +20,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { useDesktopSearch } from "../lib/desktop-search";
 import Animated, {
   Easing,
   interpolate,
@@ -146,6 +147,7 @@ export function Screen({
   tab,
   bare,
 }: ScreenProps) {
+  const desk = useDesktopSearch((s) => s.active);
   const insets = useSafeAreaInsets();
   const scroller = useRef<Animated.ScrollView>(null);
   const y = useSharedValue(0);
@@ -245,7 +247,7 @@ export function Screen({
         {/* Absolutely placed at the top of the content, so it scrolls with the page. */}
         {background}
         <View style={{ height: insets.top + 8 }} />
-        {back ? (
+        {back && !desk ? (
           <Pressable
             hitSlop={12}
             onPress={() => router.back()}

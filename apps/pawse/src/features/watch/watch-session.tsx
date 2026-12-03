@@ -23,6 +23,7 @@ import Sparkles from "lucide-react-native/icons/sparkles";
 import ThumbsDownIcon from "lucide-react-native/icons/thumbs-down";
 import ThumbsUpIcon from "lucide-react-native/icons/thumbs-up";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Svg, { Path } from "react-native-svg";
 import {
   BackHandler,
   Platform,
@@ -157,6 +158,23 @@ const msUntil = (at: number) => Math.max(0, at - Date.now());
 type Rating = "like" | "dislike" | "none";
 
 const MAX_W = 980;
+const TWO_COL_MIN = 1200;
+const SIDE_W = 400;
+const MAX_TWO_COL_W = 1600;
+
+function ChevronLeft() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M15 5l-7 7 7 7"
+        stroke="#fff"
+        strokeWidth={2.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
 // A buffer must last this long before the spinner shows.
 const SPIN_MS = 300;
 // The next video is prepared this long after this one starts, so it never competes with it.
@@ -193,12 +211,18 @@ export function WatchSession({ id }: { id: string }) {
   const phone = Platform.OS !== "web" && Math.min(win.width, win.height) < 600;
   const width = phone ? Math.min(win.width, win.height) : win.width;
   const height = phone ? Math.max(win.width, win.height) : win.height;
+  // Phones keep the video pinned at the top; wide screens scroll it with the page.
+  const pinned = width < 900;
   const mode = useWatch((s) => s.mode);
   const seed = useWatch((s) => s.seed);
   const t = useWatch((s) => s.t);
   const pref = useSetting("videoPreferred", "auto");
   const autoplay = useSetting("videoAutoplay", false);
-  const w = Math.min(width, MAX_W);
+  // Wide windows put Up next in a column beside the video, like YouTube; the video takes the rest.
+  const twoCol = !pinned && width >= TWO_COL_MIN;
+  const w = twoCol
+    ? Math.min(width - SIDE_W - 72, MAX_TWO_COL_W)
+    : Math.min(width, MAX_W);
   const detail = useResource<VideoDetail>(`video:${id}`, () => ytv.video(id));
   const [quality, setQuality] = useState<Quality>(
     typeof pref === "number" ? pref : "auto",
@@ -237,8 +261,6 @@ export function WatchSession({ id }: { id: string }) {
   const highlight = useHighlight(id);
   const focus = useFocus();
   const signedIn = useLibrary((s) => !!s.settings.cookies);
-  // Phones keep the video pinned at the top; wide screens scroll it with the page.
-  const pinned = width < 900;
   const [panel, setPanel] = useState<
     "comments" | "description" | "summary" | null
   >(null);
@@ -984,6 +1006,67 @@ export function WatchSession({ id }: { id: string }) {
     </GestureDetector>
   );
 
+  const upNextBlock = (
+    <>
+      {queued ? (
+        <View style={styles.upNext}>
+          <SectionTitle title="Queue" kicker={`${queue.length}`} />
+          {queue.map((x) => (
+            <View key={x.id} style={styles.queueRow}>
+              <View style={{ flex: 1 }}>
+                <VideoRow video={asVideo(x)} onPress={() => openWatch(x)} />
+              </View>
+              <Pressable
+                hitSlop={8}
+                onPress={() => {
+                  haptic.light();
+                  unqueueWatch(x.id);
+                }}
+                style={styles.queueRemove}
+                accessibilityLabel="Remove from the queue"
+              >
+                <CloseGlyph
+                  size={16}
+                  weight={2.6}
+                  color="rgba(255,255,255,0.85)"
+                />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {inList ? (
+        <View style={styles.upNext}>
+          <SectionTitle
+            title={inList.title}
+            kicker={`${listAt + 1} of ${inList.items.length}`}
+          />
+          {inList.items.slice(listAt + 1, listAt + 41).map((x) => (
+            <VideoRow
+              key={x.id}
+              video={asVideo(x)}
+              onPress={() => openWatch(x)}
+            />
+          ))}
+        </View>
+      ) : focus.upNext && related.length ? (
+        <View style={styles.upNext}>
+          {pinned ? (
+            related.slice(0, 16).map((r) => <VideoCard key={r.id} video={r} />)
+          ) : (
+            <>
+              <SectionTitle title="Up next" />
+              {related.slice(0, 16).map((r) => (
+                <VideoRow key={r.id} video={r} onPress={() => openWatch(r)} />
+              ))}
+            </>
+          )}
+        </View>
+      ) : null}
+    </>
+  );
+
   const details = (
     <>
       <Ambient uri={glow} />
@@ -1147,62 +1230,7 @@ export function WatchSession({ id }: { id: string }) {
         />
       ) : null}
 
-      {queued ? (
-        <View style={styles.upNext}>
-          <SectionTitle title="Queue" kicker={`${queue.length}`} />
-          {queue.map((x) => (
-            <View key={x.id} style={styles.queueRow}>
-              <View style={{ flex: 1 }}>
-                <VideoRow video={asVideo(x)} onPress={() => openWatch(x)} />
-              </View>
-              <Pressable
-                hitSlop={8}
-                onPress={() => {
-                  haptic.light();
-                  unqueueWatch(x.id);
-                }}
-                style={styles.queueRemove}
-                accessibilityLabel="Remove from the queue"
-              >
-                <CloseGlyph
-                  size={16}
-                  weight={2.6}
-                  color="rgba(255,255,255,0.85)"
-                />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {inList ? (
-        <View style={styles.upNext}>
-          <SectionTitle
-            title={inList.title}
-            kicker={`${listAt + 1} of ${inList.items.length}`}
-          />
-          {inList.items.slice(listAt + 1, listAt + 41).map((x) => (
-            <VideoRow
-              key={x.id}
-              video={asVideo(x)}
-              onPress={() => openWatch(x)}
-            />
-          ))}
-        </View>
-      ) : focus.upNext && related.length ? (
-        <View style={styles.upNext}>
-          {pinned ? (
-            related.slice(0, 16).map((r) => <VideoCard key={r.id} video={r} />)
-          ) : (
-            <>
-              <SectionTitle title="Up next" />
-              {related.slice(0, 16).map((r) => (
-                <VideoRow key={r.id} video={r} onPress={() => openWatch(r)} />
-              ))}
-            </>
-          )}
-        </View>
-      ) : null}
+      {twoCol ? null : upNextBlock}
     </>
   );
 
@@ -1253,15 +1281,31 @@ export function WatchSession({ id }: { id: string }) {
         </>
       ) : (
         <>
+          <View style={[styles.deskHead, { paddingTop: insets.top }]}>
+            <Pressable
+              accessibilityLabel="Back"
+              onPress={minimizeWatch}
+              style={styles.deskBack}
+            >
+              <ChevronLeft />
+            </Pressable>
+          </View>
           <ScrollView
-            contentContainerStyle={{
-              paddingTop: insets.top,
-              paddingBottom: insets.bottom + 40,
-              alignItems: "center",
-            }}
+            contentContainerStyle={[
+              {
+                paddingBottom: insets.bottom + 40,
+                alignItems: twoCol ? "flex-start" : "center",
+              },
+              twoCol && styles.twoCol,
+            ]}
           >
-            {stage}
-            <View style={{ width: w }}>{details}</View>
+            <View style={{ width: w }}>
+              {stage}
+              {details}
+            </View>
+            {twoCol ? (
+              <View style={{ width: SIDE_W }}>{upNextBlock}</View>
+            ) : null}
           </ScrollView>
           {sheetPanel ? (
             <View style={[styles.side, { top: insets.top }]}>{sheetPanel}</View>
@@ -1820,6 +1864,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   side: { position: "absolute", right: 0, bottom: 0, width: 420 },
+  deskHead: { height: 56, paddingHorizontal: 20, justifyContent: "center" },
+  deskBack: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  twoCol: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 24,
+    paddingHorizontal: 24,
+  },
   pill: {
     flexDirection: "row",
     alignItems: "center",

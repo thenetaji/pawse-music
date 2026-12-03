@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useDesktopSearch } from "../../lib/desktop-search";
 import Animated, {
   interpolate,
   useAnimatedScrollHandler,
@@ -1052,7 +1053,9 @@ export function confirmDelete(title: string, onYes: () => void) {
 
 export function BackButton() {
   const insets = useSafeAreaInsets();
-  if (!router.canGoBack()) return null;
+  // The desktop top bar has its own Back.
+  const desk = useDesktopSearch((s) => s.active);
+  if (desk || !router.canGoBack()) return null;
   return (
     <Pressable
       hitSlop={10}

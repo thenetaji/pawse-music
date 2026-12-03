@@ -27,6 +27,8 @@ import {
 import { relay } from "./relay.mjs";
 import { closeSandbox, sandboxRun } from "./sandbox.mjs";
 import { discordPresence } from "./discord.mjs";
+import { startUpdater } from "./updater.mjs";
+import { applyZoom, startSize } from "./zoom.mjs";
 
 const discord = discordPresence("1565595692137971722");
 
@@ -96,8 +98,7 @@ async function serveFile(pathname) {
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    ...startSize(),
     minWidth: 960,
     minHeight: 620,
     backgroundColor: "#000000",
@@ -116,6 +117,7 @@ function createWindow() {
     },
   });
   win.once("ready-to-show", () => win.show());
+  applyZoom(win);
   // Slim dark scrollbars, like the rest of the app.
   win.webContents.on("did-finish-load", () => {
     void win.webContents.insertCSS(SCROLLBARS);
@@ -200,6 +202,7 @@ else {
         throw new Error("not allowed");
       return sandboxRun(code, timeoutMs);
     });
+    startUpdater(ORIGIN);
     if (!mac) Menu.setApplicationMenu(null);
     win = createWindow();
     watchBrowserSession((cookies) =>

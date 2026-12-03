@@ -1,4 +1,5 @@
 import type { Track } from "@pawse/music-core";
+import { wrappedPlaying } from "./wrapped-soundtrack";
 import {
   POS_KEY,
   QUEUE_KEY,
@@ -96,7 +97,12 @@ export function startEngine() {
     },
     onPlayed: (track: Track, playedSec: number) => {
       const lib = useLibrary.getState();
-      if (lib.settings.pauseHistory || lib.settings.incognito) return;
+      if (
+        lib.settings.pauseHistory ||
+        lib.settings.incognito ||
+        wrappedPlaying()
+      )
+        return;
       lib.recordPlay(track);
       if (
         lib.settings.cookies &&

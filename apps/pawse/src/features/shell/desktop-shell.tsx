@@ -30,6 +30,8 @@ import {
   WatchIcon,
 } from "./icons";
 import { PlayerBar } from "./player-bar";
+import { SidebarLibrary } from "./sidebar-library";
+import { TopBar } from "./top-bar";
 
 // React Native Web adds hover to the pressable state.
 type Hover = PressableStateCallbackType & { hovered?: boolean };
@@ -52,13 +54,16 @@ export function DesktopShell() {
     <Tabs style={styles.root}>
       <View style={styles.main}>
         <Sidebar />
-        <View
-          style={styles.content}
-          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        >
-          <ContentWidth value={width}>
-            <TabSlot />
-          </ContentWidth>
+        <View style={styles.content}>
+          <TopBar />
+          <View
+            style={styles.page}
+            onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          >
+            <ContentWidth value={width}>
+              <TabSlot />
+            </ContentWidth>
+          </View>
         </View>
       </View>
       <PlayerBar />
@@ -81,13 +86,17 @@ function Sidebar() {
         <Text style={styles.wordmark}>Pawse</Text>
       </View>
       <View style={styles.nav}>
-        {NAV.filter((n) => videos || n.name !== "watch").map((n) => (
+        {NAV.filter(
+          // Search lives in the top bar.
+          (n) => n.name !== "search" && (videos || n.name !== "watch"),
+        ).map((n) => (
           <TabTrigger key={n.name} name={n.name} asChild>
             <NavItem label={n.label} Icon={n.Icon} accent={accent} />
           </TabTrigger>
         ))}
       </View>
-      <View style={styles.spacer} />
+      <View style={styles.divider} />
+      <SidebarLibrary />
       <SidebarCat />
       <Pressable
         onPress={() => router.push("/settings")}
@@ -153,11 +162,6 @@ function useDesktopKeys() {
     if (typeof document === "undefined") return;
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        router.navigate("/search");
-        return;
-      }
       if (mod && e.key === ",") {
         e.preventDefault();
         router.push("/settings");
@@ -183,6 +187,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#000" },
   main: { flex: 1, flexDirection: "row", minHeight: 0 },
   content: { flex: 1, minWidth: 0, backgroundColor: "#000" },
+  page: { flex: 1, minHeight: 0 },
   hidden: { display: "none" },
   sidebar: {
     width: 232,
@@ -192,9 +197,9 @@ const styles = StyleSheet.create({
     borderRightWidth: StyleSheet.hairlineWidth,
     borderRightColor: "rgba(255,255,255,0.08)",
   },
-  brand: { height: 64, justifyContent: "flex-end", paddingHorizontal: 12 },
+  brand: { height: 64, justifyContent: "center", paddingHorizontal: 12 },
   wordmark: { color: "#fff", fontSize: 24, ...display("800") },
-  nav: { marginTop: 18, gap: 2 },
+  nav: { marginTop: 4, gap: 2 },
   item: {
     height: 40,
     borderRadius: 10,
@@ -211,6 +216,11 @@ const styles = StyleSheet.create({
     ...display("700"),
   },
   itemLabelOn: { color: "#fff" },
-  spacer: { flex: 1 },
-  cat: { alignItems: "center", marginBottom: 8 },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    marginTop: 14,
+    marginHorizontal: 12,
+  },
+  cat: { alignItems: "center", marginVertical: 8 },
 });

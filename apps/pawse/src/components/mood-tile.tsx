@@ -71,11 +71,14 @@ export function MoodTile({
   params,
   color,
   index,
+  tall,
 }: {
   title: string;
   params: string;
   color?: string;
   index: number;
+  /** Wide screens: a card with room for its covers, not a thin strip. */
+  tall?: boolean;
 }) {
   const c = tileColor(color, index);
   // Shares the mood page's cache key, so opening the tile is instant.
@@ -93,7 +96,7 @@ export function MoodTile({
           `/mood/${encodeURIComponent(params)}?title=${encodeURIComponent(title)}&color=${encodeURIComponent(c)}`,
         )
       }
-      style={[styles.tile, { backgroundColor: c }]}
+      style={[styles.tile, tall && styles.tall, { backgroundColor: c }]}
     >
       {covers.length ? (
         <View style={styles.covers} pointerEvents="none">
@@ -130,6 +133,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     overflow: "hidden",
   },
+  tall: { height: 128, borderRadius: 18, padding: 16 },
   corner: {
     position: "absolute",
     right: -18,

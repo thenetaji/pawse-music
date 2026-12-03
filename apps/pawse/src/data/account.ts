@@ -1,16 +1,22 @@
 import type { PlaylistPrivacy } from "@pawse/innertube";
-import type { ArtistSummary, Track } from "@pawse/music-core";
+import type { ArtistSummary, PlaylistSummary, Track } from "@pawse/music-core";
 import { desktop } from "../lib/desktop";
 import { refreshResources } from "../lib/use-resource";
 import { yt, ytAccount } from "./clients";
 import { onDislike, onLike, useLibrary } from "./library";
-import { listeningStats, parsePlaylistId, strip } from "./library-model";
+import {
+  addedTimes,
+  listeningStats,
+  type LocalPlaylist,
+  parsePlaylistId,
+  strip,
+} from "./library-model";
 import { kv } from "./storage";
 
 const MAX_PAGES = 50;
 // Every 6 to 9 hours, so syncs never land on a fixed clock.
 const SYNC_EVERY_MS = (6 + Math.random() * 3) * 3600_000;
-// The playlist list is one request, so it follows YouTube more closely: on opening Library or the app, at most every 10 min.
+// The playlist list and the newest likes are two requests, so they follow YouTube more closely: on opening Library or the app, at most every 10 min.
 const PLAYLISTS_EVERY_MS = 10 * 60_000;
 // A pull-to-refresh within this long of the last one reuses it.
 const PULL_GAP_MS = 30_000;
@@ -65,7 +71,9 @@ export function syncYouTubeLibrary(): Promise<{
     const liked = (await allTracks("LM")).tracks;
     await sleep(PAGE_GAP_MS);
     const playlists = await ytAccount.libraryPlaylists();
-    useLibrary.getState().applyRemote({ liked, playlists });
+    useLibrary.getState().applyRemote({ liked });
+    takeRemotePlaylists(playlists);
+    pushMissingLikes();
     playlistsAt = Date.now();
     return { liked: liked.length, playlists: playlists.length };
   })().finally(() => {
@@ -74,13 +82,16 @@ export function syncYouTubeLibrary(): Promise<{
   return syncing;
 }
 
-/** Re-reads only the account's playlist list (one request), so a playlist made on YouTube shows up. */
+/** Re-reads the account's playlist list and newest likes (two requests), so changes from other devices show up. */
 function refreshYouTubePlaylists(): Promise<void> {
   // Counted from the attempt, so a refused request isn't retried on every visit.
   playlistsAt = Date.now();
   listing ??= ytAccount
     .libraryPlaylists()
-    .then((playlists) => useLibrary.getState().applyRemote({ playlists }))
+    .then(takeRemotePlaylists)
+    .then(() => sleep(PAGE_GAP_MS))
+    .then(pullNewLikes)
+    .then(pushMissingLikes)
     .finally(() => {
       listing = undefined;
     });
@@ -301,7 +312,7 @@ function retryLater(
 ): void {
   if (attempt === 0 && !toldAboutFailure) {
     toldAboutFailure = true;
-    notify("YouTube didn't take that like yet. Pawse will try again.");
+    notify("YouTube didn't take that change yet. Pawse will try again.");
   }
   const wait = RETRY_AFTER_MS[attempt];
   if (wait === undefined) return;
@@ -469,6 +480,219 @@ export async function deleteYouTubePlaylist(playlistId: string): Promise<void> {
   }));
 }
 
+// Pawse playlists keep a private copy on the account, so every device signed in to it sees them.
+// One queued job per playlist sends only what changed since YouTube last had it; a pull folds in edits made elsewhere.
+const CREATE_BATCH = 50;
+// Four requests a turn at most; a big playlist goes up over several turns of the queue.
+const ADD_PER_TURN = 200;
+const PUSH_DEBOUNCE_MS = 3000;
+// The likes YouTube doesn't have yet go up a few per sync, so a big backlog never floods the queue.
+const LIKE_BACKFILL = 5;
+
+const syncsAccount = () => {
+  const s = useLibrary.getState().settings;
+  return !!s.cookies && s.syncLikes;
+};
+const ytSongIds = (p: LocalPlaylist) => [
+  ...new Set(p.tracks.filter((t) => t.source === "youtube").map((t) => t.id)),
+];
+const sameSet = (a: string[], b: string[]) => {
+  if (a.length !== b.length) return false;
+  const s = new Set(a);
+  return b.every((x) => s.has(x));
+};
+const findPlaylist = (id: string) =>
+  useLibrary.getState().playlists.find((p) => p.id === id);
+
+// Imported copies of YouTube playlists already live there.
+function needsPush(p: LocalPlaylist): boolean {
+  if (p.sourceId) return false;
+  if (!p.ytId || !p.ytSent) return true;
+  return p.ytSent.title !== p.title || !sameSet(p.ytSent.ids, ytSongIds(p));
+}
+
+function patchPlaylist(id: string, patch: Partial<LocalPlaylist>): void {
+  useLibrary.setState((s) => ({
+    playlists: s.playlists.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    // Once linked, the account's copy shows as this playlist instead of twice.
+    ...(patch.ytId
+      ? {
+          ytPlaylists: s.ytPlaylists.filter((y) => bareId(y.id) !== patch.ytId),
+        }
+      : {}),
+  }));
+}
+
+async function pushPlaylist(localId: string): Promise<void> {
+  const p = findPlaylist(localId);
+  if (!p || !needsPush(p) || !syncsAccount()) return;
+  const ids = ytSongIds(p);
+  if (!p.ytId) {
+    const first = ids.slice(0, CREATE_BATCH);
+    const ytId = await ytAccount.createPlaylist(p.title, first);
+    patchPlaylist(localId, {
+      ytId,
+      ytSent: { title: p.title, ids: first, at: Date.now() },
+    });
+    // The rest go up as an add in their own turn.
+    if (ids.length > first.length) schedulePush(localId);
+    return;
+  }
+  const sent = p.ytSent ?? { title: "", ids: [], at: 0 };
+  if (sent.title !== p.title) await ytAccount.renamePlaylist(p.ytId, p.title);
+  const had = new Set(sent.ids);
+  const want = new Set(ids);
+  const missing = ids.filter((i) => !had.has(i));
+  const add = missing.slice(0, ADD_PER_TURN);
+  const gone = new Set(sent.ids.filter((i) => !want.has(i)));
+  if (add.length) await ytAccount.addToPlaylist(p.ytId, add);
+  if (gone.size) {
+    // Removing needs each row's setVideoId, which only the playlist page has.
+    const rows = (await allTracks(p.ytId)).tracks.flatMap((t) =>
+      gone.has(t.id) && t.setVideoId
+        ? [{ videoId: t.id, setVideoId: t.setVideoId }]
+        : [],
+    );
+    if (rows.length) await ytAccount.removeFromPlaylist(p.ytId, rows);
+  }
+  patchPlaylist(localId, {
+    ytSent: {
+      title: p.title,
+      ids: [...sent.ids.filter((i) => !gone.has(i)), ...add],
+      at: Date.now(),
+    },
+  });
+  if (missing.length > add.length) schedulePush(localId);
+}
+
+/** Reads the account's copy and takes in songs and a title changed on another device, then sends what is left. */
+async function pullPlaylist(localId: string, count?: number): Promise<void> {
+  const before = findPlaylist(localId);
+  if (!before?.ytId || !before.ytSent) return;
+  const remote = await allTracks(before.ytId);
+  const p = findPlaylist(localId);
+  if (!p?.ytId || !p.ytSent) return;
+  const sent = p.ytSent;
+  const had = new Set(sent.ids);
+  const remoteIds = remote.tracks.map((t) => t.id);
+  const there = new Set(remoteIds);
+  const mine = new Set(p.tracks.map((t) => t.id));
+  const added = remote.tracks.filter((t) => !had.has(t.id) && !mine.has(t.id));
+  // An empty read is more likely a hiccup than a playlist emptied elsewhere.
+  const removed = new Set(
+    remote.tracks.length ? sent.ids.filter((i) => !there.has(i)) : [],
+  );
+  // A title changed here and not yet sent wins over one changed there.
+  const title =
+    remote.title && remote.title !== sent.title && p.title === sent.title
+      ? remote.title
+      : p.title;
+  const now = Date.now();
+  useLibrary.setState((s) => ({
+    playlists: s.playlists.map((x) =>
+      x.id !== localId
+        ? x
+        : {
+            ...x,
+            title,
+            tracks: [
+              ...x.tracks.filter((t) => !removed.has(t.id)),
+              ...added.map(strip),
+            ],
+            added: {
+              ...addedTimes(x),
+              ...Object.fromEntries(added.map((t) => [t.id, now])),
+            },
+            updatedAt: added.length || removed.size ? now : x.updatedAt,
+            ytSent: {
+              title: remote.title || sent.title,
+              ids: remoteIds,
+              at: now,
+              count,
+            },
+          },
+    ),
+  }));
+  await pushPlaylist(localId);
+}
+
+const pushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function schedulePush(localId: string): void {
+  clearTimeout(pushTimers.get(localId));
+  pushTimers.set(
+    localId,
+    setTimeout(() => {
+      pushTimers.delete(localId);
+      queueWrite(`playlist-sync:${localId}`, () => pushPlaylist(localId), true);
+    }, PUSH_DEBOUNCE_MS),
+  );
+}
+
+function pushAllPlaylists(): void {
+  if (!syncsAccount()) return;
+  for (const p of useLibrary.getState().playlists)
+    if (needsPush(p)) schedulePush(p.id);
+}
+
+/** Stores the account's playlist list, minus the copies of this device's playlists, and pulls copies changed elsewhere. */
+function takeRemotePlaylists(list: PlaylistSummary[]): void {
+  const linked = new Map(
+    useLibrary
+      .getState()
+      .playlists.flatMap((p) => (p.ytId ? [[p.ytId, p] as const] : [])),
+  );
+  if (syncsAccount())
+    for (const r of list) {
+      const p = linked.get(bareId(r.id));
+      if (!p?.ytSent || r.trackCount === undefined) continue;
+      const known = p.ytSent.count ?? p.ytSent.ids.length;
+      if (r.trackCount !== known || (r.title && r.title !== p.ytSent.title))
+        queueWrite(
+          `playlist-sync:${p.id}`,
+          () => pullPlaylist(p.id, r.trackCount),
+          true,
+        );
+    }
+  useLibrary.getState().applyRemote({
+    playlists: list.filter((y) => !linked.has(bareId(y.id))),
+  });
+}
+
+/** Likes made on another device show up within minutes: one request for the newest page of Liked music. */
+async function pullNewLikes(): Promise<void> {
+  const first = await ytAccount.likedSongs();
+  const s = useLibrary.getState();
+  const have = new Set(s.liked.map((t) => t.id));
+  // Liked there before and missing here means it was unliked here and that is on its way.
+  const known = new Set(s.likedRemoteIds);
+  const fresh = first.tracks.filter(
+    (t) => !have.has(t.id) && !known.has(t.id) && !s.isDisliked(t.id),
+  );
+  if (!fresh.length) return;
+  useLibrary.setState((st) => ({
+    liked: [...fresh.map(strip), ...st.liked],
+    likedRemoteIds: [...fresh.map((t) => t.id), ...st.likedRemoteIds],
+  }));
+}
+
+/** Likes YouTube has never seen (made before signing in, or offline): a few each sync. */
+const likesSent = new Set<string>();
+function pushMissingLikes(): void {
+  if (!syncsAccount()) return;
+  const s = useLibrary.getState();
+  const remote = new Set(s.likedRemoteIds);
+  s.liked
+    .filter(
+      (t) =>
+        t.source === "youtube" && !remote.has(t.id) && !likesSent.has(t.id),
+    )
+    .slice(0, LIKE_BACKFILL)
+    .forEach((t) => {
+      likesSent.add(t.id);
+      queueWrite(`rate:${t.id}`, () => yt.rate(t.id, "like"), true);
+    });
+}
+
 let started = false;
 /** Registers the account write paths (like mirroring); reads only sync from maybeSyncLibrary. */
 export function startAccountSync(tell?: (text: string) => void): void {
@@ -482,6 +706,26 @@ export function startAccountSync(tell?: (text: string) => void): void {
   };
   onLike((track, on) => mirror(track, on ? "like" : "none"));
   onDislike((track, on) => mirror(track, on ? "dislike" : "none"));
+  // Playlist edits go up a moment after they settle; a deleted playlist takes its copy with it.
+  useLibrary.subscribe((s, prev) => {
+    const turnedOn =
+      (!!s.settings.cookies && !prev.settings.cookies) ||
+      (s.settings.syncLikes && !prev.settings.syncLikes);
+    if (turnedOn) return pushAllPlaylists();
+    if (s.playlists === prev.playlists || !syncsAccount()) return;
+    const now = new Set(s.playlists.map((p) => p.id));
+    for (const p of prev.playlists)
+      if (p.ytId && !now.has(p.id)) {
+        const ytId = p.ytId;
+        queueWrite(`playlist-delete:${ytId}`, () =>
+          ytAccount.deletePlaylist(ytId),
+        );
+      }
+    const before = new Map(prev.playlists.map((p) => [p.id, p]));
+    for (const p of s.playlists)
+      if (p !== before.get(p.id) && needsPush(p)) schedulePush(p.id);
+  });
+  pushAllPlaylists();
   // A Firefox sign-in follows Google's cookie refreshes while the desktop app runs.
   desktop?.onSession((cookies) => {
     if (useLibrary.getState().settings.cookies)

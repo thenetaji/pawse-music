@@ -1,8 +1,13 @@
 const HOUR = 3600_000;
 let now = 1_800_000_000_000;
 const mockState = {
-  settings: { cookies: "c" as string | undefined },
+  settings: { cookies: "c" as string | undefined, syncLikes: true },
   syncedAt: 0,
+  liked: [],
+  likedRemoteIds: [],
+  playlists: [],
+  ytPlaylists: [],
+  isDisliked: () => false,
   applyRemote: jest.fn(),
 };
 const mockYt = {
@@ -31,11 +36,13 @@ beforeEach(() => {
   mockState.syncedAt = now - HOUR;
 });
 
-test("a recent full sync still re-reads the playlist list on a visit, at most every 10 minutes", async () => {
+test("a recent full sync still re-reads the playlists and newest likes on a visit, at most every 10 minutes", async () => {
   const { maybeSyncLibrary } = load();
   expect(await maybeSyncLibrary()).toBe(true);
   expect(mockYt.libraryPlaylists).toHaveBeenCalledTimes(1);
-  expect(mockYt.likedSongs).not.toHaveBeenCalled();
+  // One page of Liked music, not the whole list.
+  expect(mockYt.likedSongs).toHaveBeenCalledTimes(1);
+  expect(mockYt.playlistMore).not.toHaveBeenCalled();
   expect(mockState.applyRemote).toHaveBeenCalledWith({
     playlists: [{ id: "VLPL1", title: "New" }],
   });

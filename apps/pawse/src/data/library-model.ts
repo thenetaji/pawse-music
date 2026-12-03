@@ -32,6 +32,10 @@ export type LocalPlaylist = {
   /** When each song joined, by track id (older playlists: list order). */
   added?: Record<string, number>;
   sortedFrom?: SortedFrom;
+  /** Its private copy on the YouTube account, kept in step by account.ts. */
+  ytId?: string;
+  /** Title and YouTube song ids as YouTube last had them, so only changes are sent. */
+  ytSent?: { title: string; ids: string[]; at: number; count?: number };
 };
 export type Play = { track: Track; at: number };
 export type CatColor = "orange" | "black" | "white" | "grey";
@@ -520,8 +524,7 @@ export function migrateAudioFormat(
   saved?: Partial<Settings>,
 ): Settings {
   const old = saved as
-    | (Partial<Settings> & { bestSource?: boolean })
-    | undefined;
+    (Partial<Settings> & { bestSource?: boolean }) | undefined;
   const { bestSource: _, ...rest } = s as Settings & { bestSource?: boolean };
   if (!old || old.audioFormat) return rest;
   return { ...rest, audioFormat: old.bestSource === false ? "opus" : "best" };

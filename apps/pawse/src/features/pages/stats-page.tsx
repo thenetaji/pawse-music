@@ -1,5 +1,6 @@
-import { bestThumbnail } from "@pawse/music-core";
-import { useRef, useState } from "react";
+import type { Href } from "expo-router";
+import { bestThumbnail, type Track } from "@pawse/music-core";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,15 +8,30 @@ import { captureRef } from "react-native-view-shot";
 
 import { Artwork } from "../../components/artwork";
 import { Chip, PressScale } from "../../components/ui";
+import { allPlays } from "../../data/journal";
+import type { JournalPlay } from "../../data/journal-types";
 import { listeningStats, useLibrary } from "../../data/library";
 import { autoplayOn, useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
+import { type Ranked, summarise } from "../../lib/wrapped";
 import { Cat, type CatColor } from "../cat/cat";
 import { VideoWeek } from "../mindful/mindful-ui";
 import { useAccent, useNowPalette } from "../now-playing/now-palette";
 import { useArtworkPalette } from "../now-playing/use-artwork-palette";
+import { push } from "../../lib/nav";
 import { BackButton } from "./collection";
+
+const DAY = 86400_000;
+
+// Journal songs carry a small cover url; Apple's have no YouTube id and can't be played from here.
+const rankedTrack = (x: Ranked): Track => ({
+  id: x.trackId ?? x.key,
+  source: "youtube",
+  title: x.title,
+  artists: [{ name: x.artist }],
+  thumbnails: x.art ? [{ url: x.art, width: 120, height: 120 }] : [],
+});
 
 const RANGES = [
   { label: "7 days", days: 7 },
@@ -34,12 +50,43 @@ export default function StatsPage() {
   const [r, setR] = useState(0);
   const [now] = useState(() => Date.now());
   const card = useRef<View>(null);
-  const stats = listeningStats(
-    history,
-    now - RANGES[r].days * 86400_000,
-    now,
-    10,
-  );
+  // The journal holds every device's plays and imports; the short history shows while it loads.
+  const [plays, setPlays] = useState<JournalPlay[] | null>(null);
+  const since = now - RANGES[r].days * DAY;
+  useEffect(() => {
+    let live = true;
+    void allPlays(since, now).then((p) => live && setPlays(p));
+    return () => {
+      live = false;
+    };
+  }, [since, now]);
+  const sum = plays?.length
+    ? summarise(plays, new Date(now).getFullYear(), since, now, 10)
+    : null;
+  const stats = sum
+    ? {
+        minutes: sum.minutes,
+        plays: sum.plays,
+        topSongs: sum.topSongs.map((x) => ({
+          track: rankedTrack(x),
+          playable: !!x.trackId,
+          plays: x.plays,
+          minutes: x.minutes,
+        })),
+        topArtists: sum.topArtists.map((x) => ({
+          artist: { name: x.title },
+          track: rankedTrack(x),
+          plays: x.plays,
+          minutes: x.minutes,
+        })),
+      }
+    : (() => {
+        const l = listeningStats(history, since, now, 10);
+        return {
+          ...l,
+          topSongs: l.topSongs.map((x) => ({ ...x, playable: true })),
+        };
+      })();
   const topArt = useArtworkPalette(
     stats.topSongs[0]
       ? bestThumbnail(stats.topSongs[0].track.thumbnails, 120)
@@ -67,6 +114,16 @@ export default function StatsPage() {
         }}
       >
         <Text style={styles.h1}>Your music</Text>
+        <PressScale
+          onPress={() =>
+            push(`/wrapped?year=${new Date(now).getFullYear()}` as Href)
+          }
+          style={styles.wrappedBtn}
+        >
+          <Text style={styles.shareText}>
+            Your {new Date(now).getFullYear()} Wrapped
+          </Text>
+        </PressScale>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -126,16 +183,19 @@ export default function StatsPage() {
         {stats.topSongs.map((s, i) => (
           <Animated.View key={s.track.id} entering={FadeInDown.delay(i * 30)}>
             <PressScale
-              onPress={() =>
+              onPress={() => {
+                const list = stats.topSongs.filter((x) => x.playable);
+                const at = list.indexOf(s);
+                if (at < 0) return;
                 playTapped(
-                  stats.topSongs.map((x) => x.track),
-                  i,
+                  list.map((x) => x.track),
+                  at,
                   {
                     radio: autoplayOn(),
                     source: { type: "library", title: "Your top songs" },
                   },
-                )
-              }
+                );
+              }}
               scaleTo={0.98}
               style={styles.row}
             >
@@ -187,6 +247,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   chips: { gap: 8, paddingHorizontal: 20, marginTop: 12 },
+  wrappedBtn: {
+    alignSelf: "flex-start",
+    marginLeft: 20,
+    marginTop: 12,
+    height: 40,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    justifyContent: "center",
+    backgroundColor: "#fff",
+  },
   card: {
     marginHorizontal: 16,
     marginTop: 18,

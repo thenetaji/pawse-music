@@ -42,6 +42,10 @@ import {
   VideoRow,
 } from "../../components/video-card";
 import { useLibrary } from "../../data/library";
+import {
+  setDesktopSearchText,
+  useDesktopSearch,
+} from "../../lib/desktop-search";
 import { type BlockedChannel, useVideoFilter } from "../../lib/block";
 import { yt, ytv } from "../../lib/engine";
 import { useFocus } from "../../lib/focus";
@@ -111,6 +115,16 @@ export default function SearchPage() {
   const videos = useSetting("videos", true);
   const focus = useFocus();
   const recent = useLibrary((s) => s.recentSearches);
+  // Desktop: the top bar's field drives this page, which then draws no field of its own.
+  const desk = useDesktopSearch((s) => s.active);
+  const deskText = useDesktopSearch((s) => s.text);
+  const deskSubmitted = useDesktopSearch((s) => s.submitted);
+  const [deskSeen, setDeskSeen] = useState(deskText);
+  if (desk && deskText !== deskSeen) {
+    setDeskSeen(deskText);
+    setText(deskText);
+    setSuggesting(true);
+  }
 
   const typed = text.trim();
   const debounced = useDebounced(typed, 180);
@@ -122,22 +136,38 @@ export default function SearchPage() {
     const v = q.trim();
     if (!v) return;
     setText(v);
+    if (desk) {
+      setDeskSeen(v);
+      setDesktopSearchText(v);
+    }
     setQuery(v);
     setKind("all");
     setSuggesting(false);
     Keyboard.dismiss();
     useLibrary.getState().addSearch(v);
   };
+  const lastSubmit = useRef(deskSubmitted);
+  useEffect(() => {
+    if (!desk || deskSubmitted === lastSubmit.current) return;
+    lastSubmit.current = deskSubmitted;
+    submit(useDesktopSearch.getState().text);
+    // submit only reads state setters and this render's values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desk, deskSubmitted]);
   // Another part of the app can open this page on a search.
   const { q: asked } = useLocalSearchParams<{ q?: string }>();
   const [answered, setAnswered] = useState<string>();
   if (asked && asked !== answered) {
     setAnswered(asked);
+    setDeskSeen(asked);
     setText(asked);
     setQuery(asked);
     setKind("all");
     setSuggesting(false);
   }
+  useEffect(() => {
+    if (desk && answered) setDesktopSearchText(answered);
+  }, [desk, answered]);
   // A song or artist picked from the suggestions opens on its own, so the suggestions close behind it.
   const leave = () => {
     Keyboard.dismiss();
@@ -157,6 +187,10 @@ export default function SearchPage() {
   // Puts a suggestion in the field to keep typing from it, like YouTube's arrow.
   const fill = (q: string) => {
     setText(`${q} `);
+    if (desk) {
+      setDeskSeen(`${q} `);
+      setDesktopSearchText(`${q} `);
+    }
     setSuggesting(true);
     input.current?.focus();
   };
@@ -165,69 +199,71 @@ export default function SearchPage() {
   return (
     <View style={styles.root}>
       <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
-        <Animated.View
-          layout={LinearTransition.duration(220)}
-          style={styles.fieldRow}
-        >
-          <Pressable
-            onPress={() => input.current?.focus()}
-            style={[styles.field, suggesting && styles.fieldOn]}
+        {desk ? null : (
+          <Animated.View
+            layout={LinearTransition.duration(220)}
+            style={styles.fieldRow}
           >
-            <Svg
-              width={17}
-              height={17}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="rgba(255,255,255,0.55)"
-              strokeWidth={2.6}
-              strokeLinecap="round"
+            <Pressable
+              onPress={() => input.current?.focus()}
+              style={[styles.field, suggesting && styles.fieldOn]}
             >
-              <Circle cx="11" cy="11" r="7" />
-              <Path d="M20 20l-3.5-3.5" />
-            </Svg>
-            <TextInput
-              ref={input}
-              value={text}
-              onChangeText={setText}
-              onFocus={() => setSuggesting(true)}
-              onSubmitEditing={() => submit(text)}
-              placeholder="Songs, artists, albums, videos"
-              placeholderTextColor="rgba(255,255,255,0.4)"
-              returnKeyType="search"
-              enterKeyHint="search"
-              submitBehavior="blurAndSubmit"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardAppearance="dark"
-              style={styles.input}
-              selectionColor={accent}
-            />
-            {text ? (
-              <Pressable
-                hitSlop={10}
-                accessibilityLabel="Clear"
-                onPress={() => {
-                  setText("");
-                  setSuggesting(true);
-                  input.current?.focus();
-                }}
-                style={styles.clear}
+              <Svg
+                width={17}
+                height={17}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="rgba(255,255,255,0.55)"
+                strokeWidth={2.6}
+                strokeLinecap="round"
               >
-                <CloseGlyph size={10} weight={3.2} color="#000" />
-              </Pressable>
+                <Circle cx="11" cy="11" r="7" />
+                <Path d="M20 20l-3.5-3.5" />
+              </Svg>
+              <TextInput
+                ref={input}
+                value={text}
+                onChangeText={setText}
+                onFocus={() => setSuggesting(true)}
+                onSubmitEditing={() => submit(text)}
+                placeholder="Songs, artists, albums, videos"
+                placeholderTextColor="rgba(255,255,255,0.4)"
+                returnKeyType="search"
+                enterKeyHint="search"
+                submitBehavior="blurAndSubmit"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardAppearance="dark"
+                style={styles.input}
+                selectionColor={accent}
+              />
+              {text ? (
+                <Pressable
+                  hitSlop={10}
+                  accessibilityLabel="Clear"
+                  onPress={() => {
+                    setText("");
+                    setSuggesting(true);
+                    input.current?.focus();
+                  }}
+                  style={styles.clear}
+                >
+                  <CloseGlyph size={10} weight={3.2} color="#000" />
+                </Pressable>
+              ) : null}
+            </Pressable>
+            {suggesting || query ? (
+              <Animated.View entering={FadeIn.duration(150)}>
+                <Pressable
+                  hitSlop={Platform.OS === "android" ? 14 : 8}
+                  onPress={cancel}
+                >
+                  <Text style={[styles.cancel, { color: accent }]}>Cancel</Text>
+                </Pressable>
+              </Animated.View>
             ) : null}
-          </Pressable>
-          {suggesting || query ? (
-            <Animated.View entering={FadeIn.duration(150)}>
-              <Pressable
-                hitSlop={Platform.OS === "android" ? 14 : 8}
-                onPress={cancel}
-              >
-                <Text style={[styles.cancel, { color: accent }]}>Cancel</Text>
-              </Pressable>
-            </Animated.View>
-          ) : null}
-        </Animated.View>
+          </Animated.View>
+        )}
         {query && !listing ? (
           <ScrollView
             horizontal

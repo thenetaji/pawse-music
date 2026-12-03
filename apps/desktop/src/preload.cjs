@@ -19,4 +19,11 @@ contextBridge.exposeInMainWorld("pawseDesktop", {
   sandboxRun: (code, timeoutMs) =>
     ipcRenderer.invoke("pawse:sandbox-run", code, timeoutMs),
   discordActivity: (np) => ipcRenderer.send("pawse:discord", np),
+  // Downloads and installs the newest release, then restarts; false when this build can't (a Mac).
+  updateInstall: () => ipcRenderer.invoke("pawse:update-install"),
+  onUpdateProgress: (cb) => {
+    const on = (_e, p) => cb(p);
+    ipcRenderer.on("pawse:update-progress", on);
+    return () => ipcRenderer.removeListener("pawse:update-progress", on);
+  },
 });

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { MoodTile } from "../../components/mood-tile";
+import { useContentWidth } from "../../lib/layout";
 import { useTabRoot } from "../../components/page";
 import { Shelf } from "../../components/shelf";
 import {
@@ -67,7 +68,12 @@ export default function ExplorePage() {
       .finally(() => setLoading(false));
   };
 
-  const tiles = all ? list : list.slice(0, 12);
+  // Tiles about 220 wide whatever the window: two on a phone, up to six across a big screen.
+  const contentW = useContentWidth();
+  const cols = Math.max(2, Math.min(6, Math.floor((contentW - 40) / 220)));
+  const cellW = (contentW - 40 - GAP * (cols - 1)) / cols;
+  const firstRows = cols * (cols > 2 ? 2 : 6);
+  const tiles = all ? list : list.slice(0, firstRows);
   return (
     <Screen
       title="Explore"
@@ -92,9 +98,10 @@ export default function ExplorePage() {
               <Animated.View
                 key={m.params}
                 entering={FadeInDown.duration(360).delay(Math.min(i, 10) * 35)}
-                style={styles.cell}
+                style={{ width: cellW }}
               >
                 <MoodTile
+                  tall={cols > 2}
                   title={m.title}
                   params={m.params}
                   color={m.color}
@@ -103,7 +110,7 @@ export default function ExplorePage() {
               </Animated.View>
             ))}
           </View>
-          {list.length > 12 ? (
+          {list.length > firstRows ? (
             <Pressable onPress={() => setAll((a) => !a)} style={styles.toggle}>
               <Text style={styles.toggleText}>
                 {all ? "Show fewer" : `Show all ${list.length}`}
@@ -147,14 +154,15 @@ export default function ExplorePage() {
   );
 }
 
+const GAP = 12;
+
 const styles = StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
     paddingHorizontal: 20,
-    gap: 10,
+    gap: GAP,
   },
-  cell: { width: "48.5%" },
   toggle: {
     alignSelf: "center",
     marginTop: 18,

@@ -28,7 +28,11 @@ export default function AccountSettings() {
         {signedIn ? (
           <>
             <AccountRow fallback={accountName} />
-            <Toggle k="syncLikes" label="Sync likes and follows" def />
+            <Toggle
+              k="syncLikes"
+              label="Sync likes, follows and playlists"
+              def
+            />
             <Toggle
               k="reportPlays"
               label="Add what you play and watch to YouTube history"

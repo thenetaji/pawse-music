@@ -7,6 +7,7 @@ import { useLibrary } from "../data/library";
 import { YT_VISITOR_KEY } from "../data/clients";
 import { kv } from "../data/storage";
 import { mergeYouTubeHistory } from "../data/watched";
+import { syncOtherDevicePlays } from "../data/yt-plays";
 import { ytv } from "./engine";
 import { forgetOffered, RECENT_KEY } from "./for-you";
 import { dayEnd } from "./history-days";
@@ -52,13 +53,18 @@ export async function syncYouTubeHistory(force = false): Promise<boolean> {
 /** Call once at start: reads the history now and whenever the app comes back to the front. */
 export function startYouTubeHistory(): () => void {
   void syncYouTubeHistory(true);
+  void syncOtherDevicePlays();
   const sub = AppState.addEventListener("change", (state) => {
-    if (state === "active") void syncYouTubeHistory();
+    if (state !== "active") return;
+    void syncYouTubeHistory();
+    void syncOtherDevicePlays();
   });
   // Signing in, or the saved sign-in loading after launch.
   const off = useLibrary.subscribe((s, prev) => {
-    if (s.settings.cookies && s.settings.cookies !== prev.settings.cookies)
+    if (s.settings.cookies && s.settings.cookies !== prev.settings.cookies) {
       void syncYouTubeHistory(true);
+      void syncOtherDevicePlays();
+    }
   });
   return () => {
     sub.remove();

@@ -806,6 +806,34 @@ export class YouTubeMusic implements Catalog, Account, StreamResolver {
     ]);
   }
 
+  /** Creates a playlist on the account with these videos in one request; returns its id. */
+  async createPlaylist(
+    title: string,
+    videoIds: string[],
+    privacy: PlaylistPrivacy = "PRIVATE",
+  ): Promise<string> {
+    await this.requireCookie();
+    const json = await this.call("playlist/create", {
+      title,
+      description: "",
+      privacyStatus: privacy,
+      videoIds: [...new Set(videoIds)],
+    });
+    const id: unknown = json?.playlistId;
+    if (typeof id !== "string" || !id)
+      throw new Error("YouTube Music didn't create the playlist");
+    return id;
+  }
+
+  /** The account's listening history, newest first, one shelf per period ("Today", "This week", "November 2026"). */
+  async history(): Promise<{ period: string; tracks: Track[] }[]> {
+    await this.requireCookie();
+    return parseBrowse(await this.browseRaw("FEmusic_history")).map((s) => ({
+      period: s.title,
+      tracks: s.items.flatMap((i) => (i.type === "track" ? [i] : [])),
+    }));
+  }
+
   async deletePlaylist(playlistId: string): Promise<void> {
     await this.requireCookie();
     const json = await this.call("playlist/delete", {

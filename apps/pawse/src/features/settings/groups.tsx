@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react-native";
 import AlarmClockIcon from "lucide-react-native/icons/alarm-clock";
+import ArchiveRestoreIcon from "lucide-react-native/icons/archive-restore";
 import CaptionsIcon from "lucide-react-native/icons/captions";
 import CatIcon from "lucide-react-native/icons/cat";
 import CircleUserRoundIcon from "lucide-react-native/icons/circle-user-round";
@@ -25,6 +26,7 @@ export type GroupId =
   | "videos"
   | "look"
   | "library"
+  | "backup"
   | "privacy"
   | "accounts"
   | "alarm"
@@ -69,6 +71,12 @@ export const GROUPS: Group[] = [
     title: "Library and downloads",
     Icon: LibraryIcon,
     href: "/settings/library",
+  },
+  {
+    id: "backup",
+    title: "Backup and restore",
+    Icon: ArchiveRestoreIcon,
+    href: "/settings/backup",
   },
   {
     id: "privacy",
@@ -159,6 +167,9 @@ export function useSummaries(): Partial<Record<GroupId, string>> {
       count(liked, "like"),
       autoDownloadMode() === "off" ? "No auto-downloads" : "Auto-downloads on",
     ].join(" · "),
+    backup: get<string | null>("backupFolder", null)
+      ? `Automatic · ${get<string | null>("backupFolderName", null) ?? "on"}`
+      : "Automatic backup off",
     privacy: privacy.length ? privacy.join(" · ") : "Incognito off",
     accounts: connected.length ? connected.join(" · ") : "Not signed in",
     alarm: alarm ?? undefined,

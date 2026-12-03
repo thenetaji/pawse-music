@@ -312,14 +312,14 @@ function index(cat: string): Entry[] {
       label: "Import music library",
       words: "spotify playlists",
     },
-    { group: "library", label: "Back up library", words: "export backup" },
+    { group: "backup", label: "Back up now", words: "export backup save" },
     {
-      group: "library",
+      group: "backup",
       label: "Automatic backup",
-      words: "folder daily",
+      words: "folder daily icloud drive",
       when: native,
     },
-    { group: "library", label: "Restore backup", words: "import" },
+    { group: "backup", label: "Restore backup", words: "import restore" },
 
     { group: "privacy", label: "Incognito", words: "private history" },
     { group: "privacy", label: "Pause listening history", words: "private" },
@@ -345,7 +345,7 @@ function index(cat: string): Entry[] {
     },
     {
       group: "accounts",
-      label: "Sync likes and follows",
+      label: "Sync likes, follows and playlists",
       words: "youtube music",
     },
     {

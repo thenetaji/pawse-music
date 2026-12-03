@@ -6,6 +6,7 @@ import { create } from "zustand";
 
 import { SheetNote, showSheet } from "../components/action-sheet";
 import { desktopOS, desktopVersion } from "./app-version";
+import { desktop } from "./desktop";
 import { getSetting, setSetting } from "./settings";
 
 const RELEASES =
@@ -91,6 +92,20 @@ export async function checkForUpdate(): Promise<Update | null> {
 // iOS: SideStore updates Pawse from its source. Android: download the APK and hand it to the installer.
 export async function installUpdate(update: Update) {
   if (desktopVersion) {
+    if (desktop?.updateInstall) {
+      set({ kind: "downloading", update, progress: 0 });
+      const off = desktop.onUpdateProgress?.((progress) =>
+        set({ kind: "downloading", update, progress }),
+      );
+      try {
+        if (await desktop.updateInstall()) return;
+      } catch {
+        // Falls through to the release page.
+      } finally {
+        off?.();
+      }
+      set({ kind: "available", update });
+    }
     await Linking.openURL(update.file);
     return;
   }
@@ -154,7 +169,13 @@ export async function checkOnLaunch() {
         />
       ),
       actions: [
-        { label: "Download", onPress: () => void installUpdate(u) },
+        {
+          label:
+            desktop?.updateInstall && desktopOS !== "mac"
+              ? "Update and restart"
+              : "Download",
+          onPress: () => void installUpdate(u),
+        },
         {
           label: "Skip this version",
           onPress: () => setSetting("updateSkipped", u.version),

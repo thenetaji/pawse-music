@@ -75,6 +75,7 @@ import {
   QueueGlyph,
 } from "./icons";
 import { LyricsView } from "./lyrics-view";
+import { SidePanel } from "./side-panel";
 import { useAccent, useNowPalette } from "./now-palette";
 import { SongVideoSwitch } from "./song-video-switch";
 import { TintStack, useTintPair } from "./tint-fade";
@@ -91,12 +92,7 @@ const armGiveUp = (fn: () => void) => {
 };
 
 export type NowPlayingStatus =
-  | "idle"
-  | "loading"
-  | "playing"
-  | "paused"
-  | "buffering"
-  | "error";
+  "idle" | "loading" | "playing" | "paused" | "buffering" | "error";
 
 export type NowPlayingProps = {
   track?: Track;
@@ -311,9 +307,10 @@ export function NowPlayingView(p: NowPlayingProps) {
     return () => document.removeEventListener("keydown", onKey);
   }, [wide, p.onClose]);
   if (wide) {
+    // The artwork takes what the left column has, up to a big but not poster size.
     const side = Math.max(
-      220,
-      Math.min(win.height - 340, win.width / 2 - 150, 520),
+      240,
+      Math.min(win.height - 330, win.width * 0.55 - 160, 720),
     );
     return (
       <View style={styles.root}>
@@ -412,11 +409,11 @@ export function NowPlayingView(p: NowPlayingProps) {
               </View>
             </View>
             <View style={styles.wideRight}>
-              <LyricsView
+              <SidePanel
                 lyrics={p.lyrics}
-                loading={!!p.lyricsLoading}
+                lyricsLoading={!!p.lyricsLoading}
                 onSeek={p.onSeek}
-                onShare={p.onShareLyric}
+                onShareLyric={p.onShareLyric}
               />
             </View>
           </View>
@@ -1128,14 +1125,14 @@ const styles = StyleSheet.create({
   lyricsArea: { flex: 1, marginTop: 6 },
   wideBody: { paddingTop: 14, paddingBottom: 24, paddingHorizontal: 36 },
   wideMain: { flex: 1, flexDirection: "row", gap: 48, minHeight: 0 },
-  wideLeft: { flex: 1, alignItems: "center", justifyContent: "center" },
+  wideLeft: { flex: 1.2, alignItems: "center", justifyContent: "center" },
   wideArt: {
     borderRadius: 16,
     overflow: "hidden",
     backgroundColor: "rgba(255,255,255,0.06)",
     boxShadow: "0 24px 60px rgba(0,0,0,0.5)",
   },
-  wideRight: { flex: 1, maxWidth: 620, paddingVertical: 12 },
+  wideRight: { flex: 1, maxWidth: 640, minWidth: 360, paddingVertical: 12 },
   expand: {
     position: "absolute",
     right: 0,
