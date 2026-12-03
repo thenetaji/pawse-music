@@ -35,6 +35,7 @@ import {
   type MatchResult,
   matchTracks,
   parseImportFile,
+  parseImportFiles,
 } from "../../data/import";
 import {
   type PastKind,
@@ -42,6 +43,13 @@ import {
   playYears,
   savePastPlays,
 } from "../../data/import/past-plays";
+import {
+  filesFromZip,
+  isZip,
+  LIBRARY_FILE,
+  PAST_PLAYS_FILE,
+  pickPastPlaysFile,
+} from "../../data/import/unzip";
 import { addPlays } from "../../data/journal";
 import { importPlaylist, useLibrary } from "../../data/library";
 import { haptic } from "../../lib/haptics";
@@ -53,6 +61,44 @@ import { Cat, type CatColor } from "../cat/cat";
 import { useAccent } from "../now-playing/now-palette";
 
 type List = ImportSource["lists"][number];
+type Picked = { name: string; uri: string };
+
+const readBytes = async (a: Picked) =>
+  Platform.OS === "web"
+    ? new Uint8Array(await (await fetch(a.uri)).arrayBuffer())
+    : await new File(a.uri).bytes();
+
+// Lets the spinner paint before a big archive blocks the thread.
+const paint = () => new Promise((r) => setTimeout(r, 50));
+
+/** Songs from the picked files; zips are opened and only the library files inside are read. */
+async function readLibraryFiles(assets: Picked[]): Promise<ImportSource> {
+  const files: { name: string; text: string }[] = [];
+  for (const a of assets) {
+    try {
+      const bytes = await readBytes(a);
+      if (isZip(bytes))
+        for (const f of filesFromZip(bytes, (p) => LIBRARY_FILE.test(p)))
+          files.push({ name: f.name, text: decodeImportBytes(f.bytes) });
+      else files.push({ name: a.name, text: decodeImportBytes(bytes) });
+    } catch {}
+  }
+  // Together first, so Apple's playlists find their songs; one by one if any file fails.
+  try {
+    return parseImportFiles(files);
+  } catch {
+    const lists: List[] = [];
+    let kind = "";
+    for (const f of files) {
+      try {
+        const src = parseImportFile(f.name, f.text);
+        kind ||= src.kind;
+        lists.push(...src.lists);
+      } catch {}
+    }
+    return { kind, lists };
+  }
+}
 const thousands = (n: number) =>
   String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 type Reviewed = { list: List; results: MatchResult[] };
@@ -76,6 +122,7 @@ export default function ImportPage() {
   const [stage, setStage] = useState<Stage>({ kind: "start" });
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const [past, setPast] = useState<{ kind: PastKind; label: string } | null>(
@@ -103,22 +150,16 @@ export default function ImportPage() {
       type: ["text/*", "application/json", "text/csv", "*/*"],
     });
     if (res.canceled) return;
-    const lists: List[] = [];
-    let kind = "";
-    for (const a of res.assets) {
-      try {
-        const bytes =
-          Platform.OS === "web"
-            ? new Uint8Array(await (await fetch(a.uri)).arrayBuffer())
-            : await new File(a.uri).bytes();
-        const src = parseImportFile(a.name, decodeImportBytes(bytes));
-        kind ||= src.kind;
-        lists.push(...src.lists.filter((l) => l.items.length));
-      } catch {}
-    }
+    setOpening(true);
+    await paint();
+    const src = await readLibraryFiles(res.assets).finally(() =>
+      setOpening(false),
+    );
+    const lists = src.lists.filter((l) => l.items.length);
+    const kind = src.kind;
     if (!lists.length) {
       setMsg(
-        "Couldn't find songs in that file. Unzip Takeout or Apple exports first and pick the CSV or JSON inside.",
+        "Couldn't find songs in that file. Pick the Takeout or Apple zip as it downloaded, or a CSV or JSON from inside it.",
       );
       return;
     }
@@ -139,19 +180,27 @@ export default function ImportPage() {
     });
     if (res.canceled) return;
     const a = res.assets[0];
-    if (/\.zip$/i.test(a.name)) {
-      setMsg(
-        "Unzip it first and pick watch-history.json/html or the Play Activity CSV.",
-      );
-      return;
-    }
     setPast({ kind, label: "Reading…" });
+    await paint();
     try {
-      const text =
-        Platform.OS === "web"
-          ? await (await fetch(a.uri)).text()
-          : await new File(a.uri).text();
-      const { plays } = await parsePastPlays(kind, a.name, text);
+      let name = a.name;
+      let bytes: Uint8Array = await readBytes(a);
+      if (isZip(bytes)) {
+        const hit = pickPastPlaysFile(
+          filesFromZip(bytes, (p) => PAST_PLAYS_FILE[kind].test(p)),
+          kind,
+        );
+        if (!hit)
+          throw new Error(
+            kind === "youtube"
+              ? "No watch history in that zip. In Takeout, include “YouTube and YouTube Music” with History."
+              : "No Play Activity in that zip. Pick the Apple Media Services zip from privacy.apple.com.",
+          );
+        name = hit.name;
+        bytes = hit.bytes;
+      }
+      const text = decodeImportBytes(bytes);
+      const { plays } = await parsePastPlays(kind, name, text);
       if (!plays.length)
         throw new Error(
           kind === "youtube"
@@ -355,11 +404,11 @@ export default function ImportPage() {
             body="Google Takeout (YouTube Music), your Apple Music data, an Apple Music or iTunes playlist export, or any CSV with titles and artists."
           >
             <PressScale
-              onPress={() => void pickFiles()}
+              onPress={() => !opening && void pickFiles()}
               style={[styles.cta, styles.ghost]}
             >
               <Text style={[styles.ctaText, { color: "#fff" }]}>
-                Choose files
+                {opening ? "Opening…" : "Choose files"}
               </Text>
             </PressScale>
             <Pressable
@@ -382,13 +431,13 @@ export default function ImportPage() {
           >
             <PastChoice
               label="YouTube Music (Google Takeout)"
-              how="takeout.google.com → YouTube and YouTube Music → History, JSON."
+              how="takeout.google.com → YouTube and YouTube Music → History, JSON. Pick the zip."
               busy={past?.kind === "youtube" ? past.label : null}
               onPress={() => void importPast("youtube")}
             />
             <PastChoice
               label="Apple Music (privacy.apple.com)"
-              how="privacy.apple.com → Request a copy → Apple Media Services. Pick Play Activity CSV."
+              how="privacy.apple.com → Request a copy → Apple Media Services. Pick the zip."
               busy={past?.kind === "apple" ? past.label : null}
               onPress={() => void importPast("apple")}
             />
@@ -501,14 +550,14 @@ function Help() {
       <Text style={styles.helpTitle}>Google Takeout</Text>
       <Text style={styles.helpText}>
         takeout.google.com → deselect all → tick “YouTube and YouTube Music” →
-        export. Unzip it in Files, then pick the CSVs in “music (library and
-        uploads)” and “playlists”.
+        export. Pick the zip it gives you; Pawse finds the playlists and library
+        songs inside.
       </Text>
       <Text style={styles.helpTitle}>Apple Music, even if it expired</Text>
       <Text style={styles.helpText}>
         privacy.apple.com → Request a copy of your data → Apple Media Services.
-        When it arrives, unzip it and pick “Apple Music Library Tracks.json” and
-        the playlist files.
+        When it arrives, pick the zip as it is; Pawse finds your library and
+        playlists inside.
       </Text>
       <Text style={styles.helpTitle}>Apple Music on a Mac or PC</Text>
       <Text style={styles.helpText}>
