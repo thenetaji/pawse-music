@@ -6,6 +6,9 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 Delivered as an over-the-air update to 1.17.0.
 
+### Added
+- **Every Wrapped is kept.** Each year's Wrapped is saved on the phone and in backups, and stays even if you clear your listening history. Stats lists all your years, so last year's is one tap away any time.
+
 ### Changed
 - **Wrapped looks like a recap, not a cartoon.** The intro opens on your top three covers fanned like records, and the cards you share show your artwork and numbers instead of the cat.
 

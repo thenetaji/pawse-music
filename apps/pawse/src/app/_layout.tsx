@@ -12,6 +12,7 @@ import { ActionSheetHost } from "../components/action-sheet";
 import { ToastHost } from "../components/toast";
 import { startAutoBackup } from "../data/auto-backup";
 import { startJournalRecorder } from "../data/journal-recorder";
+import { startWrappedArchive } from "../lib/wrapped-archive";
 import { useLibrary } from "../data/library";
 import { startScrobbler } from "../data/scrobbler";
 import { startSortKeeper } from "../data/sorted-playlists";
@@ -60,6 +61,7 @@ export default function RootLayout() {
     const stopSpots = startListSpotRecorder();
     const stopFresh = startFreshFeeds();
     const stopHistory = startYouTubeHistory();
+    const stopWrapped = startWrappedArchive();
     const stopBackup = startAutoBackup();
     const stopJournal = startJournalRecorder();
     const stopScrobbler = startScrobbler();
@@ -89,6 +91,7 @@ export default function RootLayout() {
       stopSpots();
       stopFresh();
       stopHistory();
+      stopWrapped();
       stopBackup();
       stopJournal();
       stopScrobbler();

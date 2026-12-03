@@ -9,6 +9,11 @@ import {
   mergeBackup,
   parseBackup,
 } from "./backup-format";
+import {
+  mergeArchive,
+  readArchive,
+  type WrappedArchive,
+} from "../lib/wrapped-archive";
 import { exportJournal, importJournal } from "./journal";
 import { useLibrary } from "./library";
 
@@ -19,7 +24,11 @@ const MAX_BYTES = 64 << 20;
 
 /** The backup file body, shared by the manual export and the automatic backup. */
 export async function buildBackupJson(): Promise<string> {
-  const backup = makeBackup(useLibrary.getState(), await exportJournal());
+  const backup = makeBackup(
+    useLibrary.getState(),
+    await exportJournal(),
+    readArchive(),
+  );
   // The backup folder only means something on this device.
   const settings = backup.settings as Record<string, unknown>;
   for (const k of [
@@ -68,5 +77,6 @@ export async function importLibrary(): Promise<MergeSummary | null> {
   const { data, added } = mergeBackup(useLibrary.getState(), backup);
   useLibrary.setState(data);
   const journal = backup.journal ? await importJournal(backup.journal) : 0;
+  if (backup.wrapped) mergeArchive(backup.wrapped as WrappedArchive);
   return { ...added, journal };
 }

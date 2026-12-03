@@ -40,6 +40,8 @@ export type Backup = {
   settings: Partial<Settings>;
   /** Every play kept by the listening journal; missing in older backups. */
   journal?: JournalData;
+  /** Each year's Wrapped as it was made, by year; missing in older backups. */
+  wrapped?: Record<string, unknown>;
 };
 
 export class BackupError extends Error {
@@ -277,6 +279,9 @@ export function parseBackup(json: unknown): Backup {
       thumbnails: thumbs(a.thumbnails),
     }));
   const journal = toJournal(json.journal);
+  const wrapped = isObj(json.wrapped)
+    ? (json.wrapped as Record<string, unknown>)
+    : undefined;
   return {
     format: BACKUP_FORMAT,
     version: json.version,
@@ -289,11 +294,16 @@ export function parseBackup(json: unknown): Backup {
     disliked: tracks(json.disliked).slice(0, DISLIKED_MAX),
     settings: toSettings(json.settings),
     ...(journal ? { journal } : {}),
+    ...(wrapped ? { wrapped } : {}),
   };
 }
 
 /** The exported file body: no cookies or account name. */
-export function makeBackup(s: LibraryData, journal?: JournalData): Backup {
+export function makeBackup(
+  s: LibraryData,
+  journal?: JournalData,
+  wrapped?: Record<string, unknown>,
+): Backup {
   const settings: Partial<Settings> = { ...s.settings };
   for (const k of PRIVATE) delete settings[k];
   return {
@@ -308,6 +318,7 @@ export function makeBackup(s: LibraryData, journal?: JournalData): Backup {
     disliked: s.disliked,
     settings,
     ...(journal ? { journal } : {}),
+    ...(wrapped && Object.keys(wrapped).length ? { wrapped } : {}),
   };
 }
 

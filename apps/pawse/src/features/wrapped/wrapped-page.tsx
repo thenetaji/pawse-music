@@ -42,6 +42,7 @@ import {
   withFound,
   type Wrapped,
 } from "../../lib/wrapped";
+import { archiveWrapped, readArchive } from "../../lib/wrapped-archive";
 import {
   setSoundtrackMuted,
   startSoundtrack,
@@ -149,13 +150,20 @@ export default function WrappedPage() {
       new Date(year, 0, 1).getTime(),
       new Date(year + 1, 0, 1).getTime(),
     ).then(async (plays) => {
-      const sum = summarise(plays, year);
+      // The kept copy stands in when the plays behind it are gone or thinner.
+      const kept = readArchive()[year];
+      const fresh = summarise(plays, year);
+      const sum = kept && kept.minutes > fresh.minutes + 0.5 ? kept : fresh;
       if (!live) return;
       setW(sum);
+      archiveWrapped(sum);
       const missing = sum.topSongs.filter((s) => !s.trackId || !s.art);
       if (!missing.length) return;
       const found = await findOnYouTube(missing).catch(() => undefined);
-      if (live && found?.size) setW(withFound(sum, found));
+      if (!live || !found?.size) return;
+      const full = withFound(sum, found);
+      setW(full);
+      archiveWrapped(full);
     });
     return () => {
       live = false;

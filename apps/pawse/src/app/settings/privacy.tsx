@@ -44,9 +44,12 @@ export default function PrivacySettings() {
                   destructive: true,
                   onPress: () => {
                     useLibrary.setState({ history: [] });
-                    void import("../../data/journal").then((m) =>
-                      m.clearJournal(),
-                    );
+                    // Every year's Wrapped is kept before the plays behind it go.
+                    void import("../../lib/wrapped-archive")
+                      .then((a) => a.archiveYears())
+                      .catch(() => {})
+                      .then(() => import("../../data/journal"))
+                      .then((m) => m.clearJournal());
                   },
                 },
               ],

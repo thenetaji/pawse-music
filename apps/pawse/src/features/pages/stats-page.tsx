@@ -15,6 +15,7 @@ import { autoplayOn, useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
 import { type Ranked, summarise } from "../../lib/wrapped";
+import { archivedYears } from "../../lib/wrapped-archive";
 import { Cat, type CatColor } from "../cat/cat";
 import { VideoWeek } from "../mindful/mindful-ui";
 import { useAccent, useNowPalette } from "../now-playing/now-palette";
@@ -50,6 +51,10 @@ export default function StatsPage() {
   const [r, setR] = useState(0);
   const [now] = useState(() => Date.now());
   const card = useRef<View>(null);
+  const [years] = useState(() => {
+    const y = new Date(now).getFullYear();
+    return [y, ...archivedYears().filter((x) => x !== y)];
+  });
   // The journal holds every device's plays and imports; the short history shows while it loads.
   const [plays, setPlays] = useState<JournalPlay[] | null>(null);
   const since = now - RANGES[r].days * DAY;
@@ -114,16 +119,24 @@ export default function StatsPage() {
         }}
       >
         <Text style={styles.h1}>Your music</Text>
-        <PressScale
-          onPress={() =>
-            push(`/wrapped?year=${new Date(now).getFullYear()}` as Href)
-          }
-          style={styles.wrappedBtn}
+        {/* This year's Wrapped, then every earlier one kept in the archive. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.wrappedRow}
         >
-          <Text style={styles.shareText}>
-            Your {new Date(now).getFullYear()} Wrapped
-          </Text>
-        </PressScale>
+          {years.map((y, n) => (
+            <PressScale
+              key={y}
+              onPress={() => push(`/wrapped?year=${y}` as Href)}
+              style={[styles.wrappedBtn, n > 0 && styles.wrappedOld]}
+            >
+              <Text style={[styles.shareText, n > 0 && { color: "#fff" }]}>
+                {n === 0 ? `Your ${y} Wrapped` : `${y}`}
+              </Text>
+            </PressScale>
+          ))}
+        </ScrollView>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -247,10 +260,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   chips: { gap: 8, paddingHorizontal: 20, marginTop: 12 },
+  wrappedRow: { gap: 8, paddingHorizontal: 20, marginTop: 12 },
+  wrappedOld: { backgroundColor: "rgba(255,255,255,0.12)" },
   wrappedBtn: {
-    alignSelf: "flex-start",
-    marginLeft: 20,
-    marginTop: 12,
     height: 40,
     paddingHorizontal: 18,
     borderRadius: 20,
