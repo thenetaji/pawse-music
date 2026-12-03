@@ -2,6 +2,25 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.17.0] - 2026-12-03
+
+A new app build: install it from SideStore, the APK or the desktop download. Over-the-air updates from here on are for 1.17.0 and later.
+
+### Added
+- **Pawse Wrapped.** Your year as a story: minutes listened, song of the year, top songs and artists, your biggest month, how and when you listen. Your song of the year plays underneath, and plays from Apple Music and YouTube Music imports count too; their top songs get a cover and something to play from YouTube Music. It opens from Home in December and from Stats any time.
+- **Phone and desktop stay in step.** Pawse playlists keep a private copy on your YouTube Music account and follow edits made on the other device; new likes show up within minutes, and likes made before signing in go up a few at a time. Listening time from your other devices is read from your YouTube Music history, so Stats and Wrapped count both.
+- **Desktop updates itself** on Windows and Linux: Check for updates downloads the new version and restarts into it. Macs still open the release page.
+- **Backup and restore** has its own place in Settings.
+
+### Changed
+- **Desktop redesign.** Back and forward buttons and a search bar across the top, your playlists in the sidebar with a New playlist button, Explore and Home grids that fill the window, a now-playing view with Up next and Lyrics beside the artwork, and a two-column watch page. Large screens zoom to fit (Ctrl + and Ctrl − change it).
+- Stats counts every play in your listening journal, not just the last thousand on this device.
+
+### Fixed
+- **Voice assistants no longer play your queue on mute.** After an app like a voice assistant took the sound, Pawse could resume underneath it, unheard, and move on through the queue. It now resumes only once the other app is quiet.
+- The Linux desktop app shows its icon in the dock and app menu.
+- Desktop videos sit centred in the player instead of at the top.
+
 ## [1.16.5] - 2026-12-03
 
 Delivered as an over-the-air update to 1.16.1.
