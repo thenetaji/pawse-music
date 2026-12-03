@@ -2,6 +2,13 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.17.1] - 2026-12-03
+
+Delivered as an over-the-air update to 1.17.0.
+
+### Changed
+- **Wrapped looks like a recap, not a cartoon.** The intro opens on your top three covers fanned like records, and the cards you share show your artwork and numbers instead of the cat.
+
 ## [1.17.0] - 2026-12-03
 
 A new app build: install it from SideStore, the APK or the desktop download. Over-the-air updates from here on are for 1.17.0 and later.

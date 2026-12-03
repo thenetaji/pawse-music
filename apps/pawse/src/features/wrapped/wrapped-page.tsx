@@ -73,7 +73,7 @@ const WASH: [string, string][] = [
   ["#d9651a", "#2e1203"],
   ["#7a2bc2", "#17062b"],
   ["#0d7f99", "#031c22"],
-  ["#3a3a46", "#0b0b0f"],
+  ["#3d2a9e", "#0c0920"],
 ];
 const PERSONALITY: Record<Wrapped["personality"], [string, string]> = {
   "early bird": ["an early bird", "Most of your music played before 11 am."],
@@ -421,7 +421,7 @@ type Slide = { id: string; body: ReactNode };
 function buildSlides(w: Wrapped, playing: boolean): Slide[] {
   if (w.minutes < 1) return [{ id: "empty", body: <Empty year={w.year} /> }];
   const s: Slide[] = [
-    { id: "intro", body: <Intro year={w.year} /> },
+    { id: "intro", body: <Intro year={w.year} songs={w.topSongs} /> },
     { id: "minutes", body: <Minutes w={w} /> },
   ];
   if (w.topSongs[0]) {
@@ -445,13 +445,7 @@ function Kicker({ children }: { children: ReactNode }) {
   return <Text style={styles.kicker}>{children}</Text>;
 }
 
-function Mochi({
-  mood,
-  size = 96,
-}: {
-  mood: "excited" | "groove" | "love" | "sleep" | "vibe";
-  size?: number;
-}) {
+function Mochi({ mood, size = 96 }: { mood: "sleep"; size?: number }) {
   const color = useSetting<CatColor>("catColor", "orange");
   return <Cat mood={mood} size={size} color={color} />;
 }
@@ -477,13 +471,52 @@ function CountUp({ to, style }: { to: number; style: object }) {
   );
 }
 
-function Intro({ year }: { year: number }) {
-  const name = useSetting("catName", "Mochi");
+const FAN = [
+  { x: -78, r: "-11deg", y: 14 },
+  { x: 78, r: "11deg", y: 14 },
+  { x: 0, r: "0deg", y: 0 },
+];
+
+/** The year's top covers, fanned like a stack of records. */
+function CoverFan({ songs }: { songs: Ranked[] }) {
+  const arts = songs.filter((s) => s.art).slice(0, 3);
+  if (!arts.length) return null;
+  // The top song sits in front, in the middle.
+  const order = arts.length === 3 ? [arts[1], arts[2], arts[0]] : arts;
+  const spots = arts.length === 3 ? FAN : FAN.slice(2);
+  return (
+    <View style={styles.fan}>
+      {order.map((s, n) => (
+        <Animated.View
+          key={s.key}
+          entering={FadeInDown.delay(120 + n * 140).springify()}
+          style={[
+            styles.fanCover,
+            {
+              transform: [
+                { translateX: spots[n]?.x ?? 0 },
+                { translateY: spots[n]?.y ?? 0 },
+                { rotate: spots[n]?.r ?? "0deg" },
+              ],
+            },
+          ]}
+        >
+          <Artwork
+            thumbnails={thumbs(big(s.art))}
+            size={150}
+            radius={14}
+            seed={s.key}
+          />
+        </Animated.View>
+      ))}
+    </View>
+  );
+}
+
+function Intro({ year, songs }: { year: number; songs: Ranked[] }) {
   return (
     <View style={styles.center}>
-      <Animated.View entering={FadeInDown.delay(100).springify()}>
-        <Mochi mood="excited" size={120} />
-      </Animated.View>
+      <CoverFan songs={songs} />
       <Animated.Text
         entering={FadeInDown.delay(250).springify()}
         style={styles.year}
@@ -494,7 +527,7 @@ function Intro({ year }: { year: number }) {
         Your year in music
       </Animated.Text>
       <Animated.Text entering={FadeInDown.delay(650)} style={styles.note}>
-        {name} kept count of every song. Let’s look back.
+        Every song, every minute. Let’s look back.
       </Animated.Text>
     </View>
   );
@@ -512,9 +545,6 @@ function Minutes({ w }: { w: Wrapped }) {
           ? `That's ${days.toFixed(1)} days of music, across ${whole(w.songs)} songs.`
           : `Across ${whole(w.songs)} songs.`}
       </Animated.Text>
-      <Animated.View entering={FadeIn.delay(1800)} style={{ marginTop: 18 }}>
-        <Mochi mood="groove" size={84} />
-      </Animated.View>
     </View>
   );
 }
@@ -824,12 +854,9 @@ function Summary({ w }: { w: Wrapped }) {
           ))}
         </View>
       </View>
-      <View style={styles.sumFoot}>
-        <Mochi mood="love" size={56} />
-        <Text style={styles.from}>
-          {from.length ? `From ${joinNames(from)}` : ""}
-        </Text>
-      </View>
+      {from.length ? (
+        <Text style={styles.from}>From {joinNames(from)}</Text>
+      ) : null}
     </View>
   );
 }
@@ -1013,13 +1040,21 @@ const styles = StyleSheet.create({
   sumHead: { flexDirection: "row", alignItems: "center", gap: 16 },
   split: { flexDirection: "row", gap: 18, marginTop: 22 },
   small: { color: "#fff", fontSize: 15, ...display("700") },
-  sumFoot: {
-    flexDirection: "row",
+  fan: {
+    width: 320,
+    height: 190,
     alignItems: "center",
-    gap: 10,
-    marginTop: 18,
+    justifyContent: "center",
+    marginBottom: 18,
   },
-  from: { flex: 1, color: "rgba(255,255,255,0.65)", fontSize: 13 },
+  fanCover: {
+    position: "absolute",
+    shadowColor: "#000",
+    shadowOpacity: 0.45,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 12 },
+  },
+  from: { color: "rgba(255,255,255,0.65)", fontSize: 13, marginTop: 18 },
   actions: {
     position: "absolute",
     bottom: 56,
