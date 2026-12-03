@@ -1,6 +1,6 @@
 import type { Track } from "@pawse/music-core";
 
-import { yt } from "../clients";
+import { searchingForImport, yt } from "../clients";
 import type { ImportItem } from "./formats";
 import {
   MATCH_SCORE,
@@ -17,8 +17,13 @@ export type MatchResult = {
   candidates: Track[];
 };
 
-const CONCURRENCY = 3;
-const GAP_MS = 150;
+// About three searches a second from two workers; signed out, so only this device's address counts.
+const CONCURRENCY = 2;
+const GAP_MS = 280;
+const JITTER_MS = 120;
+// YouTube saying "slow down" pauses every worker this long, then the song is tried once more.
+const PUSHBACK_MS = 60_000;
+const PUSHBACK = /\b429\b|too many|rate/i;
 const KEEP = 3;
 const KEEP_MISSING_ABOVE = 0.3;
 
@@ -95,14 +100,22 @@ function judge(item: ImportItem, found: Track[]): MatchResult {
 }
 
 /** Finds each imported song on YouTube Music; results keep input order and one failed lookup only marks that song missing. */
+export type MatchOptions = {
+  /** Songs already here; a hit needs no search. */
+  known?: (item: ImportItem) => Track | undefined;
+  /** Shared across the lists of one import, so a song in two lists is searched once. */
+  cache?: Map<string, Promise<Track[]>>;
+};
+
 export function matchTracks(
   items: ImportItem[],
   onProgress?: (done: number, total: number) => void,
   signal?: AbortSignal,
+  opts: MatchOptions = {},
 ): Promise<MatchResult[]> {
   if (signal?.aborted) return Promise.reject(abortError());
   const results: MatchResult[] = new Array(items.length);
-  const cache = new Map<string, Promise<Track[]>>();
+  const cache = opts.cache ?? new Map<string, Promise<Track[]>>();
   let nextStart = 0;
   let cursor = 0;
   let done = 0;
@@ -111,7 +124,7 @@ export function matchTracks(
   const slot = () => {
     const now = Date.now();
     const at = Math.max(now, nextStart);
-    nextStart = at + GAP_MS;
+    nextStart = at + GAP_MS + Math.random() * JITTER_MS;
     return sleep(at - now, signal);
   };
 
@@ -122,15 +135,26 @@ export function matchTracks(
     let hit = cache.get(key);
     if (!hit) {
       const videoId = item.videoId;
-      hit = slot().then(() =>
-        videoId ? byVideoId(item, videoId).then((t) => [t]) : searchSongs(item),
-      );
+      const ask = () =>
+        slot().then(() =>
+          videoId
+            ? byVideoId(item, videoId).then((t) => [t])
+            : searchSongs(item),
+        );
+      hit = ask().catch(async (e: unknown) => {
+        if (!PUSHBACK.test(String((e as Error)?.message ?? e))) throw e;
+        nextStart = Math.max(nextStart, Date.now() + PUSHBACK_MS);
+        return ask();
+      });
       cache.set(key, hit);
     }
     return hit;
   };
 
   const one = async (item: ImportItem): Promise<MatchResult> => {
+    const have = opts.known?.(item);
+    if (have)
+      return { item, status: "matched", track: have, candidates: [have] };
     let found: Track[];
     try {
       found = await lookup(item);
@@ -153,9 +177,12 @@ export function matchTracks(
     }
   };
 
+  searchingForImport(true);
   const work = Promise.all(
     Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker),
-  ).then(() => results);
+  )
+    .then(() => results)
+    .finally(() => searchingForImport(false));
   if (!signal) return work;
   // Rejects at once on abort, even while a request is still in flight.
   return new Promise<MatchResult[]>((resolve, reject) => {

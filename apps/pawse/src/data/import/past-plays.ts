@@ -329,6 +329,48 @@ async function fromCsv(text: string): Promise<PastPlays> {
   return { plays, skipped };
 }
 
+const dayOf = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+const titleKey = (s: string) => s.trim().toLowerCase();
+
+/**
+ * Apple's Play Activity names the song but rarely its artist; Daily Tracks lists "Artist - Song" by day.
+ * Fills the gaps from it: the same title on the same day first, else the title's most played artist.
+ */
+export async function fillAppleArtists(
+  plays: JournalPlay[],
+  dailyCsv: string,
+): Promise<number> {
+  const daily = (await fromCsv(dailyCsv)).plays;
+  const onDay = new Map<string, string>();
+  const byTitle = new Map<string, Map<string, number>>();
+  for (const d of daily) {
+    const artist = d.artists[0];
+    if (!artist) continue;
+    const t = titleKey(d.title);
+    onDay.set(`${dayOf(d.startedAt)}|${t}`, artist);
+    const m = byTitle.get(t) ?? new Map<string, number>();
+    m.set(artist, (m.get(artist) ?? 0) + d.listenedMs + 1);
+    byTitle.set(t, m);
+  }
+  const best = new Map(
+    [...byTitle].map(([t, m]) => [t, [...m].sort((a, b) => b[1] - a[1])[0][0]]),
+  );
+  let filled = 0;
+  for (const p of plays) {
+    if (p.artists.length) continue;
+    const t = titleKey(p.title);
+    const artist = onDay.get(`${dayOf(p.startedAt)}|${t}`) ?? best.get(t);
+    if (artist) {
+      p.artists = [artist];
+      filled++;
+    }
+  }
+  return filled;
+}
+
 /** Parses one export file for the chosen app; throws ImportError with a short reason. */
 export async function parsePastPlays(
   kind: PastKind,

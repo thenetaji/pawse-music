@@ -45,19 +45,31 @@ export async function recordEvent(e: JournalEvent): Promise<void> {
   save();
 }
 
-/** Inserts plays not already in the journal (by key); returns how many were new. */
-export async function addPlays(plays: JournalPlay[]): Promise<number> {
+/** Inserts plays not already in the journal (by key); `refresh` overwrites those that are. Returns how many were new. */
+export async function addPlays(
+  plays: JournalPlay[],
+  refresh = false,
+): Promise<number> {
   const d = load();
-  const have = new Set(d.plays.map(playKey));
+  const at = new Map(d.plays.map((p, i) => [playKey(p), i]));
+  const have = new Set(at.keys());
   let added = 0;
+  let changed = false;
   for (const p of plays) {
     const k = playKey(p);
-    if (have.has(k)) continue;
+    if (have.has(k)) {
+      const i = at.get(k);
+      if (refresh && i !== undefined) {
+        d.plays[i] = p;
+        changed = true;
+      }
+      continue;
+    }
     have.add(k);
     d.plays.push(p);
     added++;
   }
-  if (added) save();
+  if (added || changed) save();
   return added;
 }
 

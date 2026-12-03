@@ -2,6 +2,16 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.16.5] - 2026-12-03
+
+Delivered as an over-the-air update to 1.16.1.
+
+### Changed
+- **Big imports are gentler and faster.** Songs already in your likes, playlists or history are matched without a search, a song in two lists is looked up once, and songs matched in an earlier import are remembered. The searches go out signed out at an even pace, so they stay off your YouTube account and out of its search history.
+
+### Fixed
+- **Apple Music history keeps its artists.** Apple's Play Activity file leaves out the artist for most songs; the importer now fills them in from the Daily Tracks file in the same zip. Importing the zip again updates plays saved without artists.
+
 ## [1.16.4] - 2026-12-03
 
 Delivered as an over-the-air update to 1.16.1.

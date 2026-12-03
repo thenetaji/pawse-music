@@ -106,8 +106,11 @@ export async function recordEvent(e: JournalEvent): Promise<void> {
   );
 }
 
-/** Inserts plays not already in the journal (by key) in one transaction; returns how many were new. */
-export async function addPlays(plays: JournalPlay[]): Promise<number> {
+/** Inserts plays not already in the journal (by key) in one transaction; `refresh` overwrites those that are. Returns how many were new. */
+export async function addPlays(
+  plays: JournalPlay[],
+  refresh = false,
+): Promise<number> {
   if (!plays.length) return 0;
   const d = open();
   let added = 0;
@@ -115,11 +118,30 @@ export async function addPlays(plays: JournalPlay[]): Promise<number> {
     const st = await txn.prepareAsync(
       `INSERT OR IGNORE INTO plays (${COLS}) VALUES (${SLOTS})`,
     );
+    const update = refresh
+      ? await txn.prepareAsync(
+          `UPDATE plays SET artists = ?, artistIds = ?, album = ?, albumId = ?, durationSec = ?, listenedMs = ?, ended = ? WHERE key = ?`,
+        )
+      : undefined;
     try {
-      for (const p of plays)
-        added += (await st.executeAsync(params(p))).changes;
+      for (const p of plays) {
+        const n = (await st.executeAsync(params(p))).changes;
+        added += n;
+        if (!n && update)
+          await update.executeAsync([
+            JSON.stringify(p.artists),
+            p.artistIds ? JSON.stringify(p.artistIds) : null,
+            p.album ?? null,
+            p.albumId ?? null,
+            p.durationSec ?? null,
+            Math.round(p.listenedMs),
+            p.ended,
+            playKey(p),
+          ]);
+      }
     } finally {
       await st.finalizeAsync();
+      await update?.finalizeAsync();
     }
   });
   return added;

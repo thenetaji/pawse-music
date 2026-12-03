@@ -41,6 +41,9 @@ export const PAST_PLAYS_FILE = {
   apple: /play[ _-]?activity\.csv$/i,
 } as const;
 
+/** Apple's Daily Tracks file, read alongside Play Activity for the artists it leaves out. */
+export const APPLE_DAILY_FILE = /play history daily tracks\.csv$/i;
+
 /** Library exports: Takeout playlists and library songs, Apple library JSON, Spotify library JSON. */
 export const LIBRARY_FILE =
   /(\/playlists\/[^/]+\.csv$)|(music[- _(]*library songs\)?\.csv$)|(apple music library (tracks|playlists)\.json$)|((^|\/)(yourlibrary|playlist\d*)\.json$)/i;

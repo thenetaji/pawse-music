@@ -5,6 +5,7 @@ import { matchTracks } from "./match";
 
 jest.mock("../clients", () => ({
   yt: { search: jest.fn(), upNext: jest.fn() },
+  searchingForImport: jest.fn(),
 }));
 
 const search = yt.search as jest.Mock;
@@ -124,4 +125,30 @@ it("rejects with an AbortError as soon as the signal aborts", async () => {
   setTimeout(() => ctrl.abort(), 20);
   await expect(run).rejects.toMatchObject({ name: "AbortError" });
   expect(search.mock.calls.length).toBeLessThanOrEqual(1);
+});
+
+it("skips songs already here and searches a song in two lists once", async () => {
+  search.mockResolvedValue(songs(track("y1", "Yellow", "Coldplay")));
+  const have = track("h1", "Fix You", "Coldplay");
+  const known = (i: { title: string }) =>
+    i.title === "Fix You" ? have : undefined;
+  const cache = new Map();
+  const a = await matchTracks(
+    [
+      { title: "Fix You", artist: "Coldplay" },
+      { title: "Yellow", artist: "Coldplay" },
+    ],
+    undefined,
+    undefined,
+    { known, cache },
+  );
+  const b = await matchTracks(
+    [{ title: "Yellow", artist: "Coldplay" }],
+    undefined,
+    undefined,
+    { known, cache },
+  );
+  expect(a.map((r) => r.track?.id)).toEqual(["h1", "y1"]);
+  expect(b[0].track?.id).toBe("y1");
+  expect(search).toHaveBeenCalledTimes(1);
 });

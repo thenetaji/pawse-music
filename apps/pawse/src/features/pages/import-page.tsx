@@ -38,18 +38,21 @@ import {
   parseImportFiles,
 } from "../../data/import";
 import {
+  fillAppleArtists,
   type PastKind,
   parsePastPlays,
   playYears,
   savePastPlays,
 } from "../../data/import/past-plays";
 import {
+  APPLE_DAILY_FILE,
   filesFromZip,
   isZip,
   LIBRARY_FILE,
   PAST_PLAYS_FILE,
   pickPastPlaysFile,
 } from "../../data/import/unzip";
+import { knownSongs, rememberMatches } from "../../data/import/known";
 import { addPlays } from "../../data/journal";
 import { importPlaylist, useLibrary } from "../../data/library";
 import { haptic } from "../../lib/haptics";
@@ -185,11 +188,16 @@ export default function ImportPage() {
     try {
       let name = a.name;
       let bytes: Uint8Array = await readBytes(a);
+      let daily: Uint8Array | undefined;
       if (isZip(bytes)) {
-        const hit = pickPastPlaysFile(
-          filesFromZip(bytes, (p) => PAST_PLAYS_FILE[kind].test(p)),
-          kind,
+        const inside = filesFromZip(
+          bytes,
+          (p) =>
+            PAST_PLAYS_FILE[kind].test(p) ||
+            (kind === "apple" && APPLE_DAILY_FILE.test(p)),
         );
+        daily = inside.find((f) => APPLE_DAILY_FILE.test(f.path))?.bytes;
+        const hit = pickPastPlaysFile(inside, kind);
         if (!hit)
           throw new Error(
             kind === "youtube"
@@ -201,23 +209,29 @@ export default function ImportPage() {
       }
       const text = decodeImportBytes(bytes);
       const { plays } = await parsePastPlays(kind, name, text);
+      if (daily && !APPLE_DAILY_FILE.test(name))
+        await fillAppleArtists(plays, decodeImportBytes(daily));
       if (!plays.length)
         throw new Error(
           kind === "youtube"
             ? "No YouTube Music plays in that file."
             : "No plays in that file.",
         );
-      const added = await savePastPlays(plays, addPlays, (done) =>
-        setPast({
-          kind,
-          label: `Saving ${thousands(done)} of ${thousands(plays.length)}`,
-        }),
+      // A second import of the same file refreshes what the first saved (Apple's artists, for one).
+      const added = await savePastPlays(
+        plays,
+        (b) => addPlays(b, true),
+        (done) =>
+          setPast({
+            kind,
+            label: `Saving ${thousands(done)} of ${thousands(plays.length)}`,
+          }),
       );
       haptic.success();
       setMsg(
         added
           ? `Added ${thousands(added)} ${added === 1 ? "play" : "plays"} from ${playYears(plays)}.`
-          : "Those plays are already in your history.",
+          : "Those plays were already here, now with their details refreshed.",
       );
     } catch (e) {
       setMsg((e as Error).message || "Couldn't read that file.");
@@ -232,6 +246,8 @@ export default function ImportPage() {
     const total = lists.reduce((n, l) => n + l.items.length, 0);
     let before = 0;
     const out: Reviewed[] = [];
+    const known = knownSongs();
+    const cache = new Map<string, Promise<Track[]>>();
     try {
       for (const list of lists) {
         setStage({ kind: "matching", done: before, total, title: list.title });
@@ -245,9 +261,15 @@ export default function ImportPage() {
               title: list.title,
             }),
           ctrl.signal,
+          { known, cache },
         );
         before += list.items.length;
         out.push({ list, results });
+        rememberMatches(
+          results.flatMap((r): [List["items"][number], Track][] =>
+            r.status === "matched" && r.track ? [[r.item, r.track]] : [],
+          ),
+        );
       }
       haptic.success();
       setStage({ kind: "review", lists: out });

@@ -28,6 +28,13 @@ import { useLibrary } from "./library";
 import { kv } from "./storage";
 
 const settings = () => useLibrary.getState().settings;
+
+// Import matching searches signed out: hundreds of lookups stay off the account's pace and search history.
+let importSearches = 0;
+export function searchingForImport(on: boolean): void {
+  importSearches = Math.max(0, importSearches + (on ? 1 : -1));
+}
+const privateSearch = () => !!settings().incognito || importSearches > 0;
 // "ZZ" (global) is a charts country, not a valid client region.
 const gl = (region: string) => (region === "ZZ" ? "US" : region);
 // One YouTube visitor id per install; the client swaps it only after a bot block.
@@ -41,7 +48,7 @@ const raw = new YouTubeMusic({
   gl: gl(regionCode(settings().region)),
   cookies: () => settings().cookies,
   // Incognito searches signed out, so YouTube keeps no record of them.
-  privateSearch: () => !!settings().incognito,
+  privateSearch,
   visitorData: typeof savedVisitor === "string" ? savedVisitor : undefined,
   onVisitorData: (v) => void kv.set(VISITOR_KEY, v).catch(() => {}),
   // JS-needing clients (n/sig solver) run in a hidden browser page; without one, only the older client list works.
@@ -73,7 +80,7 @@ export const ytv = new YouTubeVideo({
   gl: gl(regionCode(settings().region)),
   cookies: () => settings().cookies ?? undefined,
   onSessionAnswer: noteSessionAnswer,
-  privateSearch: () => !!settings().incognito,
+  privateSearch,
   originalAudio: () => getSetting("originalTitles", true),
   sandbox: youtubeSandbox,
   poToken: poTokenProvider,
