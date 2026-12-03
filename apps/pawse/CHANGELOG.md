@@ -2,6 +2,11 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.17.2] - 2026-12-03
+
+- Wrapped adds your listening age and era, top genres, an artist card, your song of each month, milestones, new artists found this year, how you compare with last year, and a receipt.
+- Wrapped uses square album covers and real artist photos instead of video thumbnails, and waits a moment so they are ready.
+
 ## [1.17.1] - 2026-12-03
 
 Delivered as an over-the-air update to 1.17.0.

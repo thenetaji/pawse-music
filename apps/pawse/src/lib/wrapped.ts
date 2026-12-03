@@ -44,6 +44,11 @@ const norm = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+// Video thumbnails are wide frames with text burned in; square song art wins over them.
+export const isVideoArt = (u?: string) => !!u && /ytimg\.com/.test(u);
+const better = (have?: string, next?: string) =>
+  !!next && (!have || (isVideoArt(have) && !isVideoArt(next)));
+
 /** Each credited name: Apple writes duets as one string ("A & B", "A, B"), YouTube lists them apart. */
 export const creditedArtists = (artists: string[]): string[] => [
   ...new Set(
@@ -92,7 +97,81 @@ export type Wrapped = {
   firstSong?: Ranked & { at: number };
   /** Minutes by where the plays came from. */
   sources: Partial<Record<JournalPlay["origin"], number>>;
+  /** The top artist up close: how many days they played and when the year began with them. */
+  artistCard?: { days: number; firstAt: number; song?: Ranked };
+  /** The most played song of each month, January first. */
+  monthSongs?: (Ranked | null)[];
+  /** The playlist (or album) played most. */
+  topPlaylist?: { title: string; minutes: number };
+  topAlbum?: { title: string; artist: string; minutes: number; art?: string };
+  /** When the year crossed a round number of minutes or plays. */
+  milestones?: { label: string; at: number }[];
+  /** The top 40 songs, for release years and genres. */
+  pool?: Ranked[];
+  /** Artists first heard this year; only when earlier years have plays. */
+  discovered?: { artists: number; top: string[] };
+  lastYear?: { minutes: number; topArtist?: string };
+  /** Filled in after looking songs up: when your music was made, and its genres. */
+  era?: Era;
+  genres?: string[];
 };
+
+export type Era = {
+  /** How old someone would be whose teens sounded like your year. */
+  age: number;
+  decade: number;
+  /** How many of the top songs had a release year. */
+  dated: number;
+};
+
+// Taste forms in the teens: music from year Y fits someone 17 then.
+const FORMATIVE_AGE = 17;
+const MIN_DATED = 5;
+
+/** Listening age and decade from the release years of the most played songs, weighted by minutes. */
+export function eraOf(
+  dated: { year: number; minutes: number }[],
+  thisYear: number,
+): Era | undefined {
+  if (dated.length < MIN_DATED) return undefined;
+  const sorted = [...dated].sort((a, b) => a.year - b.year);
+  const half = sorted.reduce((n, d) => n + d.minutes, 0) / 2;
+  let run = 0;
+  let median = sorted[0].year;
+  for (const d of sorted) {
+    run += d.minutes;
+    median = d.year;
+    if (run >= half) break;
+  }
+  return {
+    age: Math.max(13, Math.min(99, thisYear - median + FORMATIVE_AGE)),
+    decade: Math.floor(median / 10) * 10,
+    dated: dated.length,
+  };
+}
+
+// Tags that say nothing about the sound.
+const NOT_GENRE =
+  /^(seen live|favou?rites?|love|awesome|beautiful|\d{2,4}s?|male vocalists?|female vocalists?|singer-songwriter|under \d+ listeners|spotify|youtube|soundtrack)$/;
+
+/** The genres covering most minutes, from each song's tags. */
+export function genresOf(
+  tagged: { tags: string[]; minutes: number }[],
+  n = 5,
+): string[] {
+  const score = new Map<string, number>();
+  for (const t of tagged)
+    t.tags.forEach((tag, i) => {
+      const k = tag.trim().toLowerCase();
+      if (!k || NOT_GENRE.test(k)) return;
+      // A song's first tags describe it best.
+      score.set(k, (score.get(k) ?? 0) + t.minutes / (1 + i * 0.5));
+    });
+  return [...score]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([k]) => k);
+}
 
 const personalityOf = (hours: number[]): Personality => {
   const sum = (from: number, to: number) => {
@@ -132,6 +211,31 @@ export function summarise(
   const plays = dedupePlays(
     all.filter((p) => p.startedAt >= from && p.startedAt < to),
   ).sort((a, b) => a.startedAt - b.startedAt);
+  // What came before: who was already known, and last year's total.
+  const known = new Set<string>();
+  const lastFrom = new Date(year - 1, 0, 1).getTime();
+  let lastMinutes = 0;
+  const lastArtists = new Map<string, number>();
+  for (const p of all) {
+    if (p.startedAt >= from) continue;
+    const names = creditedArtists(p.artists);
+    names.forEach((n) => known.add(norm(n)));
+    if (p.startedAt < lastFrom) continue;
+    const m = p.listenedMs / MIN;
+    lastMinutes += m;
+    names.forEach((n) => lastArtists.set(n, (lastArtists.get(n) ?? 0) + m));
+  }
+  const artistDays = new Map<string, Set<number>>();
+  const artistFirst = new Map<string, number>();
+  const monthly = Array.from({ length: 12 }, () => new Map<string, number>());
+  const lists = new Map<string, number>();
+  const albums = new Map<
+    string,
+    { title: string; artist: string; minutes: number; art?: string }
+  >();
+  const milestones: { label: string; at: number }[] = [];
+  const MINUTE_MARKS = [1000, 10_000, 50_000, 100_000];
+  const PLAY_MARKS = [1000, 10_000];
   const songs = new Map<string, Ranked>();
   const artists = new Map<string, Ranked>();
   const months = new Array<number>(12).fill(0);
@@ -146,7 +250,14 @@ export function summarise(
 
   for (const p of plays) {
     const m = p.listenedMs / MIN;
+    const before = minutes;
     minutes += m;
+    for (const mark of MINUTE_MARKS)
+      if (before < mark && minutes >= mark)
+        milestones.push({
+          label: `${mark.toLocaleString()} minutes`,
+          at: p.startedAt,
+        });
     sources[p.origin] = (sources[p.origin] ?? 0) + m;
     const d = new Date(p.startedAt);
     months[d.getMonth()] += m;
@@ -155,6 +266,24 @@ export function summarise(
     days.set(day, (days.get(day) ?? 0) + m);
     if (p.listenedMs < COUNTS_MS) continue;
     counted++;
+    if (PLAY_MARKS.includes(counted))
+      milestones.push({
+        label: `${counted.toLocaleString()} plays`,
+        at: p.startedAt,
+      });
+    if (p.contextTitle && (p.context === "playlist" || p.origin !== "pawse"))
+      lists.set(p.contextTitle, (lists.get(p.contextTitle) ?? 0) + m);
+    if (p.album) {
+      const k = `${norm(p.album)}|${norm(creditedArtists(p.artists)[0] ?? "")}`;
+      const a = albums.get(k) ?? {
+        title: p.album,
+        artist: creditedArtists(p.artists)[0] ?? "",
+        minutes: 0,
+      };
+      a.minutes += m;
+      if (better(a.art, p.art)) a.art = p.art;
+      albums.set(k, a);
+    }
 
     const key = songKey(p);
     const artist = p.artists[0] ?? "";
@@ -170,9 +299,11 @@ export function summarise(
     // Prefer a playable YouTube copy and real artwork when any source has them.
     if (!s.trackId && p.trackId && p.source === "youtube")
       s.trackId = p.trackId;
-    if (!s.art && p.art) s.art = p.art;
+    if (better(s.art, p.art)) s.art = p.art;
     songs.set(key, s);
     if (!firstSong) firstSong = { ...s, at: p.startedAt };
+    const mm = monthly[new Date(p.startedAt).getMonth()];
+    mm.set(key, (mm.get(key) ?? 0) + m);
 
     // Every credited artist gets the whole play, as the big services count it.
     for (const name of creditedArtists(p.artists)) {
@@ -186,8 +317,12 @@ export function summarise(
       };
       a.plays++;
       a.minutes += m;
-      if (!a.art && p.art) a.art = p.art;
+      if (better(a.art, p.art)) a.art = p.art;
       artists.set(ak, a);
+      const ds = artistDays.get(ak) ?? new Set<number>();
+      ds.add(day);
+      artistDays.set(ak, ds);
+      if (!artistFirst.has(ak)) artistFirst.set(ak, p.startedAt);
     }
 
     const dk = `${day}|${key}`;
@@ -209,6 +344,20 @@ export function summarise(
   for (const [at, m] of days)
     if (!busiestDay || m > busiestDay.minutes) busiestDay = { at, minutes: m };
 
+  const topArtists = rank(artists, top);
+  const lead = topArtists[0];
+  const allSongs = rank(songs, Number.MAX_SAFE_INTEGER);
+  const best = <T>(m: Map<string, T>, by: (v: T) => number) =>
+    [...m].sort((a, b) => by(b[1]) - by(a[1]))[0];
+  const newOnes = known.size
+    ? [...artists.values()]
+        .filter((a) => !known.has(a.key))
+        .sort((a, b) => b.minutes - a.minutes)
+    : [];
+  const topList = best(lists, (v) => v);
+  const topAlbum = best(albums, (v) => v.minutes)?.[1];
+  const lastTop = best(lastArtists, (v) => v)?.[0];
+
   return {
     year,
     minutes,
@@ -216,7 +365,7 @@ export function summarise(
     songs: songs.size,
     artists: artists.size,
     topSongs: rank(songs, top),
-    topArtists: rank(artists, top),
+    topArtists,
     months,
     topMonth: months.indexOf(Math.max(...months)),
     hours,
@@ -226,6 +375,36 @@ export function summarise(
     onRepeat: onRepeat && onRepeat.plays > 1 ? onRepeat : undefined,
     firstSong,
     sources,
+    artistCard: lead
+      ? {
+          days: artistDays.get(lead.key)?.size ?? 0,
+          firstAt: artistFirst.get(lead.key) ?? from,
+          song: allSongs.find((s) =>
+            creditedArtists([s.artist]).some((n) => norm(n) === lead.key),
+          ),
+        }
+      : undefined,
+    monthSongs: monthly.map((mm) => {
+      const k = best(mm, (v) => v)?.[0];
+      return (k && songs.get(k)) || null;
+    }),
+    ...(topList
+      ? { topPlaylist: { title: topList[0], minutes: topList[1] } }
+      : {}),
+    ...(topAlbum ? { topAlbum } : {}),
+    milestones,
+    pool: allSongs.slice(0, 40),
+    ...(known.size
+      ? {
+          discovered: {
+            artists: newOnes.length,
+            top: newOnes.slice(0, 3).map((a) => a.title),
+          },
+        }
+      : {}),
+    ...(lastMinutes >= 1
+      ? { lastYear: { minutes: lastMinutes, topArtist: lastTop } }
+      : {}),
   };
 }
 
@@ -233,26 +412,44 @@ export function summarise(
 export function withFound(
   w: Wrapped,
   found: Map<string, { trackId: string; art?: string }>,
+  photos: Map<string, string> = new Map(),
 ): Wrapped {
   const fill = (r: Ranked): Ranked => {
     const f = found.get(r.key);
     return f
-      ? { ...r, trackId: r.trackId ?? f.trackId, art: r.art ?? f.art }
+      ? {
+          ...r,
+          trackId: r.trackId ?? f.trackId,
+          art: better(r.art, f.art) ? f.art : r.art,
+        }
       : r;
   };
   const topSongs = w.topSongs.map(fill);
+  const monthSongs = w.monthSongs?.map((s) => (s ? fill(s) : s));
+  const artistCard = w.artistCard && {
+    ...w.artistCard,
+    ...(w.artistCard.song ? { song: fill(w.artistCard.song) } : {}),
+  };
   // An artist without a cover borrows the one of their most played song in the list.
   const topArtists = w.topArtists.map((a) =>
-    a.art
-      ? a
-      : {
-          ...a,
-          art: topSongs.find(
-            (s) => s.art && creditedArtists([s.artist]).includes(a.title),
-          )?.art,
-        },
+    photos.get(a.key)
+      ? { ...a, art: photos.get(a.key) }
+      : a.art && !isVideoArt(a.art)
+        ? a
+        : {
+            ...a,
+            art: topSongs.find(
+              (s) => s.art && creditedArtists([s.artist]).includes(a.title),
+            )?.art,
+          },
   );
-  return { ...w, topSongs, topArtists };
+  return {
+    ...w,
+    topSongs,
+    topArtists,
+    ...(monthSongs ? { monthSongs } : {}),
+    ...(artistCard ? { artistCard } : {}),
+  };
 }
 
 /** Wrapped season: December, and the first week of January for the year before. */

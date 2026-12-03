@@ -1,5 +1,12 @@
 import type { JournalPlay } from "../data/journal-types";
-import { dedupePlays, songKey, summarise, wrappedYear } from "./wrapped";
+import {
+  dedupePlays,
+  eraOf,
+  genresOf,
+  songKey,
+  summarise,
+  wrappedYear,
+} from "./wrapped";
 
 const at = (m: number, d: number, h = 12) => new Date(2026, m, d, h).getTime();
 const play = (p: Partial<JournalPlay>): JournalPlay => ({
@@ -81,5 +88,57 @@ describe("wrappedYear", () => {
     expect(wrappedYear(new Date(2026, 11, 3))).toBe(2026);
     expect(wrappedYear(new Date(2027, 0, 5))).toBe(2026);
     expect(wrappedYear(new Date(2026, 6, 1))).toBeUndefined();
+  });
+});
+
+describe("eraOf", () => {
+  it("puts a 90s year at a listening age in the late forties", () => {
+    const dated = [1993, 1994, 1995, 1996, 2023].map((year) => ({
+      year,
+      minutes: year === 2023 ? 1 : 100,
+    }));
+    expect(eraOf(dated, 2026)).toEqual({ age: 48, decade: 1990, dated: 5 });
+  });
+
+  it("needs a handful of dated songs", () => {
+    expect(eraOf([{ year: 2000, minutes: 9 }], 2026)).toBeUndefined();
+  });
+});
+
+describe("genresOf", () => {
+  it("weighs tags by minutes and drops ones that aren't genres", () => {
+    expect(
+      genresOf([
+        { tags: ["bollywood", "seen live", "filmi"], minutes: 100 },
+        { tags: ["pop", "90s"], minutes: 20 },
+      ]),
+    ).toEqual(["bollywood", "filmi", "pop"]);
+  });
+});
+
+describe("summarise extras", () => {
+  it("finds milestones, the song of each month, new artists and last year", () => {
+    const w = summarise(
+      [
+        play({ startedAt: new Date(2025, 5, 1).getTime(), artists: ["Old"] }),
+        play({ startedAt: at(0, 2), listenedMs: 600 * 60_000 }),
+        play({
+          startedAt: at(1, 2),
+          listenedMs: 600 * 60_000,
+          title: "Two",
+          artists: ["Fresh"],
+        }),
+      ],
+      2026,
+    );
+    expect(w.milestones?.map((m) => m.label)).toEqual(["1,000 minutes"]);
+    expect(w.monthSongs?.slice(0, 3).map((s) => s?.title ?? null)).toEqual([
+      "Song",
+      "Two",
+      null,
+    ]);
+    expect(w.discovered).toEqual({ artists: 2, top: ["Artist", "Fresh"] });
+    expect(w.lastYear).toEqual({ minutes: 3, topArtist: "Old" });
+    expect(w.artistCard?.days).toBe(1);
   });
 });

@@ -28,21 +28,23 @@ import Svg, { Path } from "react-native-svg";
 import { captureRef } from "react-native-view-shot";
 
 import { Artwork } from "../../components/artwork";
+import { yt } from "../../data/clients";
 import { allPlays } from "../../data/journal";
 import { haptic } from "../../lib/haptics";
 import { useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
-import { knownSongs } from "../../data/import/known";
 import { matchTracks } from "../../data/import/match";
 import { bestThumbnail } from "@pawse/music-core";
 import {
+  isVideoArt,
   type Ranked,
   summarise,
   withFound,
   type Wrapped,
 } from "../../lib/wrapped";
 import { archiveWrapped, readArchive } from "../../lib/wrapped-archive";
+import { withEra } from "../../lib/wrapped-era";
 import {
   setSoundtrackMuted,
   startSoundtrack,
@@ -51,6 +53,7 @@ import {
 import { Cat, type CatColor } from "../cat/cat";
 
 const SLIDE_MS = 7000;
+const READY_MS = 7000;
 const MONTHS = [
   "January",
   "February",
@@ -120,7 +123,6 @@ async function findOnYouTube(
     songs.map((s) => ({ title: s.title, artist: s.artist })),
     undefined,
     undefined,
-    { known: knownSongs() },
   );
   const out = new Map<string, { trackId: string; art?: string }>();
   results.forEach((r, n) => {
@@ -134,6 +136,21 @@ async function findOnYouTube(
   return out;
 }
 
+/** Real photos of the top artists, from YouTube Music's artist search. */
+async function artistPhotos(artists: Ranked[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const a of artists) {
+    const res = await yt.search(a.title, "artists").catch(() => undefined);
+    const hit = res?.items?.find(
+      (i) =>
+        i.type === "artist" && i.name.toLowerCase() === a.title.toLowerCase(),
+    );
+    const url = hit && bestThumbnail(hit.thumbnails, 544);
+    if (url) out.set(a.key, url);
+  }
+  return out;
+}
+
 export default function WrappedPage() {
   const { year: y } = useLocalSearchParams<{ year?: string }>();
   const year = Number(y) || new Date().getFullYear();
@@ -142,28 +159,57 @@ export default function WrappedPage() {
   const [w, setW] = useState<Wrapped | null>(null);
   const [i, setI] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [lookingUp, setLookingUp] = useState(true);
+  const [ready, setReady] = useState(false);
   const card = useRef<View>(null);
 
   useEffect(() => {
     let live = true;
-    void allPlays(
-      new Date(year, 0, 1).getTime(),
-      new Date(year + 1, 0, 1).getTime(),
-    ).then(async (plays) => {
+    // Every earlier play comes too: it tells what's new this year and how last year compares.
+    void allPlays(0, new Date(year + 1, 0, 1).getTime()).then(async (plays) => {
       // The kept copy stands in when the plays behind it are gone or thinner.
       const kept = readArchive()[year];
       const fresh = summarise(plays, year);
       const sum = kept && kept.minutes > fresh.minutes + 0.5 ? kept : fresh;
       if (!live) return;
-      setW(sum);
-      archiveWrapped(sum);
-      const missing = sum.topSongs.filter((s) => !s.trackId || !s.art);
-      if (!missing.length) return;
-      const found = await findOnYouTube(missing).catch(() => undefined);
-      if (!live || !found?.size) return;
-      const full = withFound(sum, found);
-      setW(full);
-      archiveWrapped(full);
+      let cur = sum;
+      const show = (next: Wrapped) => {
+        cur = next;
+        setW(next);
+        archiveWrapped(next);
+      };
+      show(sum);
+      // Covers from YouTube Music and release years from MusicBrainz arrive on their own.
+      const want = [
+        ...sum.topSongs,
+        ...(sum.monthSongs ?? []).flatMap((s) => (s ? [s] : [])),
+        ...(sum.artistCard?.song ? [sum.artistCard.song] : []),
+      ].filter(
+        (s, n, a) =>
+          (!s.trackId || !s.art || isVideoArt(s.art)) &&
+          a.findIndex((x) => x.key === s.key) === n,
+      );
+      const covers = Promise.all([
+        want.length ? findOnYouTube(want).catch(() => new Map()) : new Map(),
+        artistPhotos(sum.topArtists).catch(() => new Map<string, string>()),
+      ]).then(([found, photos]) => {
+        if (live) show(withFound(cur, found, photos));
+      });
+      // The story starts once the covers are in, or after a short wait.
+      void Promise.race([
+        covers,
+        new Promise((r) => setTimeout(r, READY_MS)),
+      ]).then(() => live && setReady(true));
+      const era = sum.era
+        ? Promise.resolve()
+        : withEra(sum, () => live)
+            .then((e) => {
+              if (live && (e.era || e.genres))
+                show({ ...cur, era: e.era, genres: e.genres });
+            })
+            .catch(() => {});
+      await Promise.all([covers, era]);
+      if (live) setLookingUp(false);
     });
     return () => {
       live = false;
@@ -179,7 +225,7 @@ export default function WrappedPage() {
     return () => void stopSoundtrack();
   }, [song?.trackId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const slides = w ? buildSlides(w, !!song && !muted) : [];
+  const slides = w ? buildSlides(w, !!song && !muted, lookingUp) : [];
   const last = slides.length - 1;
   const go = (d: number) => setI((cur) => Math.max(0, Math.min(last, cur + d)));
 
@@ -206,14 +252,14 @@ export default function WrappedPage() {
   };
   const shown = useRef(0);
   useEffect(() => {
-    if (!w) return;
+    if (!w || !ready) return;
     if (shown.current !== i) haptic.light();
     shown.current = i;
     elapsed.current = 0;
     progress.value = 0;
     run();
     return () => clearTimeout(timer.current);
-  }, [i, w, last]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [i, w, last, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (Platform.OS !== "web") return;
@@ -267,8 +313,11 @@ export default function WrappedPage() {
         />
       </Animated.View>
 
-      {!w ? (
-        <ActivityIndicator color="#fff" style={{ flex: 1 }} />
+      {!w || !ready ? (
+        <View style={styles.getting}>
+          <ActivityIndicator color="#fff" />
+          <Text style={styles.gettingText}>Getting your year ready…</Text>
+        </View>
       ) : (
         <View
           style={[
@@ -426,12 +475,18 @@ function CloseGlyph() {
 
 type Slide = { id: string; body: ReactNode };
 
-function buildSlides(w: Wrapped, playing: boolean): Slide[] {
+function buildSlides(
+  w: Wrapped,
+  playing: boolean,
+  lookingUp: boolean,
+): Slide[] {
   if (w.minutes < 1) return [{ id: "empty", body: <Empty year={w.year} /> }];
   const s: Slide[] = [
     { id: "intro", body: <Intro year={w.year} songs={w.topSongs} /> },
     { id: "minutes", body: <Minutes w={w} /> },
   ];
+  if (w.milestones?.length)
+    s.push({ id: "milestones", body: <Milestones w={w} /> });
   if (w.topSongs[0]) {
     s.push({
       id: "song",
@@ -442,11 +497,324 @@ function buildSlides(w: Wrapped, playing: boolean): Slide[] {
       body: <List title="Your top songs" items={w.topSongs} />,
     });
   }
+  if ((w.monthSongs ?? []).filter(Boolean).length >= 3)
+    s.push({ id: "time", body: <TimeMachine w={w} /> });
+  if (w.topArtists[0] && w.artistCard)
+    s.push({ id: "card", body: <ArtistCard w={w} /> });
   if (w.topArtists[0]) s.push({ id: "artists", body: <Artists w={w} /> });
+  // Looked up while the story plays; the slides keep their place until the answer comes.
+  if (w.genres || lookingUp)
+    s.push({ id: "genres", body: <Genres genres={w.genres} /> });
+  if (w.era || lookingUp)
+    s.push({ id: "age", body: <Age era={w.era} year={w.year} /> });
   s.push({ id: "months", body: <Months w={w} /> });
   s.push({ id: "habits", body: <Habits w={w} /> });
+  if (w.discovered?.artists || w.lastYear)
+    s.push({ id: "new", body: <NewThisYear w={w} /> });
+  if (w.topPlaylist || w.topAlbum)
+    s.push({ id: "list", body: <TopList w={w} /> });
+  s.push({ id: "receipt", body: <Receipt w={w} /> });
   s.push({ id: "summary", body: <Summary w={w} /> });
   return s;
+}
+
+function Milestones({ w }: { w: Wrapped }) {
+  return (
+    <View style={styles.top}>
+      <Kicker>Milestones</Kicker>
+      <Text style={[styles.title, styles.left]}>Big days in your year</Text>
+      <View style={styles.facts}>
+        {(w.milestones ?? []).map((m, n) => (
+          <Animated.View
+            key={m.label}
+            entering={FadeInDown.delay(300 + n * 220).springify()}
+          >
+            <Text style={styles.factBig}>{m.label}</Text>
+            <Text style={styles.factSmall}>reached on {dateText(m.at)}</Text>
+          </Animated.View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const SHORT_MONTHS = MONTHS.map((m) => m.slice(0, 3));
+
+function TimeMachine({ w }: { w: Wrapped }) {
+  return (
+    <View style={styles.top}>
+      <Kicker>Your year in songs</Kicker>
+      <Text style={[styles.title, styles.left]}>A song for every month</Text>
+      <View style={styles.monthGrid}>
+        {(w.monthSongs ?? []).map((s, n) => (
+          <Animated.View
+            key={n}
+            entering={FadeIn.delay(150 + n * 90)}
+            style={styles.monthCell}
+          >
+            {s ? (
+              <Artwork
+                thumbnails={thumbs(s.art)}
+                size={68}
+                radius={8}
+                seed={s.key}
+              />
+            ) : (
+              <View style={styles.monthEmpty} />
+            )}
+            <Text style={styles.monthName}>{SHORT_MONTHS[n]}</Text>
+            <Text style={styles.monthSong} numberOfLines={1}>
+              {s?.title ?? "—"}
+            </Text>
+          </Animated.View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The top artist as a collectible card, like a trading card. */
+function ArtistCard({ w }: { w: Wrapped }) {
+  const a = w.topArtists[0];
+  const c = w.artistCard!;
+  return (
+    <View style={styles.center}>
+      <Kicker>Your top artist card</Kicker>
+      <Animated.View
+        entering={FadeInDown.delay(100).springify()}
+        style={styles.tcard}
+      >
+        <Artwork
+          thumbnails={thumbs(big(a.art ?? c.song?.art))}
+          size={236}
+          radius={14}
+          seed={a.key}
+        />
+        <View style={styles.tcardBody}>
+          <Text style={styles.tcardRank}>No. 1 of {w.year}</Text>
+          <Text style={styles.tcardName} numberOfLines={2}>
+            {a.title}
+          </Text>
+          <View style={styles.tcardStats}>
+            <Stat big={whole(a.minutes)} small="minutes" />
+            <Stat big={`${c.days}`} small="days" />
+            <Stat big={whole(a.plays)} small="plays" />
+          </View>
+          {c.song ? (
+            <Text style={styles.tcardLine} numberOfLines={1}>
+              Most played: {c.song.title}
+            </Text>
+          ) : null}
+          <Text style={styles.tcardLine}>
+            First of the year: {dateText(c.firstAt)}
+          </Text>
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+function Stat({ big: b, small }: { big: string; small: string }) {
+  return (
+    <View style={{ alignItems: "center", flex: 1 }}>
+      <Text style={styles.statBig}>{b}</Text>
+      <Text style={styles.statSmall}>{small}</Text>
+    </View>
+  );
+}
+
+const title = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+
+function Genres({ genres }: { genres?: string[] }) {
+  if (!genres)
+    return (
+      <View style={styles.center}>
+        <Kicker>Your top genres</Kicker>
+        <ActivityIndicator color="#fff" />
+        <Text style={styles.note}>Reading the tags on your songs…</Text>
+      </View>
+    );
+  return (
+    <View style={styles.top}>
+      <Kicker>Your top genres</Kicker>
+      {genres.map((g, n) => (
+        <Animated.Text
+          key={g}
+          entering={FadeInDown.delay(150 + n * 160).springify()}
+          style={[styles.genre, { opacity: 1 - n * 0.14 }]}
+          numberOfLines={1}
+        >
+          {n + 1}. {title(g)}
+        </Animated.Text>
+      ))}
+    </View>
+  );
+}
+
+function Age({ era, year }: { era?: Wrapped["era"]; year: number }) {
+  if (!era)
+    return (
+      <View style={styles.center}>
+        <Kicker>Your listening age</Kicker>
+        <ActivityIndicator color="#fff" />
+        <Text style={styles.note}>Finding out when your songs came out…</Text>
+      </View>
+    );
+  return (
+    <View style={styles.center}>
+      <Kicker>Your listening age</Kicker>
+      <CountUp to={era.age} style={styles.year} />
+      <Text style={styles.lead}>years young</Text>
+      <Animated.Text entering={FadeInDown.delay(1400)} style={styles.note}>
+        Your {year} sounded like the {era.decade}s, the music someone {era.age}{" "}
+        today grew up on.
+      </Animated.Text>
+    </View>
+  );
+}
+
+function NewThisYear({ w }: { w: Wrapped }) {
+  const d = w.discovered;
+  const last = w.lastYear;
+  const change = last ? Math.round((w.minutes / last.minutes - 1) * 100) : 0;
+  return (
+    <View style={styles.top}>
+      <Kicker>{w.year} vs before</Kicker>
+      <View style={styles.facts}>
+        {d?.artists ? (
+          <Animated.View entering={FadeInDown.delay(150).springify()}>
+            <Text style={styles.factBig}>{whole(d.artists)}</Text>
+            <Text style={styles.factSmall} numberOfLines={2}>
+              artists new to you
+              {d.top.length ? `, like ${joinNames(d.top)}` : ""}
+            </Text>
+          </Animated.View>
+        ) : null}
+        {last ? (
+          <Animated.View entering={FadeInDown.delay(400).springify()}>
+            <Text style={styles.factBig}>
+              {change >= 0 ? "+" : ""}
+              {change}%
+            </Text>
+            <Text style={styles.factSmall}>
+              {change >= 0 ? "more" : "less"} music than {w.year - 1} (
+              {whole(last.minutes)} minutes)
+            </Text>
+          </Animated.View>
+        ) : null}
+        {last?.topArtist ? (
+          <Animated.View entering={FadeInDown.delay(650).springify()}>
+            <Text style={styles.factBig} numberOfLines={1}>
+              {last.topArtist}
+            </Text>
+            <Text style={styles.factSmall}>
+              {last.topArtist === w.topArtists[0]?.title
+                ? `stayed your number one`
+                : `was your number one in ${w.year - 1}`}
+            </Text>
+          </Animated.View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function TopList({ w }: { w: Wrapped }) {
+  const l = w.topPlaylist;
+  const a = w.topAlbum;
+  return (
+    <View style={styles.top}>
+      {l ? (
+        <Animated.View entering={FadeInDown.delay(100).springify()}>
+          <Kicker>Your most played playlist</Kicker>
+          <Text style={[styles.title, styles.left]} numberOfLines={2}>
+            {l.title}
+          </Text>
+          <Text style={[styles.note, styles.left]}>
+            {whole(l.minutes)} minutes
+          </Text>
+        </Animated.View>
+      ) : null}
+      {a ? (
+        <Animated.View
+          entering={FadeInDown.delay(450).springify()}
+          style={[styles.row, { marginTop: 26 }]}
+        >
+          <Artwork
+            thumbnails={thumbs(a.art)}
+            size={84}
+            radius={10}
+            seed={a.title}
+          />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.kicker}>Top album</Text>
+            <Text style={styles.rowTitle} numberOfLines={2}>
+              {a.title}
+            </Text>
+            <Text style={styles.rowSub} numberOfLines={1}>
+              {a.artist} · {whole(a.minutes)} min
+            </Text>
+          </View>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+const MONO = Platform.select({
+  ios: "Menlo",
+  android: "monospace",
+  default: "ui-monospace, Menlo, monospace",
+});
+
+/** The year as a till receipt: songs as items, minutes as prices. */
+function Receipt({ w }: { w: Wrapped }) {
+  const items = (w.pool ?? w.topSongs).slice(0, 10);
+  const line = "-".repeat(32);
+  return (
+    <View style={styles.center}>
+      <Animated.View
+        entering={FadeInDown.delay(100).springify()}
+        style={styles.receipt}
+      >
+        <Text style={[styles.rcpt, styles.rcptHead]}>PAWSE RECORDS</Text>
+        <Text style={[styles.rcpt, styles.rcptMuted]}>
+          YEAR {w.year} · ORDER #{whole(w.plays)}
+        </Text>
+        <Text style={[styles.rcpt, styles.rcptMuted]}>{line}</Text>
+        {items.map((s, n) => (
+          <View key={s.key} style={styles.rcptRow}>
+            <Text style={[styles.rcpt, { flex: 1 }]} numberOfLines={1}>
+              {String(n + 1).padStart(2, "0")} {s.title.toUpperCase()}
+            </Text>
+            <Text style={styles.rcpt}>{whole(s.minutes)}</Text>
+          </View>
+        ))}
+        <Text style={[styles.rcpt, styles.rcptMuted]}>{line}</Text>
+        <View style={styles.rcptRow}>
+          <Text style={[styles.rcpt, styles.rcptBold, { flex: 1 }]}>
+            TOTAL MINUTES
+          </Text>
+          <Text style={[styles.rcpt, styles.rcptBold]}>{whole(w.minutes)}</Text>
+        </View>
+        <View style={styles.rcptRow}>
+          <Text style={[styles.rcpt, { flex: 1 }]}>SONGS</Text>
+          <Text style={styles.rcpt}>{whole(w.songs)}</Text>
+        </View>
+        <View style={styles.rcptRow}>
+          <Text style={[styles.rcpt, { flex: 1 }]}>ARTISTS</Text>
+          <Text style={styles.rcpt}>{whole(w.artists)}</Text>
+        </View>
+        <Text style={[styles.rcpt, styles.rcptMuted]}>{line}</Text>
+        <Text style={[styles.rcpt, styles.rcptHead]}>
+          THANK YOU FOR LISTENING
+        </Text>
+        <Text style={[styles.rcpt, styles.rcptBars]}>
+          ||| || ||||| | ||| || |||| | ||
+        </Text>
+      </Animated.View>
+    </View>
+  );
 }
 
 function Kicker({ children }: { children: ReactNode }) {
@@ -888,6 +1256,8 @@ function Empty({ year }: { year: number }) {
 }
 
 const styles = StyleSheet.create({
+  getting: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
+  gettingText: { color: "#fff", fontSize: 15, opacity: 0.8 },
   root: { flex: 1, backgroundColor: "#000", justifyContent: "center" },
   floating: {
     borderRadius: 28,
@@ -1005,6 +1375,85 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   rank: { width: 24, color: "#fff", fontSize: 20, ...display("900") },
   rankFirst: { fontSize: 28 },
+  left: { textAlign: "left", marginTop: 0 },
+  monthGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    rowGap: 12,
+    marginTop: 14,
+  },
+  monthCell: { width: "25%", alignItems: "center", gap: 3 },
+  monthEmpty: {
+    width: 68,
+    height: 68,
+    borderRadius: 8,
+    backgroundColor: "rgba(255,255,255,0.1)",
+  },
+  monthName: { color: "#fff", fontSize: 12, ...display("800") },
+  monthSong: {
+    color: "rgba(255,255,255,0.72)",
+    fontSize: 11,
+    maxWidth: 76,
+  },
+  tcard: {
+    width: 280,
+    padding: 22,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+    alignItems: "center",
+  },
+  tcardBody: { alignSelf: "stretch", marginTop: 14, gap: 4 },
+  tcardRank: {
+    color: "rgba(255,255,255,0.75)",
+    fontSize: 12,
+    ...display("800"),
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  tcardName: { color: "#fff", fontSize: 26, ...display("900") },
+  tcardStats: {
+    flexDirection: "row",
+    marginVertical: 10,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
+  },
+  statBig: { color: "#fff", fontSize: 20, ...display("900") },
+  statSmall: { color: "rgba(255,255,255,0.7)", fontSize: 12 },
+  tcardLine: { color: "rgba(255,255,255,0.85)", fontSize: 13 },
+  genre: {
+    color: "#fff",
+    fontSize: 38,
+    ...display("900"),
+    letterSpacing: -1,
+  },
+  receipt: {
+    width: 300,
+    paddingHorizontal: 18,
+    paddingVertical: 22,
+    backgroundColor: "#f6f3ea",
+    borderRadius: 4,
+    gap: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.4,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    transform: [{ rotate: "-1.5deg" }],
+  },
+  rcpt: { fontFamily: MONO, fontSize: 12, color: "#1b1b1b" },
+  rcptHead: { textAlign: "center", fontWeight: "800", fontSize: 14 },
+  rcptMuted: { color: "#6b6b6b", textAlign: "center" },
+  rcptBold: { fontWeight: "800" },
+  rcptRow: { flexDirection: "row", gap: 8 },
+  rcptBars: {
+    textAlign: "center",
+    fontSize: 22,
+    letterSpacing: 1,
+    marginTop: 6,
+  },
   count: { color: "rgba(255,255,255,0.85)", fontSize: 15, ...display("800") },
   artistHead: { alignItems: "center", gap: 6, marginBottom: 18 },
   rowTitle: { color: "#fff", fontSize: 17, ...display("700") },

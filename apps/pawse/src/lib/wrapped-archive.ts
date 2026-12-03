@@ -2,7 +2,8 @@
 // them; a year's own plays still win when they are there, so a re-import can make it fuller.
 import { allPlays } from "../data/journal";
 import { kv } from "../data/storage";
-import { summarise, type Wrapped } from "./wrapped";
+import { summarise, type Wrapped, wrappedYear } from "./wrapped";
+import { withEra } from "./wrapped-era";
 
 const KEY = "pawse.wrapped.v1";
 
@@ -22,7 +23,10 @@ export function archiveWrapped(w: Wrapped): void {
   if (w.minutes < 1) return;
   const all = readArchive();
   const had = all[w.year];
-  const covers = (x: Wrapped) => x.topSongs.filter((s) => s.art).length;
+  const covers = (x: Wrapped) =>
+    x.topSongs.filter((s) => s.art).length +
+    (x.era ? 10 : 0) +
+    (x.genres ? 10 : 0);
   // Fewer minutes never replaces; the same minutes replace only with more covers found.
   if (
     had &&
@@ -58,18 +62,11 @@ export const archivedYears = (): number[] =>
 
 /** Works out and keeps the Wrapped of each year that has plays (all years when `years` is left out). */
 export async function archiveYears(years?: number[]): Promise<void> {
-  const plays = await allPlays(
-    years ? new Date(Math.min(...years), 0, 1).getTime() : 0,
-  );
-  const by = new Map<number, typeof plays>();
-  for (const p of plays) {
-    const y = new Date(p.startedAt).getFullYear();
-    if (years && !years.includes(y)) continue;
-    const l = by.get(y) ?? [];
-    l.push(p);
-    by.set(y, l);
-  }
-  for (const [y, list] of by) archiveWrapped(summarise(list, y));
+  // Earlier years come along: they tell what's new and how last year compares.
+  const plays = await allPlays();
+  const have = new Set(plays.map((p) => new Date(p.startedAt).getFullYear()));
+  for (const y of have)
+    if (!years || years.includes(y)) archiveWrapped(summarise(plays, y));
 }
 
 const SETTLE_MS = 20_000;
@@ -77,7 +74,14 @@ const SETTLE_MS = 20_000;
 export function startWrappedArchive(): () => void {
   const t = setTimeout(() => {
     const y = new Date().getFullYear();
-    void archiveYears([y - 1, y]).catch(() => {});
+    void archiveYears([y - 1, y])
+      .then(async () => {
+        // In Wrapped season the release years are looked up ahead, so the slides are ready.
+        const year = wrappedYear();
+        const w = year ? readArchive()[year] : undefined;
+        if (w && !w.era) archiveWrapped(await withEra(w));
+      })
+      .catch(() => {});
   }, SETTLE_MS);
   return () => clearTimeout(t);
 }
