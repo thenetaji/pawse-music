@@ -72,6 +72,7 @@ export function syncYouTubeLibrary(): Promise<{
     await sleep(PAGE_GAP_MS);
     const playlists = await ytAccount.libraryPlaylists();
     useLibrary.getState().applyRemote({ liked });
+    dropOwnCopies();
     takeRemotePlaylists(playlists);
     pushMissingLikes();
     playlistsAt = Date.now();
@@ -163,6 +164,40 @@ function upsertSourcePlaylist(
     ),
   }));
   return localId;
+}
+
+/** Removes playlists imported from YouTube that are only copies of ones Pawse put there; extra songs move to the original. */
+export function dropOwnCopies(): number {
+  const all = useLibrary.getState().playlists;
+  const original = new Map(
+    all.flatMap((p) => (p.ytId ? [[p.ytId, p] as const] : [])),
+  );
+  const copies = all.filter(
+    (p) => p.sourceId && !p.ytId && original.has(p.sourceId),
+  );
+  if (!copies.length) return 0;
+  const gone = new Set(copies.map((p) => p.id));
+  useLibrary.setState((s) => ({
+    playlists: s.playlists
+      .filter((p) => !gone.has(p.id))
+      .map((p) => {
+        const from = copies.filter((c) => c.sourceId === p.ytId);
+        if (!from.length) return p;
+        const have = new Set(p.tracks.map((t) => t.id));
+        const extra = from
+          .flatMap((c) => c.tracks)
+          .filter((t) => !have.has(t.id) && !!have.add(t.id));
+        return extra.length
+          ? { ...p, tracks: [...p.tracks, ...extra], updatedAt: Date.now() }
+          : p;
+      }),
+  }));
+  return copies.length;
+}
+
+/** Every song of a YouTube playlist, for combining it with others. */
+export async function playlistTracks(id: string): Promise<Track[]> {
+  return (await allTracks(bareId(id))).tracks;
 }
 
 /** Copies every page of a YouTube playlist into a local playlist (refreshing an earlier import); returns its id. */
@@ -333,7 +368,8 @@ function retryLater(
   write: () => Promise<unknown>,
   attempt: number,
 ): void {
-  if (attempt === 0 && !toldAboutFailure) {
+  // Background catch-up (old likes going up after a restore) retries quietly; only your own taps get a note.
+  if (attempt === 0 && !toldAboutFailure && !key.startsWith("backfill-")) {
     toldAboutFailure = true;
     notify("YouTube didn't take that change yet. Pawse will try again.");
   }
@@ -712,7 +748,7 @@ function pushMissingLikes(): void {
     .slice(0, LIKE_BACKFILL)
     .forEach((t) => {
       likesSent.add(t.id);
-      queueWrite(`rate:${t.id}`, () => yt.rate(t.id, "like"), true);
+      queueWrite(`backfill-rate:${t.id}`, () => yt.rate(t.id, "like"), true);
     });
 }
 
@@ -722,6 +758,7 @@ export function startAccountSync(tell?: (text: string) => void): void {
   if (started) return;
   started = true;
   if (tell) notify = tell;
+  dropOwnCopies();
   const mirror = (track: Track, value: Rating) => {
     const s = useLibrary.getState().settings;
     if (!s.cookies || !s.syncLikes || track.source !== "youtube") return;

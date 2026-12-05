@@ -2,6 +2,13 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.17.5] - 2026-12-05
+
+- Likes are no longer dropped when YouTube's liked list comes back short; a restored backup's likes now stay and go up to YouTube.
+- Playlists copied back from YouTube that duplicate your own are folded into the original automatically.
+- Picking several playlists in Library works for YouTube playlists too: combine them into a Pawse playlist, or delete them from your account.
+- Old likes going up to YouTube in the background no longer show a "will try again" note.
+
 ## [1.17.4] - 2026-12-05
 
 - Long-press a playlist in Library to pick several, then combine them into a new one (repeats skipped) or delete them.

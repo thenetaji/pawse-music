@@ -146,4 +146,14 @@ describe("library model", () => {
     );
     expect(merged.map((x) => x.id)).toEqual(["new", "b", "a"]);
   });
+
+  it("keeps likes when YouTube's list suddenly misses many of them", () => {
+    const many = Array.from({ length: 20 }, (_, i) => t(`x${i}`));
+    const merged = mergeLikes(
+      [...many, t("a")],
+      [t("a")],
+      [...many.map((x) => x.id), "a"],
+    );
+    expect(merged).toHaveLength(21);
+  });
 });

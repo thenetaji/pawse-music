@@ -129,7 +129,6 @@ export default function LibraryPage() {
       sub: `${count(p.tracks.length, "song")} · Pawse${p.sortedFrom ? " · Auto" : ""}`,
       thumbs: p.tracks[0]?.thumbnails,
       at: p.updatedAt,
-      mine: true,
     })),
     ...ytPlaylists.map((p) => ({
       id: p.id,
@@ -142,7 +141,6 @@ export default function LibraryPage() {
         .join(" · "),
       thumbs: p.thumbnails,
       at: 0,
-      mine: false,
     })),
   ]
     .filter((p) => hit(p.title))
@@ -411,7 +409,7 @@ export default function LibraryPage() {
                     </PressScale>
                   </View>
                 ) : null}
-                {(picked ? lists.filter((p) => p.mine) : lists).map((p) => (
+                {lists.map((p) => (
                   <Row
                     key={p.id}
                     title={p.title}
@@ -422,7 +420,7 @@ export default function LibraryPage() {
                       picked ? toggle(p.id) : go(`/playlist/${p.id}`)
                     }
                     onLongPress={
-                      p.mine && !picked
+                      !picked
                         ? () => (haptic.light(), setPicked([p.id]))
                         : undefined
                     }

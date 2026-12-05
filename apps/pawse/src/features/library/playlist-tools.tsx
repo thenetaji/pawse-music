@@ -10,7 +10,11 @@ import {
 import { Artwork } from "../../components/artwork";
 import { PlaylistGlyph, PlusGlyph } from "../../components/glyphs";
 import { showToast } from "../../components/toast";
-import { addToYouTubePlaylist } from "../../data/account";
+import {
+  addToYouTubePlaylist,
+  deleteYouTubePlaylist,
+  playlistTracks,
+} from "../../data/account";
 import { download, isDownloaded } from "../../data/downloads";
 import { useLibrary } from "../../data/library";
 import type { PlaylistSort } from "../../data/library-model";
@@ -264,36 +268,59 @@ const s = StyleSheet.create({
   },
 });
 
-/** Makes one new playlist from several Pawse ones, repeats skipped; the originals stay. */
+/** Makes one new Pawse playlist from several (Pawse or YouTube), repeats skipped; the originals stay. */
 export function combinePlaylists(ids: string[], onDone?: () => void) {
-  const lib = useLibrary.getState();
-  const picked = lib.playlists.filter((p) => ids.includes(p.id));
-  if (picked.length < 2) return showToast("Pick two or more playlists");
+  if (ids.length < 2) return showToast("Pick two or more playlists");
   askText({
-    title: `Combine ${count(picked.length, "playlist")}`,
+    title: `Combine ${count(ids.length, "playlist")}`,
     placeholder: "Combined",
     confirm: "Combine",
     onSubmit: (name) => {
-      const seen = new Set<string>();
-      const tracks = picked
-        .flatMap((p) => p.tracks)
-        .filter((t) => !seen.has(t.id) && !!seen.add(t.id));
-      useLibrary.getState().createPlaylist(name, tracks);
-      haptic.success();
-      showToast(`Made ${name} · ${count(tracks.length, "song")}`);
       onDone?.();
+      showToast(`Making ${name}…`);
+      void tracksOf(ids).then(
+        (tracks) => {
+          useLibrary.getState().createPlaylist(name, tracks);
+          haptic.success();
+          showToast(`Made ${name} · ${count(tracks.length, "song")}`);
+        },
+        () =>
+          showToast("Couldn't read a YouTube playlist. Try again.", {
+            bad: true,
+          }),
+      );
     },
   });
 }
 
-/** Deletes several Pawse playlists after one confirmation. */
+const isLocal = (id: string) => id.startsWith("local-");
+
+async function tracksOf(ids: string[]): Promise<Track[]> {
+  const lib = useLibrary.getState();
+  const seen = new Set<string>();
+  const out: Track[] = [];
+  for (const id of ids) {
+    const list = isLocal(id)
+      ? (lib.playlists.find((p) => p.id === id)?.tracks ?? [])
+      : await playlistTracks(id);
+    for (const t of list) if (!seen.has(t.id) && !!seen.add(t.id)) out.push(t);
+  }
+  return out;
+}
+
+/** Deletes several playlists after one confirmation; YouTube ones are deleted on the account. */
 export function deletePlaylists(ids: string[], onDone?: () => void) {
   if (!ids.length) return;
+  const yt = ids.filter((id) => !isLocal(id));
   showSheet({
     header: (
       <SheetNote
         title={`Delete ${count(ids.length, "playlist")}?`}
-        body="Their songs stay in your likes and history."
+        body={
+          yt.length
+            ? `${count(yt.length, "YouTube playlist")} will be deleted from your YouTube account too.`
+            : "Their songs stay in your likes and history."
+        }
       />
     ),
     actions: [
@@ -301,9 +328,18 @@ export function deletePlaylists(ids: string[], onDone?: () => void) {
         label: "Delete",
         destructive: true,
         onPress: () => {
-          for (const id of ids) useLibrary.getState().deletePlaylist(id);
-          showToast(`Deleted ${count(ids.length, "playlist")}`);
+          for (const id of ids.filter(isLocal))
+            useLibrary.getState().deletePlaylist(id);
           onDone?.();
+          void Promise.allSettled(yt.map(deleteYouTubePlaylist)).then((r) => {
+            const failed = r.filter((x) => x.status === "rejected").length;
+            showToast(
+              failed
+                ? `${count(failed, "YouTube playlist")} couldn't be deleted. Try again.`
+                : `Deleted ${count(ids.length, "playlist")}`,
+              failed ? { bad: true } : undefined,
+            );
+          });
         },
       },
     ],
