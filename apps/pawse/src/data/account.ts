@@ -170,8 +170,12 @@ export async function importFromYouTubeAccount(
     };
   });
   await sleep(PAGE_GAP_MS);
+  // Playlists Pawse made on YouTube are already here; copying them back made duplicates.
+  const ours = new Set(
+    useLibrary.getState().playlists.flatMap((p) => (p.ytId ? [p.ytId] : [])),
+  );
   const lists = (await ytAccount.libraryPlaylists()).filter(
-    (p) => !SKIP_PLAYLISTS.has(bareId(p.id)),
+    (p) => !SKIP_PLAYLISTS.has(bareId(p.id)) && !ours.has(bareId(p.id)),
   );
   let playlists = 0;
   for (const [i, p] of lists.entries()) {
