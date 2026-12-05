@@ -124,9 +124,28 @@ function upsertSourcePlaylist(
   title: string,
   tracks: Track[],
 ): string {
-  const existing = useLibrary
-    .getState()
-    .playlists.find((p) => p.sourceId === sourceId);
+  const all = useLibrary.getState().playlists;
+  const ids = new Set(tracks.map((t) => t.id));
+  const same = (p: LocalPlaylist) =>
+    p.title.trim().toLowerCase() === title.trim().toLowerCase() &&
+    p.tracks.filter((t) => ids.has(t.id)).length >=
+      Math.min(p.tracks.length, ids.size) * 0.6;
+  // One Pawse made on YouTube, or the same name with mostly the same songs, is the same playlist.
+  const mine = all.find((p) => p.ytId === sourceId) ?? all.find(same);
+  if (mine && mine.sourceId !== sourceId) {
+    const have = new Set(mine.tracks.map((t) => t.id));
+    const fresh = tracks.filter((t) => !have.has(t.id)).map(strip);
+    if (fresh.length)
+      useLibrary.setState((s) => ({
+        playlists: s.playlists.map((p) =>
+          p.id === mine.id
+            ? { ...p, tracks: [...p.tracks, ...fresh], updatedAt: Date.now() }
+            : p,
+        ),
+      }));
+    return mine.id;
+  }
+  const existing = all.find((p) => p.sourceId === sourceId);
   if (existing) {
     useLibrary.setState((s) => ({
       playlists: s.playlists.map((p) =>

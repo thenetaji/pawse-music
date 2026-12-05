@@ -3,7 +3,8 @@ import { getProgress, onPlayerEvent, usePlayerStore } from "@pawse/player";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { onDislike, onLike, useLibrary } from "./library";
+import { forgetPlay } from "./journal";
+import { onDislike, onForgetPlay, onLike, useLibrary } from "./library";
 import { kv } from "./storage";
 
 // Per-track listening signals for recommendations: counts only, track metadata stays in the library.
@@ -163,6 +164,15 @@ export function startSignals(): void {
       plays: s.plays + 1,
       lastPlayed: head.at,
     }));
+  });
+
+  // A play taken out of History leaves Top 50, Stats and Wrapped too.
+  onForgetPlay((track, at) => {
+    useSignals.getState().bump(track.id, (s) => ({
+      plays: Math.max(0, s.plays - 1),
+      completes: Math.max(0, s.completes - 1),
+    }));
+    void forgetPlay(track.id, at).catch(() => {});
   });
 
   onLike((track, on) => {

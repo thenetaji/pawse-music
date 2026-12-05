@@ -161,6 +161,15 @@ async function addEvents(events: JournalEvent[]): Promise<void> {
   });
 }
 
+/** Deletes the play of this song nearest to `at` (History's time for it), within half an hour. */
+export async function forgetPlay(trackId: string, at: number): Promise<void> {
+  const row = await open().getFirstAsync<{ key: string }>(
+    "SELECT key FROM plays WHERE trackId = ? AND startedAt BETWEEN ? AND ? ORDER BY ABS(startedAt - ?) LIMIT 1",
+    [trackId, at - 30 * 60_000, at + 30 * 60_000, at],
+  );
+  if (row) await open().runAsync("DELETE FROM plays WHERE key = ?", [row.key]);
+}
+
 /** Plays oldest first, optionally within [since, until). */
 export async function allPlays(
   since = 0,

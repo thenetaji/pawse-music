@@ -6,7 +6,7 @@ import type {
 } from "@pawse/music-core";
 import { player, usePlayerStore } from "@pawse/player";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
 import {
   addedTimes,
@@ -30,7 +30,7 @@ import {
   strip,
 } from "./library-model";
 import { readSession, writeSession } from "./session";
-import { kv } from "./storage";
+import { lazyJSONStorage } from "./lazy-storage";
 
 export * from "./library-model";
 
@@ -92,6 +92,14 @@ export function onLike(cb: LikeListener): () => void {
 }
 
 type DislikeListener = (track: Track, on: boolean) => void;
+type ForgetListener = (track: Track, at: number) => void;
+const forgetListeners = new Set<ForgetListener>();
+/** Called when a play is removed from History, so counts built on it drop it too. */
+export function onForgetPlay(cb: ForgetListener): () => void {
+  forgetListeners.add(cb);
+  return () => void forgetListeners.delete(cb);
+}
+
 const dislikeListeners = new Set<DislikeListener>();
 
 /** Runs after a user dislike/undislike; returns an unsubscribe. */
@@ -192,8 +200,11 @@ export const useLibrary = create<Library>()(
           ].slice(0, HISTORY_MAX),
         }));
       },
-      removeFromHistory: (at) =>
-        set((s) => ({ history: s.history.filter((p) => p.at !== at) })),
+      removeFromHistory: (at) => {
+        const gone = get().history.find((p) => p.at === at);
+        set((s) => ({ history: s.history.filter((p) => p.at !== at) }));
+        if (gone) for (const cb of forgetListeners) cb(gone.track, at);
+      },
       clearHistory: () => set({ history: [] }),
       createPlaylist(title, tracks = [], sortedFrom) {
         const id = newId();
@@ -386,7 +397,7 @@ export const useLibrary = create<Library>()(
     }),
     {
       name: "pawse.library.v1",
-      storage: createJSONStorage(() => kv),
+      storage: lazyJSONStorage(),
       version: 2,
       partialize: (s): LibraryData => ({
         liked: s.liked,

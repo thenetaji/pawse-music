@@ -38,6 +38,7 @@ import { useShareCard } from "../../lib/share-card-store";
 import { openAlbum, openArtist } from "../../lib/song-links";
 import { findSongVideo } from "../../lib/song-video";
 import { display } from "../../lib/type";
+import { PlayGlyph } from "../now-playing/icons";
 import { WatchIcon } from "../shell/icons";
 import { openWatch } from "../watch/store";
 import { showPlaylistPicker } from "./playlist-tools";
@@ -121,6 +122,17 @@ export function showTrackActions(
       ...(opts?.fromPlayer
         ? []
         : [
+            {
+              // Only this song, nothing after it: add more with Play next, and the queue stops there.
+              label: "Play just this",
+              icon: (c: string) => <PlayGlyph size={I} color={c} />,
+              onPress: () =>
+                void player.play([track], 0, {
+                  source: { type: "other", title: "Your picks" },
+                  radio: false,
+                  endless: false,
+                }),
+            },
             {
               label: "Play next",
               icon: (c: string) => (

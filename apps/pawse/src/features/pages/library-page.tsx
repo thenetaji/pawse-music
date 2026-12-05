@@ -15,7 +15,12 @@ import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
 import { askText } from "../../components/action-sheet";
 import { Artwork } from "../../components/artwork";
-import { ChevronRight, ImportGlyph, PlusGlyph } from "../../components/glyphs";
+import {
+  CheckGlyph,
+  ChevronRight,
+  ImportGlyph,
+  PlusGlyph,
+} from "../../components/glyphs";
 import { useTabRoot } from "../../components/page";
 import { Card } from "../../components/shelf";
 import { TrackRow } from "../../components/track-row";
@@ -30,6 +35,7 @@ import { maybeSyncLibrary, refreshLibrary } from "../../data/account";
 import { useDownloads, useOfflineTracks } from "../../data/downloads";
 import { listeningStats, useLibrary } from "../../data/library";
 import { useSmartPlaylists } from "../../data/recommend";
+import { haptic } from "../../lib/haptics";
 import { useWatched } from "../../data/watched";
 import { go, push } from "../../lib/nav";
 import { count } from "../../lib/plural";
@@ -37,6 +43,7 @@ import { autoplayOn, useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
 import { VideoStrip } from "../home/home-blocks";
+import { combinePlaylists, deletePlaylists } from "../library/playlist-tools";
 import { useAccent } from "../now-playing/now-palette";
 import { TopGlow } from "./top-glow";
 
@@ -67,6 +74,12 @@ export default function LibraryPage() {
   const name = useSetting("catName", "Mochi");
   const [now] = useState(() => Date.now());
   const [filter, setFilter] = useState<Filter>("playlists");
+  // Long-press a Pawse playlist to pick several: combine them or delete them.
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const toggle = (id: string) =>
+    setPicked((p) =>
+      p?.includes(id) ? p.filter((x) => x !== id) : [...(p ?? []), id],
+    );
   const [sort, setSort] = useState<Sort>("recent");
   const [query, setQuery] = useState("");
   const [pulling, setPulling] = useState(false);
@@ -116,6 +129,7 @@ export default function LibraryPage() {
       sub: `${count(p.tracks.length, "song")} · Pawse${p.sortedFrom ? " · Auto" : ""}`,
       thumbs: p.tracks[0]?.thumbnails,
       at: p.updatedAt,
+      mine: true,
     })),
     ...ytPlaylists.map((p) => ({
       id: p.id,
@@ -128,6 +142,7 @@ export default function LibraryPage() {
         .join(" · "),
       thumbs: p.thumbnails,
       at: 0,
+      mine: false,
     })),
   ]
     .filter((p) => hit(p.title))
@@ -365,13 +380,52 @@ export default function LibraryPage() {
                   </View>
                   <Text style={styles.rowTitle}>Import playlists</Text>
                 </PressScale>
-                {lists.map((p) => (
+                {picked ? (
+                  <View style={styles.pickBar}>
+                    <Text style={styles.pickCount}>
+                      {count(picked.length, "playlist")} picked
+                    </Text>
+                    <PressScale
+                      onPress={() =>
+                        combinePlaylists(picked, () => setPicked(null))
+                      }
+                      style={styles.pickBtn}
+                    >
+                      <Text style={styles.pickText}>Combine</Text>
+                    </PressScale>
+                    <PressScale
+                      onPress={() =>
+                        deletePlaylists(picked, () => setPicked(null))
+                      }
+                      style={styles.pickBtn}
+                    >
+                      <Text style={[styles.pickText, styles.pickDanger]}>
+                        Delete
+                      </Text>
+                    </PressScale>
+                    <PressScale
+                      onPress={() => setPicked(null)}
+                      style={styles.pickBtn}
+                    >
+                      <Text style={styles.pickText}>Done</Text>
+                    </PressScale>
+                  </View>
+                ) : null}
+                {(picked ? lists.filter((p) => p.mine) : lists).map((p) => (
                   <Row
                     key={p.id}
                     title={p.title}
                     sub={p.sub}
                     thumbs={p.thumbs}
-                    onPress={() => go(`/playlist/${p.id}`)}
+                    picked={picked ? picked.includes(p.id) : undefined}
+                    onPress={() =>
+                      picked ? toggle(p.id) : go(`/playlist/${p.id}`)
+                    }
+                    onLongPress={
+                      p.mine && !picked
+                        ? () => (haptic.light(), setPicked([p.id]))
+                        : undefined
+                    }
                   />
                 ))}
               </>
@@ -551,16 +605,26 @@ function Row({
   sub,
   thumbs,
   round,
+  picked,
   onPress,
+  onLongPress,
 }: {
   title: string;
   sub: string;
   thumbs?: Track["thumbnails"];
   round?: boolean;
+  /** Set while picking several: whether this one is picked. */
+  picked?: boolean;
   onPress: () => void;
+  onLongPress?: () => void;
 }) {
   return (
-    <PressScale onPress={onPress} scaleTo={0.98} style={styles.row}>
+    <PressScale
+      onPress={onPress}
+      onLongPress={onLongPress}
+      scaleTo={0.98}
+      style={styles.row}
+    >
       <Artwork
         thumbnails={thumbs}
         size={54}
@@ -576,7 +640,13 @@ function Row({
           {sub}
         </Text>
       </View>
-      <ChevronRight size={16} color="rgba(255,255,255,0.3)" />
+      {picked === undefined ? (
+        <ChevronRight size={16} color="rgba(255,255,255,0.3)" />
+      ) : (
+        <View style={[styles.tick, picked && styles.tickOn]}>
+          {picked ? <CheckGlyph size={14} weight={3} color="#000" /> : null}
+        </View>
+      )}
     </PressScale>
   );
 }
@@ -586,6 +656,32 @@ const Hint = ({ text }: { text: string }) => (
 );
 
 const styles = StyleSheet.create({
+  pickBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  pickCount: { flex: 1, color: "#fff", fontSize: 14, fontWeight: "600" },
+  pickBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.1)",
+  },
+  pickText: { color: "#fff", fontSize: 13, fontWeight: "600" },
+  pickDanger: { color: "#ff6b6b" },
+  tick: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tickOn: { backgroundColor: "#fff", borderColor: "#fff" },
   gear: {
     paddingHorizontal: 12,
     height: 32,

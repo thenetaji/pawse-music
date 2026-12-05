@@ -35,7 +35,11 @@ import {
   usePullToClose,
 } from "./pull-to-close";
 
+// The sheet starts closing on the tap; the action runs a frame later so its work never holds that up.
+const afterFrame = (fn: () => void) => requestAnimationFrame(() => fn());
+
 /** An icon, or a function drawing it in the colour the row wants (white, accent, red). */
+
 export type SheetIcon = ReactNode | ((color: string) => ReactNode);
 export type SheetAction = {
   label: string;
@@ -243,7 +247,7 @@ export function ActionSheetHost() {
                                   accessibilityState={{ selected: !!q.active }}
                                   onPress={() => {
                                     if (!q.keepOpen) hideSheet();
-                                    q.onPress();
+                                    afterFrame(q.onPress);
                                   }}
                                   style={({ pressed }) => [
                                     styles.tile,
@@ -278,7 +282,7 @@ export function ActionSheetHost() {
                         const color = a.destructive ? RED : "#fff";
                         const press = () => {
                           if (!a.keepOpen) hideSheet();
-                          a.onPress();
+                          afterFrame(a.onPress);
                         };
                         if (a.checked !== undefined)
                           return (

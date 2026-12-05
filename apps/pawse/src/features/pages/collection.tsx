@@ -201,9 +201,12 @@ export function Collection({
   const play = (i: number, shuffle = false) => {
     haptic.light();
     const opts = { source };
-    if (shuffle && smooth) return void playSmooth(tracks, opts);
-    player.setShuffle(shuffle);
-    void player.play(tracks, i, opts);
+    // The press shows first; loading the queue waits a frame.
+    requestAnimationFrame(() => {
+      if (shuffle && smooth) return void playSmooth(tracks, opts);
+      player.setShuffle(shuffle);
+      void player.play(tracks, i, opts);
+    });
   };
   // A YouTube playlist of videos (a course, a series) is watched, in order, not listened to.
   const videoList =
@@ -230,8 +233,10 @@ export function Collection({
   const start = (i: number) => (videoList ? watch(i) : play(i));
   const tapPlay = (list: Track[], i: number, opts: PlayOptions) => {
     haptic.light();
-    player.setShuffle(false);
-    playTapped(list, i, opts);
+    requestAnimationFrame(() => {
+      player.setShuffle(false);
+      playTapped(list, i, opts);
+    });
   };
   const tap = (i: number) =>
     videoList ? watch(i) : tapPlay(tracks, i, { source });

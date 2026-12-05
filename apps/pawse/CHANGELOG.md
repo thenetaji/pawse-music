@@ -2,6 +2,14 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.17.4] - 2026-12-05
+
+- Long-press a playlist in Library to pick several, then combine them into a new one (repeats skipped) or delete them.
+- "Play just this" in a song's menu plays only that song; add more with Play next or Add to queue, and nothing else follows.
+- Removing a song from History also takes that play out of Top 50, Stats and Wrapped.
+- Imports reuse a playlist you already have (one Pawse made on YouTube, or the same name with mostly the same songs) instead of making a copy.
+- Taps feel instant: menu actions, Play, Shuffle and song taps respond first and do the work a moment later, and the library saves in the background instead of on every change.
+
 ## [1.17.3] - 2026-12-05
 
 - Importing from your YouTube account no longer copies back playlists Pawse made on YouTube, which showed up twice.

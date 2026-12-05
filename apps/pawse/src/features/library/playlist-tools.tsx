@@ -263,3 +263,49 @@ const s = StyleSheet.create({
     backgroundColor: "#FF2D3F",
   },
 });
+
+/** Makes one new playlist from several Pawse ones, repeats skipped; the originals stay. */
+export function combinePlaylists(ids: string[], onDone?: () => void) {
+  const lib = useLibrary.getState();
+  const picked = lib.playlists.filter((p) => ids.includes(p.id));
+  if (picked.length < 2) return showToast("Pick two or more playlists");
+  askText({
+    title: `Combine ${count(picked.length, "playlist")}`,
+    placeholder: "Combined",
+    confirm: "Combine",
+    onSubmit: (name) => {
+      const seen = new Set<string>();
+      const tracks = picked
+        .flatMap((p) => p.tracks)
+        .filter((t) => !seen.has(t.id) && !!seen.add(t.id));
+      useLibrary.getState().createPlaylist(name, tracks);
+      haptic.success();
+      showToast(`Made ${name} · ${count(tracks.length, "song")}`);
+      onDone?.();
+    },
+  });
+}
+
+/** Deletes several Pawse playlists after one confirmation. */
+export function deletePlaylists(ids: string[], onDone?: () => void) {
+  if (!ids.length) return;
+  showSheet({
+    header: (
+      <SheetNote
+        title={`Delete ${count(ids.length, "playlist")}?`}
+        body="Their songs stay in your likes and history."
+      />
+    ),
+    actions: [
+      {
+        label: "Delete",
+        destructive: true,
+        onPress: () => {
+          for (const id of ids) useLibrary.getState().deletePlaylist(id);
+          showToast(`Deleted ${count(ids.length, "playlist")}`);
+          onDone?.();
+        },
+      },
+    ],
+  });
+}

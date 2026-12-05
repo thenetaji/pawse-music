@@ -73,6 +73,24 @@ export async function addPlays(
   return added;
 }
 
+/** Deletes the play of this song nearest to `at` (History's time for it), within half an hour. */
+export async function forgetPlay(trackId: string, at: number): Promise<void> {
+  const d = load();
+  let best = -1;
+  d.plays.forEach((p, i) => {
+    const off = Math.abs(p.startedAt - at);
+    if (
+      p.trackId === trackId &&
+      off <= 30 * 60_000 &&
+      (best < 0 || off < Math.abs(d.plays[best].startedAt - at))
+    )
+      best = i;
+  });
+  if (best < 0) return;
+  d.plays.splice(best, 1);
+  save();
+}
+
 /** Plays oldest first, optionally within [since, until). */
 export async function allPlays(
   since = 0,
