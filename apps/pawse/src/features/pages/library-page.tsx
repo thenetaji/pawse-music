@@ -43,7 +43,11 @@ import { autoplayOn, useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
 import { VideoStrip } from "../home/home-blocks";
-import { combinePlaylists, deletePlaylists } from "../library/playlist-tools";
+import {
+  combinePlaylists,
+  deletePlaylists,
+  showPickedMore,
+} from "../library/playlist-tools";
 import { useAccent } from "../now-playing/now-palette";
 import { TopGlow } from "./top-glow";
 
@@ -380,9 +384,21 @@ export default function LibraryPage() {
                 </PressScale>
                 {picked ? (
                   <View style={styles.pickBar}>
-                    <Text style={styles.pickCount}>
-                      {count(picked.length, "playlist")} picked
-                    </Text>
+                    <Text style={styles.pickCount}>{picked.length}</Text>
+                    <PressScale
+                      onPress={() =>
+                        setPicked(
+                          picked.length === lists.length
+                            ? []
+                            : lists.map((p) => p.id),
+                        )
+                      }
+                      style={styles.pickBtn}
+                    >
+                      <Text style={styles.pickText}>
+                        {picked.length === lists.length ? "None" : "All"}
+                      </Text>
+                    </PressScale>
                     <PressScale
                       onPress={() =>
                         combinePlaylists(picked, () => setPicked(null))
@@ -402,10 +418,22 @@ export default function LibraryPage() {
                       </Text>
                     </PressScale>
                     <PressScale
-                      onPress={() => setPicked(null)}
+                      onPress={() =>
+                        picked.length
+                          ? showPickedMore(picked, () => setPicked(null))
+                          : undefined
+                      }
+                      accessibilityLabel="More"
                       style={styles.pickBtn}
                     >
-                      <Text style={styles.pickText}>Done</Text>
+                      <Text style={styles.pickText}>•••</Text>
+                    </PressScale>
+                    <PressScale
+                      onPress={() => setPicked(null)}
+                      accessibilityLabel="Done"
+                      style={styles.pickBtn}
+                    >
+                      <Text style={styles.pickText}>✕</Text>
                     </PressScale>
                   </View>
                 ) : null}

@@ -1,4 +1,5 @@
 import type { Thumbnail, Track } from "@pawse/music-core";
+import { player } from "@pawse/player";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -15,7 +16,7 @@ import {
   deleteYouTubePlaylist,
   playlistTracks,
 } from "../../data/account";
-import { download, isDownloaded } from "../../data/downloads";
+import { download, downloadMany, isDownloaded } from "../../data/downloads";
 import { useLibrary } from "../../data/library";
 import type { PlaylistSort } from "../../data/library-model";
 import { haptic } from "../../lib/haptics";
@@ -268,28 +269,144 @@ const s = StyleSheet.create({
   },
 });
 
-/** Makes one new Pawse playlist from several (Pawse or YouTube), repeats skipped; the originals stay. */
+/** Combines several playlists (Pawse or YouTube): into a new one or into one you already have. Repeats are skipped. */
 export function combinePlaylists(ids: string[], onDone?: () => void) {
   if (ids.length < 2) return showToast("Pick two or more playlists");
-  askText({
-    title: `Combine ${count(ids.length, "playlist")}`,
-    placeholder: "Combined",
-    confirm: "Combine",
-    onSubmit: (name) => {
-      onDone?.();
-      showToast(`Making ${name}…`);
-      void tracksOf(ids).then(
-        (tracks) => {
-          useLibrary.getState().createPlaylist(name, tracks);
-          haptic.success();
-          showToast(`Made ${name} · ${count(tracks.length, "song")}`);
-        },
-        () =>
-          showToast("Couldn't read a YouTube playlist. Try again.", {
-            bad: true,
+  const lib = useLibrary.getState();
+  // Picked Pawse playlists first: merging into one of them is the usual wish.
+  const targets = [
+    ...lib.playlists.filter((p) => ids.includes(p.id)),
+    ...lib.playlists.filter((p) => !ids.includes(p.id)),
+  ];
+  showSheet({
+    header: (
+      <SheetNote
+        title={`Combine ${count(ids.length, "playlist")}`}
+        body="Songs already in the playlist are skipped."
+      />
+    ),
+    actions: [
+      {
+        label: "New playlist",
+        icon: (
+          <View style={s.tile}>
+            <PlusGlyph size={20} weight={2.4} color="#fff" />
+          </View>
+        ),
+        keepOpen: true,
+        onPress: () =>
+          askText({
+            title: "New playlist",
+            placeholder: "Combined",
+            confirm: "Combine",
+            onSubmit: (name) =>
+              gather(ids, onDone, (tracks) => {
+                useLibrary.getState().createPlaylist(name, tracks);
+                showToast(`Made ${name} · ${count(tracks.length, "song")}`);
+              }),
           }),
-      );
+      },
+      ...targets.map((p) => ({
+        label: `Into ${p.title}`,
+        sub: `${count(p.tracks.length, "song")}${ids.includes(p.id) ? " · picked" : ""}`,
+        icon: <Cover thumbnails={p.tracks[0]?.thumbnails} />,
+        onPress: () => {
+          const rest = ids.filter((id) => id !== p.id);
+          gather(rest, onDone, (tracks) => {
+            const n = useLibrary.getState().addManyToPlaylist(p.id, tracks);
+            showToast(
+              n
+                ? `Added ${count(n, "song")} to ${p.title}`
+                : `Everything was already in ${p.title}`,
+            );
+            offerDelete(rest);
+          });
+        },
+      })),
+    ],
+  });
+}
+
+function gather(
+  ids: string[],
+  onDone: (() => void) | undefined,
+  then: (tracks: Track[]) => void,
+) {
+  onDone?.();
+  if (ids.some((id) => !isLocal(id))) showToast("Reading YouTube playlists…");
+  void tracksOf(ids).then(
+    (tracks) => {
+      haptic.success();
+      then(tracks);
     },
+    () =>
+      showToast("Couldn't read a YouTube playlist. Try again.", { bad: true }),
+  );
+}
+
+// After merging into one, the others are usually not wanted; asked, never assumed.
+function offerDelete(ids: string[]) {
+  if (!ids.length) return;
+  setTimeout(
+    () => deletePlaylists(ids, undefined, "Delete the merged ones?"),
+    600,
+  );
+}
+
+/** Plays, shuffles, downloads or tidies several playlists at once. */
+export function showPickedMore(ids: string[], onDone?: () => void) {
+  const local = ids.filter(isLocal);
+  const run = (fn: (tracks: Track[]) => void) =>
+    void tracksOf(ids).then(fn, () =>
+      showToast("Couldn't read a YouTube playlist. Try again.", { bad: true }),
+    );
+  const source = { type: "library" as const, title: "Your picks" };
+  showSheet({
+    header: (
+      <SheetNote
+        title={count(ids.length, "playlist")}
+        body="Their songs together, repeats skipped."
+      />
+    ),
+    actions: [
+      {
+        label: "Play all",
+        onPress: () => run((t) => void player.play(t, 0, { source })),
+      },
+      {
+        label: "Shuffle all",
+        onPress: () =>
+          run((t) => {
+            player.setShuffle(true);
+            void player.play(t, Math.floor(Math.random() * t.length), {
+              source,
+            });
+          }),
+      },
+      {
+        label: "Download all",
+        onPress: () =>
+          run((t) => {
+            downloadMany(t);
+            showToast(`Downloading ${count(t.length, "song")}`);
+          }),
+      },
+      ...(local.length
+        ? [
+            {
+              label: "Remove repeats in each",
+              onPress: () => {
+                const n = local.reduce(
+                  (sum, id) => sum + useLibrary.getState().dedupePlaylist(id),
+                  0,
+                );
+                showToast(n ? `Removed ${count(n, "repeat")}` : "No repeats");
+                onDone?.();
+              },
+            },
+          ]
+        : []),
+    ],
   });
 }
 
@@ -309,13 +426,17 @@ async function tracksOf(ids: string[]): Promise<Track[]> {
 }
 
 /** Deletes several playlists after one confirmation; YouTube ones are deleted on the account. */
-export function deletePlaylists(ids: string[], onDone?: () => void) {
+export function deletePlaylists(
+  ids: string[],
+  onDone?: () => void,
+  title?: string,
+) {
   if (!ids.length) return;
   const yt = ids.filter((id) => !isLocal(id));
   showSheet({
     header: (
       <SheetNote
-        title={`Delete ${count(ids.length, "playlist")}?`}
+        title={title ?? `Delete ${count(ids.length, "playlist")}?`}
         body={
           yt.length
             ? `${count(yt.length, "YouTube playlist")} will be deleted from your YouTube account too.`
