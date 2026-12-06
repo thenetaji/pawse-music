@@ -1,4 +1,5 @@
-import { router, usePathname } from "expo-router";
+import { usePlayerState } from "@pawse/player";
+import { router, useIsFocused, usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
@@ -13,6 +14,8 @@ import {
   setDesktopSearchText,
   useDesktopSearch,
 } from "../../lib/desktop-search";
+import { useSetting } from "../../lib/settings";
+import { Cat, type CatColor } from "../cat/cat";
 
 type Hover = PressableStateCallbackType & { hovered?: boolean };
 
@@ -40,10 +43,13 @@ export function TopBar() {
   const text = useDesktopSearch((s) => s.text);
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInput>(null);
+  // Settings and other modals cover this bar, so their pages must draw their own back button.
+  const visible = useIsFocused();
   useEffect(() => {
+    if (!visible) return;
     useDesktopSearch.setState({ active: true });
     return () => useDesktopSearch.setState({ active: false });
-  }, []);
+  }, [visible]);
   // Ctrl/Cmd+F and "/" land here.
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -154,7 +160,23 @@ export function TopBar() {
           </Pressable>
         ) : null}
       </Pressable>
-      <View style={styles.arrows} />
+      <TopBarCat />
+    </View>
+  );
+}
+
+// The cat sits in the corner: it dances while music plays and naps otherwise.
+function TopBarCat() {
+  const { status } = usePlayerState();
+  const color = useSetting<CatColor>("catColor", "orange");
+  return (
+    <View style={styles.cat} pointerEvents="none">
+      <Cat
+        mood={status === "playing" ? "groove" : "sleep"}
+        size={52}
+        color={color}
+        live
+      />
     </View>
   );
 }
@@ -168,6 +190,12 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   arrows: { flexDirection: "row", gap: 8, width: 84 },
+  cat: {
+    width: 84,
+    height: 52,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
   arrow: {
     width: 36,
     height: 36,

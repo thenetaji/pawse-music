@@ -2,6 +2,12 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [1.17.8] - 2026-12-06
+
+- Android: fixed the app closing right after it opens on some phones.
+- Desktop: the back button now shows on Settings pages, the cat sits at the top right so your playlists have the whole sidebar, and the video player no longer grows taller than the window.
+- Home: more space between the Continue card and the videos under it.
+
 ## [1.17.7] - 2026-12-06
 
 - Scrolling the queue no longer snaps back when your finger starts on a song's drag handle; hold the handle briefly to move a song.

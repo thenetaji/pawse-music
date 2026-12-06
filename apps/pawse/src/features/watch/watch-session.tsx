@@ -220,9 +220,13 @@ export function WatchSession({ id }: { id: string }) {
   const autoplay = useSetting("videoAutoplay", false);
   // Wide windows put Up next in a column beside the video, like YouTube; the video takes the rest.
   const twoCol = !pinned && width >= TWO_COL_MIN;
-  const w = twoCol
+  const fitW = twoCol
     ? Math.min(width - SIDE_W - 72, MAX_TWO_COL_W)
     : Math.min(width, MAX_W);
+  // On a wide window the picture never grows taller than the window leaves room for: the title and the player bar stay in view.
+  const w = pinned
+    ? fitW
+    : Math.min(fitW, Math.max(((height - 220) * 16) / 9, 480));
   const detail = useResource<VideoDetail>(`video:${id}`, () => ytv.video(id));
   const [quality, setQuality] = useState<Quality>(
     typeof pref === "number" ? pref : "auto",

@@ -88,7 +88,7 @@ export function ContinueCard({ accent }: { accent: string }) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.minis}
+          contentContainerStyle={[styles.minis, styles.minisAfterHero]}
         >
           {videos.slice(showVideo ? 1 : 0, 8).map((w) => (
             <PressScale
@@ -552,6 +552,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.25)",
   },
   minis: { paddingHorizontal: 16, gap: 12, paddingTop: 12 },
+  minisAfterHero: { paddingTop: 20 },
   mini: { width: 168 },
   miniPic: {
     width: 168,

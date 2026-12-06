@@ -1,6 +1,6 @@
 import { type JsSandbox, SANDBOX_USER_AGENT } from "@pawse/innertube";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { SANDBOX_PAGE_HTML, SandboxBridge } from "./sandbox-bridge";
@@ -39,7 +39,8 @@ export function YouTubeSandboxHost() {
         setSupportMultipleWindows={false}
         javaScriptCanOpenWindowsAutomatically={false}
         allowsLinkPreview={false}
-        dataDetectorTypes="none"
+        // iOS-only: passing it on Android crashes the JS thread while the native WebView props are read.
+        dataDetectorTypes={Platform.OS === "ios" ? "none" : undefined}
         // Only the page itself loads: any later navigation (player or BotGuard code) would open the YouTube app.
         onShouldStartLoadWithRequest={(r) =>
           r.isTopFrame === false ||
