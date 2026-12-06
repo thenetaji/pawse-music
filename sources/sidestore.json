@@ -11,6 +11,15 @@
       "iconURL": "https://raw.githubusercontent.com/thenetaji/pawse-music/main/apps/pawse/assets/images/icon.png",
       "versions": [
         {
+          "version": "1.17.8",
+          "buildVersion": "11708",
+          "date": "2026-12-06",
+          "downloadURL": "https://github.com/thenetaji/pawse-music/releases/download/v1.17.8/Pawse.ipa",
+          "size": 25383202,
+          "minOSVersion": "16.4",
+          "localizedDescription": "• Android: fixed the app closing right after it opens on some phones.\n• Desktop: the back button now shows on Settings pages, the cat sits at the top right so your playlists have the whole sidebar, and the video player no longer grows taller than the window.\n• Home: more space between the Continue card and the videos under it."
+        },
+        {
           "version": "1.17.0",
           "buildVersion": "11700",
           "date": "2026-12-03",
