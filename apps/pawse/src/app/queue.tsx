@@ -383,7 +383,7 @@ const Row = memo(function Row({ track, at }: { track: Track; at: number }) {
           player.skipTo(at);
         }}
         onLongPress={drag}
-        delayLongPress={220}
+        delayLongPress={300}
         {...rightClick(() => showRowMenu(track, at))}
         style={[styles.row, active && styles.rowActive]}
       >
@@ -406,7 +406,13 @@ const Row = memo(function Row({ track, at }: { track: Track; at: number }) {
             <MoreGlyph size={18} color="rgba(255,255,255,0.5)" />
           </Pressable>
         ) : null}
-        <Pressable hitSlop={8} onPressIn={drag} style={styles.handle}>
+        {/* A short hold, not a touch: a scroll that starts on the handle stays a scroll. */}
+        <Pressable
+          hitSlop={8}
+          onLongPress={drag}
+          delayLongPress={120}
+          style={styles.handle}
+        >
           <View style={styles.bar} />
           <View style={styles.bar} />
           <View style={styles.bar} />
