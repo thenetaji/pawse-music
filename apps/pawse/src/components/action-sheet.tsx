@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import {
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -74,10 +75,16 @@ type Sheet = {
   actions: SheetAction[];
   /** The label of the button under the panel; Cancel unless the sheet is not a choice. */
   cancel?: string;
+  /** The sheet holds a text field: it keeps the keyboard and rides above it. */
+  text?: boolean;
 };
 
 const useSheet = create<{ sheet: Sheet | null }>(() => ({ sheet: null }));
-export const showSheet = (sheet: Sheet) => useSheet.setState({ sheet });
+export const showSheet = (sheet: Sheet) => {
+  // A keyboard left open by a search box would sit on top of the sheet's lower rows and Cancel.
+  if (!sheet.text) Keyboard.dismiss();
+  useSheet.setState({ sheet });
+};
 export const hideSheet = () => useSheet.setState({ sheet: null });
 
 // iOS presents modals in their own controller, above sibling views; a window overlay keeps the sheet on top.
@@ -130,6 +137,7 @@ export function askText(o: {
       </View>
     ),
     actions: [{ label: o.confirm, onPress: submit }],
+    text: true,
   });
 }
 
@@ -197,10 +205,15 @@ export function ActionSheetHost() {
   // The album's colour can be too dark to read on the dark sheet.
   const accent = readable(useAccent());
   // Rides above the keyboard when the sheet asks for text.
+  const textSheet = !!sheet?.text;
   const keyboard = useAnimatedKeyboard();
   const lift = useAnimatedStyle(() => ({
     transform: [
-      { translateY: -Math.max(0, keyboard.height.value - insets.bottom) },
+      {
+        translateY: textSheet
+          ? -Math.max(0, keyboard.height.value - insets.bottom)
+          : 0,
+      },
     ],
   }));
   const pull = usePullToClose(hideSheet);

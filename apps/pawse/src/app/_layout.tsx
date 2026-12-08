@@ -144,6 +144,7 @@ export default function RootLayout() {
             <Stack.Screen name="settings/accounts" options={modal} />
             <Stack.Screen name="settings/about" options={modal} />
             <Stack.Screen name="about" options={modal} />
+            <Stack.Screen name="changelog" options={modal} />
             <Stack.Screen name="equaliser" options={modal} />
             <Stack.Screen name="blocked" options={modal} />
             <Stack.Screen name="experimental" options={modal} />

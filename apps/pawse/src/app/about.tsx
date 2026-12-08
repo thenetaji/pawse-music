@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { type Href, router } from "expo-router";
 import {
   Linking,
   Pressable,
@@ -54,6 +54,10 @@ export default function About() {
         <Text style={styles.tag}>Free, open source, and a little bit cat.</Text>
       </View>
       <View style={styles.group}>
+        <Row
+          label="What’s new"
+          onPress={() => router.push("/changelog" as Href)}
+        />
         <Row
           label="Check for updates"
           onPress={() => void Linking.openURL(`${REPO}/releases`)}

@@ -224,6 +224,7 @@ export function EntityRow({
       android_ripple={RIPPLE}
       style={({ pressed }) => [
         styles.query,
+        styles.entity,
         pressed && !RIPPLE && styles.pressed,
       ]}
     >
@@ -234,7 +235,7 @@ export function EntityRow({
         round={item.type === "artist"}
       />
       <View style={styles.text}>
-        <Text style={styles.queryText} numberOfLines={1}>
+        <Text style={styles.entityTitle} numberOfLines={1}>
           {itemTitle(item)}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
@@ -553,6 +554,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.08)",
   },
   queryText: { flex: 1, color: "#fff", fontSize: 16.5 },
+  // A suggested song stacks its title over its subtitle: the title must not stretch like a one-line query does.
+  entity: { paddingVertical: 6 },
+  entityTitle: { color: "#fff", fontSize: 16.5 },
   action: {
     width: 34,
     height: 34,

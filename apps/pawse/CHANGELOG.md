@@ -12,6 +12,9 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 - Downloaded songs no longer get skipped as "couldn't be opened" when you tap them while offline; the player now waits for the file to open before treating it as missing.
 - Top 50 shows each song's cover again, with its place number beside it.
 - The Download tile in a song's ⋯ menu shows the download's progress while it saves, then Downloaded (Retry if it failed).
+- Search suggestions: a suggested song's title and artist sit together again instead of far apart.
+- A song's ⋯ menu opened from search no longer rides up over the keyboard; the keyboard closes and the menu opens in place.
+- What’s new is in Settings → About: the latest changes show right there, with All versions below them (also in About Pawse).
 
 ## [1.17.8] - 2026-12-06
 

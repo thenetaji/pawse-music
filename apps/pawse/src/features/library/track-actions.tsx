@@ -287,9 +287,10 @@ function downloadTile(
   track: Track,
   d: ReturnType<typeof useDownload>,
 ): ReturnType<NonNullable<QuickAction["useLive"]>> {
-  const glyph = (done: boolean) => (c: string) => (
-    <DownloadGlyph size={I} weight={W} color={c} done={done} />
-  );
+  const glyph = (done: boolean) =>
+    function DownloadIcon(c: string) {
+      return <DownloadGlyph size={I} weight={W} color={c} done={done} />;
+    };
   if (d.state === "done")
     return {
       label: "Downloaded",
