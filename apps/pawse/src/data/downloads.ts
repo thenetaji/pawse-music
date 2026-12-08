@@ -388,6 +388,13 @@ export function useVideoDownload(id: string): {
   // The picture is most of the bytes.
   return { state, progress: a.progress * 0.15 + vProgress * 0.85 };
 }
+/** Tries one failed download again (its sound, and its picture when it is a video). */
+export function retryDownload(track: Track): void {
+  if (index.getState().entries[track.id]?.state === "error")
+    manager.download(track);
+  if (videoIndex.getState().entries[track.id]?.state === "error")
+    videoManager.download(track);
+}
 export const retryDownloads = () => {
   manager.retryFailed();
   videoManager.retryFailed();
@@ -472,6 +479,41 @@ export function useDownloads(): {
   const entries = useStore(index, (s) => s.entries);
   const progress = useStore(live, (s) => s.progress);
   return useMemo(() => summarize(entries, progress), [entries, progress]);
+}
+
+/** Every download, newest first, without live progress: a progress tick then re-renders only the row showing it. */
+export function useDownloadEntries(): DownloadEntry[] {
+  const entries = useStore(index, (s) => s.entries);
+  return useMemo(
+    () => Object.values(entries).sort((a, b) => b.addedAt - a.addedAt),
+    [entries],
+  );
+}
+
+/** Saved video pictures by id, without live progress. */
+export function useVideoEntries(): Record<string, DownloadEntry> {
+  return useStore(videoIndex, (s) => s.entries);
+}
+
+/** Bytes saved and how many are still running. It changes with every progress tick, so only a small view should read it. */
+export function useDownloadTotals(): { bytes: number; saving: number } {
+  const entries = useStore(index, (s) => s.entries);
+  const progress = useStore(live, (s) => s.progress);
+  const pictures = useStore(videoIndex, (s) => s.entries);
+  const pictureProgress = useStore(videoLive, (s) => s.progress);
+  return useMemo(() => {
+    let bytes = 0;
+    let saving = 0;
+    for (const [all, p] of [
+      [entries, progress],
+      [pictures, pictureProgress],
+    ] as const)
+      for (const e of Object.values(all)) {
+        bytes += p[e.id]?.bytes ?? e.bytes;
+        if (e.state === "downloading" || e.state === "queued") saving++;
+      }
+    return { bytes, saving };
+  }, [entries, progress, pictures, pictureProgress]);
 }
 
 /** True once every one of these songs is downloaded; re-renders only when that answer changes, not on progress. */

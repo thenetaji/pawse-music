@@ -246,7 +246,8 @@ export const useLibrary = create<Library>()(
             if (!added) return p;
             return {
               ...p,
-              tracks: [...p.tracks, ...fresh.map(strip)],
+              // Newest on top, like Liked songs.
+              tracks: [...fresh.map(strip), ...p.tracks],
               added: {
                 ...addedTimes(p),
                 ...Object.fromEntries(fresh.map((t) => [t.id, now])),

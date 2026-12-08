@@ -1,5 +1,4 @@
-import { BlurView } from "expo-blur";
-import { Fragment, type ReactNode, useEffect } from "react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -62,6 +61,10 @@ export type QuickAction = {
   active?: boolean;
   onPress: () => void;
   keepOpen?: boolean;
+  /** Reads live state (a download's progress) and overrides the fields above while the sheet is open. */
+  useLive?: () => Partial<Omit<QuickAction, "useLive" | "label">> & {
+    label?: string;
+  };
 };
 type Sheet = {
   /** A small heading for a list of choices, such as "Playback speed". */
@@ -144,14 +147,45 @@ const RED = "#FF5A6A";
 const drawIcon = (icon: SheetIcon, color: string) =>
   typeof icon === "function" ? icon(color) : icon;
 
-// Frosted glass on iOS and web; Android's blur is costly and uneven, so a solid dark surface.
+// A solid panel: a live blur over the whole screen cost a frame or more every time the sheet opened.
 function Glass({ style, children }: { style: object; children: ReactNode }) {
-  if (Platform.OS === "android")
-    return <View style={[style, styles.solid]}>{children}</View>;
+  return <View style={[style, styles.solid]}>{children}</View>;
+}
+
+// Below this many rows the sheet draws in one go; a long list draws its rows a frame after the panel appears.
+const DEFER_ROWS = 6;
+const ROW_H = 52;
+
+const noLive = () => ({});
+
+function QuickTile({ q: base, accent }: { q: QuickAction; accent: string }) {
+  const q = { ...base, ...(base.useLive ?? noLive)() };
+  const tint = q.active ? accent : "#fff";
   return (
-    <BlurView intensity={40} tint="systemThickMaterialDark" style={style}>
-      {children}
-    </BlurView>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={q.label}
+      accessibilityState={{ selected: !!q.active }}
+      onPress={() => {
+        if (!q.keepOpen) hideSheet();
+        afterFrame(q.onPress);
+      }}
+      style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+    >
+      {q.active ? (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.tileWash,
+            { backgroundColor: accent },
+          ]}
+        />
+      ) : null}
+      {drawIcon(q.icon, tint)}
+      <Text style={[styles.tileLabel, { color: tint }]} numberOfLines={1}>
+        {q.label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -173,7 +207,21 @@ export function ActionSheetHost() {
   const { reset } = pull;
   // A sheet that was pulled away leaves the host offset; the next one starts in place.
   useEffect(reset, [sheet, reset]);
+  // The panel and its tiles appear on the tap; the long list of rows is drawn right after, so the tap never waits on it.
+  const [rowsFor, setRowsFor] = useState<Sheet | null>(null);
+  useEffect(() => {
+    if (!sheet) return;
+    let live = true;
+    const outer = requestAnimationFrame(() =>
+      requestAnimationFrame(() => live && setRowsFor(sheet)),
+    );
+    return () => {
+      live = false;
+      cancelAnimationFrame(outer);
+    };
+  }, [sheet]);
   if (!sheet) return null;
+  const deferred = sheet.actions.length >= DEFER_ROWS && rowsFor !== sheet;
   // Wide windows (desktop) get a centred panel instead of one stretched edge to edge.
   const side = width > 700 ? (width - 440) / 2 : 10;
   const quick = sheet.quick ?? [];
@@ -237,48 +285,25 @@ export function ActionSheetHost() {
                               !sheet.header && { paddingTop: 12 },
                             ]}
                           >
-                            {quick.map((q) => {
-                              const tint = q.active ? accent : "#fff";
-                              return (
-                                <Pressable
-                                  key={q.label}
-                                  accessibilityRole="button"
-                                  accessibilityLabel={q.label}
-                                  accessibilityState={{ selected: !!q.active }}
-                                  onPress={() => {
-                                    if (!q.keepOpen) hideSheet();
-                                    afterFrame(q.onPress);
-                                  }}
-                                  style={({ pressed }) => [
-                                    styles.tile,
-                                    pressed && styles.tilePressed,
-                                  ]}
-                                >
-                                  {q.active ? (
-                                    <View
-                                      style={[
-                                        StyleSheet.absoluteFill,
-                                        styles.tileWash,
-                                        { backgroundColor: accent },
-                                      ]}
-                                    />
-                                  ) : null}
-                                  {drawIcon(q.icon, tint)}
-                                  <Text
-                                    style={[styles.tileLabel, { color: tint }]}
-                                    numberOfLines={1}
-                                  >
-                                    {q.label}
-                                  </Text>
-                                </Pressable>
-                              );
-                            })}
+                            {quick.map((q) => (
+                              <QuickTile key={q.label} q={q} accent={accent} />
+                            ))}
                           </View>
                         ) : null}
                       </View>
                     ) : null}
                     <SheetScrollView style={{ maxHeight: rowsMax }}>
-                      {sheet.actions.map((a, i) => {
+                      {deferred ? (
+                        <View
+                          style={{
+                            height: Math.min(
+                              rowsMax,
+                              sheet.actions.length * ROW_H,
+                            ),
+                          }}
+                        />
+                      ) : null}
+                      {(deferred ? [] : sheet.actions).map((a, i) => {
                         const color = a.destructive ? RED : "#fff";
                         const press = () => {
                           if (!a.keepOpen) hideSheet();

@@ -94,6 +94,8 @@ type Props = {
   tracks: Track[];
   source: QueueSource;
   numbered?: boolean;
+  /** Covers stay, with the song's place in the list beside each one (Top 50). */
+  ranked?: boolean;
   footer?: ReactNode;
   onEndReached?: () => void;
   /** Pull to refresh, e.g. a YouTube playlist edited on YouTube. */
@@ -122,6 +124,7 @@ export function Collection({
   tracks: listTracks,
   source,
   numbered,
+  ranked,
   footer,
   onEndReached,
   onRefresh,
@@ -216,7 +219,6 @@ export function Collection({
   const watch = (i: number) => {
     const t = tracks[i];
     if (!t) return;
-    haptic.light();
     const seed = (x: Track) => ({
       id: x.id,
       title: x.title,
@@ -231,8 +233,8 @@ export function Collection({
     });
   };
   const start = (i: number) => (videoList ? watch(i) : play(i));
+  // The row already gave its tap; a second buzz here made every song tap feel doubled.
   const tapPlay = (list: Track[], i: number, opts: PlayOptions) => {
-    haptic.light();
     requestAnimationFrame(() => {
       player.setShuffle(false);
       playTapped(list, i, opts);
@@ -833,6 +835,7 @@ export function Collection({
             <TrackRow
               track={item}
               index={index + 1}
+              rank={ranked ? index + 1 : undefined}
               showArt={!numbered}
               onPress={() => tap(index)}
               onRemove={

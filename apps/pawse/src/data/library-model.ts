@@ -347,7 +347,10 @@ export function sortTracks(
 
 const MAX_REMOTE_UNLIKES = 10;
 
-/** Local-only likes first, then YouTube's order; drops likes YouTube had last sync but no longer has. */
+/**
+ * Keeps the order likes were made in: songs YouTube has that this phone has not seen go on top (they were liked
+ * elsewhere), then the local list as it is. Likes YouTube had at the last sync but no longer has are dropped.
+ */
 export function mergeLikes(
   local: Track[],
   remote: Track[],
@@ -355,16 +358,17 @@ export function mergeLikes(
 ): Track[] {
   const remoteIds = new Set(remote.map((t) => t.id));
   const wasRemote = new Set(previousRemoteIds);
-  const byId = new Map(local.map((t) => [t.id, t]));
+  const have = new Set(local.map((t) => t.id));
   const unliked = local.filter(
     (t) => !remoteIds.has(t.id) && wasRemote.has(t.id),
   ).length;
   // A few unlikes on YouTube are real; many at once is a short or broken list, and dropping them lost likes.
   const trust = unliked <= MAX_REMOTE_UNLIKES;
-  const localOnly = local.filter(
-    (t) => !remoteIds.has(t.id) && (!trust || !wasRemote.has(t.id)),
+  const kept = local.filter(
+    (t) => remoteIds.has(t.id) || !trust || !wasRemote.has(t.id),
   );
-  return [...localOnly, ...remote.map((t) => byId.get(t.id) ?? strip(t))];
+  const fresh = remote.filter((t) => !have.has(t.id)).map(strip);
+  return [...fresh, ...kept];
 }
 
 const DAY = 86400_000;

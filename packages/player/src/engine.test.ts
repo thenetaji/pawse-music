@@ -699,6 +699,35 @@ test("a song that stops on its last second without ending moves on to the next",
   expect(tp.skipToIndex).toHaveBeenCalledWith(1);
 });
 
+test("a saved copy that is still opening is not called broken, one that stays silent is fetched again", async () => {
+  resolve.mockImplementation(async (t) => ({
+    url: `file:///saved/${t.id}`,
+    mimeType: 'audio/mp4; codecs="mp4a.40.2"',
+    bitrate: 130_000,
+    expiresAt: now + 6 * HOUR,
+    via: "local",
+  }));
+  const diag = jest.fn();
+  await setupPlayer({ resolver: { resolve }, onDiagnostic: diag });
+  await player.play(tracks("a", "b"));
+  await flush();
+  // The native player reads as idle for a moment while it opens the file.
+  await rntp.__emit("event.playback-state-changed", { state: "idle" });
+  await rntp.__emit("event.is-playing-changed", { playing: false });
+  expect(diag).not.toHaveBeenCalledWith(
+    "error",
+    expect.stringContaining("saved copy"),
+  );
+  // The file never starts: once the settle time has passed, the song is fetched again.
+  now += 1600;
+  await new Promise((r) => setTimeout(r, 1700));
+  await flush();
+  expect(diag).toHaveBeenCalledWith(
+    "error",
+    expect.stringContaining("The saved copy couldn't be opened"),
+  );
+}, 8000);
+
 test("on iOS an HE-AAC song saved with the doubled length plays to its real length", async () => {
   jest.replaceProperty(Platform, "OS", "ios");
   resolve.mockImplementationOnce(async (t) => ({

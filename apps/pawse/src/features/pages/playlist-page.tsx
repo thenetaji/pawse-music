@@ -177,7 +177,7 @@ function SmartPlaylist({ id }: { id: string }) {
       }
       thumbnails={tracks[0]?.thumbnails ?? []}
       tracks={tracks}
-      numbered={id === "top50"}
+      ranked={id === "top50"}
       source={{ type: "library", id: `smart-${id}`, title: list?.title }}
       footer={
         tracks.length ? null : (

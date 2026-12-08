@@ -3,7 +3,11 @@ import { emitPlayerEvent, player } from "@pawse/player";
 import { router } from "expo-router";
 import { Share, StyleSheet, Text, View } from "react-native";
 
-import { SheetNote, showSheet } from "../../components/action-sheet";
+import {
+  type QuickAction,
+  SheetNote,
+  showSheet,
+} from "../../components/action-sheet";
 import { Artwork } from "../../components/artwork";
 import {
   AlbumGlyph,
@@ -26,7 +30,13 @@ import {
 } from "../../components/glyphs";
 import { Marquee } from "../../components/marquee";
 import { showToast } from "../../components/toast";
-import { download, isDownloaded, removeDownload } from "../../data/downloads";
+import {
+  download,
+  isDownloaded,
+  removeDownload,
+  retryDownload,
+  useDownload,
+} from "../../data/downloads";
 import { useLibrary } from "../../data/library";
 import { isPinned, togglePin } from "../../data/pins";
 import { haptic } from "../../lib/haptics";
@@ -65,6 +75,8 @@ export function showTrackActions(
     if (opts?.fromPlayer) router.back();
     setTimeout(fn, opts?.fromPlayer ? 250 : 0);
   };
+  // The tile follows the download while the menu is open.
+  const useLiveDownload = () => downloadTile(track, useDownload(track.id));
   haptic.light();
   showSheet({
     header: (
@@ -108,6 +120,7 @@ export function showTrackActions(
           <DownloadGlyph size={I} weight={W} color={c} done={saved} />
         ),
         onPress: () => (saved ? confirmRemoveDownload(track) : download(track)),
+        useLive: useLiveDownload,
       },
       {
         label: "Share",
@@ -268,6 +281,51 @@ export function showTrackActions(
         : []),
     ],
   });
+}
+
+function downloadTile(
+  track: Track,
+  d: ReturnType<typeof useDownload>,
+): ReturnType<NonNullable<QuickAction["useLive"]>> {
+  const glyph = (done: boolean) => (c: string) => (
+    <DownloadGlyph size={I} weight={W} color={c} done={done} />
+  );
+  if (d.state === "done")
+    return {
+      label: "Downloaded",
+      active: true,
+      keepOpen: true,
+      icon: glyph(true),
+      onPress: () => confirmRemoveDownload(track),
+    };
+  if (d.state === "downloading")
+    return {
+      label: `${Math.round(d.progress * 100)}%`,
+      active: true,
+      keepOpen: true,
+      icon: glyph(false),
+      onPress: () => {},
+    };
+  if (d.state === "queued")
+    return {
+      label: "Waiting",
+      active: true,
+      keepOpen: true,
+      icon: glyph(false),
+      onPress: () => {},
+    };
+  if (d.state === "error")
+    return {
+      label: "Retry",
+      icon: glyph(false),
+      onPress: () => retryDownload(track),
+    };
+  return {
+    label: "Download",
+    active: false,
+    icon: glyph(false),
+    onPress: () => download(track),
+  };
 }
 
 function confirmRemoveDownload(track: Track) {

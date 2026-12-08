@@ -138,13 +138,27 @@ describe("library model", () => {
     expect(parsePlaylistId("hello")).toBeUndefined();
   });
 
-  it("merges likes: remote order, local-only kept, remote unlikes dropped", () => {
+  it("merges likes: local order kept, new remote likes on top, remote unlikes dropped", () => {
     const merged = mergeLikes(
       [t("new"), t("a"), t("gone")],
       [t("b"), t("a")],
       ["a", "gone"],
     );
-    expect(merged.map((x) => x.id)).toEqual(["new", "b", "a"]);
+    expect(merged.map((x) => x.id)).toEqual(["b", "new", "a"]);
+  });
+
+  it("does not reorder likes the phone already has when YouTube lists them differently", () => {
+    const merged = mergeLikes(
+      [t("c"), t("b"), t("a")],
+      [t("a"), t("c"), t("b")],
+      ["a", "b", "c"],
+    );
+    expect(merged.map((x) => x.id)).toEqual(["c", "b", "a"]);
+  });
+
+  it("takes YouTube's order on the first sync", () => {
+    const merged = mergeLikes([], [t("b"), t("a")], []);
+    expect(merged.map((x) => x.id)).toEqual(["b", "a"]);
   });
 
   it("keeps likes when YouTube's list suddenly misses many of them", () => {

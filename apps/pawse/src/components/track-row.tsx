@@ -25,6 +25,8 @@ type Props = {
   track: Track;
   onPress: () => void;
   index?: number;
+  /** A place in a ranked list, shown beside the cover. */
+  rank?: number;
   showArt?: boolean;
   subtitle?: string;
   /** Off inside horizontal carousels, where a sideways swipe should scroll. */
@@ -40,6 +42,7 @@ export const TrackRow = memo(function TrackRow({
   track,
   onPress,
   index,
+  rank,
   showArt = true,
   subtitle,
   swipeable = true,
@@ -67,6 +70,9 @@ export const TrackRow = memo(function TrackRow({
       {...rightClick(() => showTrackActions(track, { removable, onRemove }))}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
+      {rank !== undefined && showArt ? (
+        <Text style={styles.rank}>{rank}</Text>
+      ) : null}
       {showArt ? (
         <View>
           <Artwork thumbnails={track.thumbnails} size={50} radius={7} />
@@ -278,6 +284,14 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.45)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  rank: {
+    width: 24,
+    marginRight: -4,
+    textAlign: "center",
+    color: "rgba(255,255,255,0.45)",
+    fontSize: 14,
+    fontVariant: ["tabular-nums"],
   },
   num: { width: 26, alignItems: "center" },
   numText: {

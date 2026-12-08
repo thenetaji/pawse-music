@@ -2,6 +2,17 @@
 
 All notable changes to Pawse (called Flow before 0.4.0). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each `vX.Y.Z` tag (`flow-vX.Y.Z` in the old studio repository) builds the iOS and Android apps and publishes them under GitHub Releases.
 
+## [Unreleased]
+
+- Liked songs keep the order you liked them in: a sync with YouTube no longer reshuffles them, and likes from other devices land on top.
+- Songs added to a Pawse playlist go to the top, like Liked songs.
+- The ⋯ menu on a song opens at once; its list of actions fills in a moment later, and the panel is solid instead of blurred.
+- Downloads: a running download no longer redraws the whole page, rows say why a song failed or what it is waiting for, tap a failed song to try again, every row has a ⋯ menu, and you can search and sort. Swipe a song and tap Delete instead of losing it on the swipe.
+- Tapping a song gives one buzz, not two, on playlists and albums, and a song starts a moment sooner after a tap.
+- Downloaded songs no longer get skipped as "couldn't be opened" when you tap them while offline; the player now waits for the file to open before treating it as missing.
+- Top 50 shows each song's cover again, with its place number beside it.
+- The Download tile in a song's ⋯ menu shows the download's progress while it saves, then Downloaded (Retry if it failed).
+
 ## [1.17.8] - 2026-12-06
 
 - Android: fixed the app closing right after it opens on some phones.

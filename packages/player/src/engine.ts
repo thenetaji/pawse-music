@@ -53,7 +53,7 @@ const TICK_MS = 5_000;
 const SAVE_MS = 1_000;
 const POS_EVERY_SEC = 15;
 /** A song you switch away from fades out this fast, like Apple Music, instead of cutting off. */
-const FADE_OUT_MS = 150;
+const FADE_OUT_MS = 100;
 const FADE_IN_MS = 250;
 /** A single file this long is a mix or a set: nothing fades into or out of it. */
 const MIX_SEC = 20 * 60;
@@ -139,6 +139,8 @@ let savedPos = 0;
 let wantPlay = false;
 let loading = false;
 let playing = false;
+/** When a play was asked for, to log how long the first sound took. */
+let tapAt = 0;
 let nativeState: PlaybackState = PlaybackState.Idle;
 let ticker: ReturnType<typeof setInterval> | undefined;
 const TRIM_HEAD_SEC = 8;
@@ -824,6 +826,7 @@ async function start(
   seed?: { continuation?: string; playlistId?: string },
 ) {
   need();
+  tapAt = Date.now();
   const gen = ++navGen;
   queueGen++;
   let q = Q.createQueue(tracks, startIndex);
@@ -1759,23 +1762,17 @@ export function setupPlayer(o: SetupOptions): Promise<void> {
         diag("paused-by-system", nativeState);
       guardStop();
     }
-    // A file on the phone that went missing (cache cleanup) leaves the player idle with no error: get the song again.
-    const here = get();
-    const st = streams.get(here.tracks[here.index]?.id ?? "");
-    if (
-      !on &&
-      wantPlay &&
-      !loading &&
-      nativeState === PlaybackState.Idle &&
-      st &&
-      onDevice(st)
-    )
-      void onError({
-        code: "source",
-        message: "The saved copy couldn't be opened",
-      } as unknown as PlaybackErrorEvent);
     playing = on;
+    if (!on) checkSavedCopy();
     if (on) {
+      if (tapAt) {
+        const now = get();
+        diag(
+          "start-latency",
+          `${now.tracks[now.index]?.id} ${Date.now() - tapAt} ms`,
+        );
+        tapAt = 0;
+      }
       watch = undefined;
       stopWatch();
     }
@@ -1803,6 +1800,37 @@ export function setupPlayer(o: SetupOptions): Promise<void> {
     .then(restore)
     .catch(() => {});
   return setupPromise;
+}
+
+let savedCopyTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * A song on the phone that left the player idle and silent: its file is gone or unreadable, so fetch it again
+ * (the cache may have been cleared to make room). A file still opening reads as idle for a moment, so the check
+ * waits out the settle time first and looks again.
+ */
+function checkSavedCopy(): void {
+  const here = get();
+  const st = streams.get(here.tracks[here.index]?.id ?? "");
+  if (
+    playing ||
+    !wantPlay ||
+    loading ||
+    nativeState !== PlaybackState.Idle ||
+    !st ||
+    !onDevice(st)
+  )
+    return;
+  const wait = SETTLE_MS - (Date.now() - changedAt);
+  if (wait > 0) {
+    clearTimeout(savedCopyTimer);
+    savedCopyTimer = setTimeout(checkSavedCopy, wait + 50);
+    return;
+  }
+  void onError({
+    code: "source",
+    message: "The saved copy couldn't be opened",
+  } as unknown as PlaybackErrorEvent);
 }
 
 /** A song change someone asked for: clears the error and gives the skip guard a fresh count. */
