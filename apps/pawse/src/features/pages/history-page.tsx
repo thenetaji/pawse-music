@@ -2,13 +2,16 @@ import type { Track } from "@pawse/music-core";
 import { player } from "@pawse/player";
 import { useState } from "react";
 import {
+  Pressable,
   RefreshControl,
   SectionList,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SheetNote, showSheet } from "../../components/action-sheet";
 import { useBottomSpace } from "../../components/page";
 import { SwipeRow } from "../../components/swipe-row";
 import { TrackRow } from "../../components/track-row";
@@ -25,8 +28,36 @@ export default function HistoryPage() {
   const insets = useSafeAreaInsets();
   const bottom = useBottomSpace();
   const history = useLibrary((s) => s.history);
-  const days = historyByDay(history);
-  const songs = new Set(history.map((p) => p.track.id)).size;
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = q ? history.filter((p) => matches(p.track, q)) : history;
+  const days = historyByDay(shown);
+  const songs = new Set(shown.map((p) => p.track.id)).size;
+  // Goes through the library so the plays also leave Top 50, Stats and Wrapped.
+  const forget = (ats: number[]) => {
+    const lib = useLibrary.getState();
+    for (const at of ats) lib.removeFromHistory(at);
+  };
+  const removeFound = () =>
+    showSheet({
+      header: (
+        <SheetNote
+          title={`Remove ${count(shown.length, "play")}?`}
+          body={`Every play of "${query.trim()}" leaves History, Top 50 and Stats.`}
+        />
+      ),
+      actions: [
+        {
+          label: "Remove",
+          destructive: true,
+          onPress: () => {
+            forget(shown.map((p) => p.at));
+            setQuery("");
+            haptic.light();
+          },
+        },
+      ],
+    });
   // Pulling down re-reads your YouTube history; plays are saved as they happen.
   const [pulling, setPulling] = useState(false);
   const pull = () => {
@@ -57,6 +88,8 @@ export default function HistoryPage() {
           data: bySong(d.plays),
         }))}
         keyExtractor={(r) => `${r.track.id}${r.at}`}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         stickySectionHeadersEnabled
         contentContainerStyle={{
           paddingTop: insets.top + 52,
@@ -67,13 +100,43 @@ export default function HistoryPage() {
             <Text style={styles.h1}>History</Text>
             {history.length ? (
               <Text style={styles.sub}>
-                {count(history.length, "play")} · {count(songs, "song")}
+                {count(shown.length, "play")} · {count(songs, "song")}
               </Text>
+            ) : null}
+            {history.length ? (
+              <View style={styles.find}>
+                <TextInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search your history"
+                  placeholderTextColor="rgba(255,255,255,0.35)"
+                  returnKeyType="search"
+                  clearButtonMode="while-editing"
+                  autoCorrect={false}
+                  style={styles.input}
+                />
+                {q && shown.length ? (
+                  <Pressable
+                    hitSlop={8}
+                    onPress={removeFound}
+                    style={styles.removeAll}
+                  >
+                    <Text style={styles.removeText}>Remove all</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             ) : null}
           </View>
         }
         ListEmptyComponent={
-          <CatState kind="empty" message="Songs you play show up here." />
+          <CatState
+            kind="empty"
+            message={
+              q
+                ? "Nothing in your history matches."
+                : "Songs you play show up here."
+            }
+          />
         }
         renderSectionHeader={({ section }) => (
           <Text style={styles.day}>{section.title}</Text>
@@ -85,10 +148,7 @@ export default function HistoryPage() {
               color: "#FF4F6D",
               onCommit: () => {
                 haptic.medium();
-                const gone = new Set(item.ats);
-                useLibrary.setState((st) => ({
-                  history: st.history.filter((p) => !gone.has(p.at)),
-                }));
+                forget(item.ats);
               },
             }}
           >
@@ -115,6 +175,13 @@ export default function HistoryPage() {
       />
       <BackButton />
     </View>
+  );
+}
+
+/** A song matches when the search is part of its title, artist or album. */
+function matches(t: Track, q: string) {
+  return [t.title, t.album?.title, ...t.artists.map((a) => a.name)].some((x) =>
+    x?.toLowerCase().includes(q),
   );
 }
 
@@ -157,6 +224,24 @@ const styles = StyleSheet.create({
     letterSpacing: -0.8,
   },
   sub: { color: "rgba(255,255,255,0.5)", fontSize: 14, marginTop: 2 },
+  find: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
+  input: {
+    flex: 1,
+    height: 40,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    color: "#fff",
+    fontSize: 15,
+    backgroundColor: "rgba(255,255,255,0.1)",
+  },
+  removeAll: {
+    height: 40,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,79,109,0.16)",
+  },
+  removeText: { color: "#FF6B85", fontSize: 13.5, fontWeight: "600" },
   day: {
     color: "#fff",
     fontSize: 15,

@@ -168,6 +168,24 @@ function RemotePlaylist({ id }: { id: string }) {
 function SmartPlaylist({ id }: { id: string }) {
   const list = useSmartPlaylists().find((p) => p.id === id);
   const tracks = list?.tracks ?? [];
+  // Takes songs out of these lists only: their plays stay in History, Stats and Wrapped.
+  const hide = (ids: string[]) => {
+    const set = useLibrary.getState().setSettings;
+    const was = useLibrary.getState().settings.hiddenFromSmart ?? [];
+    set({ hiddenFromSmart: [...new Set([...ids, ...was])].slice(0, 500) });
+    haptic.light();
+    showToast(
+      ids.length === 1
+        ? "Removed from this list"
+        : `Removed ${ids.length} songs`,
+      {
+        action: {
+          label: "Undo",
+          onPress: () => set({ hiddenFromSmart: was }),
+        },
+      },
+    );
+  };
   return (
     <Collection
       title={list?.title ?? "Playlist"}
@@ -178,6 +196,7 @@ function SmartPlaylist({ id }: { id: string }) {
       thumbnails={tracks[0]?.thumbnails ?? []}
       tracks={tracks}
       ranked={id === "top50"}
+      onRemove={(picks) => hide(picks.map((p) => p.track.id))}
       source={{ type: "library", id: `smart-${id}`, title: list?.title }}
       footer={
         tracks.length ? null : (

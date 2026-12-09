@@ -6,7 +6,7 @@ import {
   usePlayerStore,
 } from "@pawse/player";
 import { router } from "expo-router";
-import { memo, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import Animated, {
@@ -169,6 +169,13 @@ export default function Queue() {
     haptic.light();
     player.move(index + 1 + from, index + 1 + to);
   };
+  // Stable between renders: a status change (buffering, playing) must not redraw every row of a long queue.
+  const renderRow = useCallback(
+    ({ item, index: i }: { item: Track; index: number }) => (
+      <Row track={item} at={index + 1 + i} />
+    ),
+    [index],
+  );
 
   return (
     <View style={styles.root}>
@@ -317,9 +324,7 @@ export default function Queue() {
             </Text>
           </Animated.View>
         }
-        renderItem={({ item, index: i }) => (
-          <Row track={item} at={index + 1 + i} />
-        )}
+        renderItem={renderRow}
       />
       <UndoBar />
     </View>
@@ -382,8 +387,9 @@ const Row = memo(function Row({ track, at }: { track: Track; at: number }) {
           haptic.tick();
           player.skipTo(at);
         }}
-        onLongPress={drag}
-        delayLongPress={300}
+        // A finger resting on a row while scrolling must not pick it up: dragging starts from the handle only.
+        onLongPress={() => showRowMenu(track, at)}
+        delayLongPress={350}
         {...rightClick(() => showRowMenu(track, at))}
         style={[styles.row, active && styles.rowActive]}
       >
@@ -410,7 +416,7 @@ const Row = memo(function Row({ track, at }: { track: Track; at: number }) {
         <Pressable
           hitSlop={8}
           onLongPress={drag}
-          delayLongPress={120}
+          delayLongPress={160}
           style={styles.handle}
         >
           <View style={styles.bar} />

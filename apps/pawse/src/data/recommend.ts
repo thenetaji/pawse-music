@@ -280,11 +280,7 @@ export function pickTracks(
 }
 
 export type SmartId =
-  | "top50"
-  | "onrepeat"
-  | "forgotten"
-  | "recent"
-  | "recentliked";
+  "top50" | "onrepeat" | "forgotten" | "recent" | "recentliked";
 export type SmartPlaylist = {
   id: SmartId;
   title: string;
@@ -294,7 +290,7 @@ export type SmartPlaylist = {
 
 /** Top 50, On repeat, Forgotten favourites, Recently played and Recently liked from local data. */
 export function buildSmartPlaylists(
-  t: Taste & { playlists?: LocalPlaylist[] },
+  t: Taste & { playlists?: LocalPlaylist[]; hidden?: string[] },
 ): SmartPlaylist[] {
   const { history, liked, signals, now } = t;
   const byId = new Map<string, Track>();
@@ -304,12 +300,14 @@ export function buildSmartPlaylists(
   for (const p of t.playlists ?? [])
     for (const x of p.tracks) if (!byId.has(x.id)) byId.set(x.id, x);
 
+  const hidden = new Set(t.hidden ?? []);
   const counts = playCounts(history);
   const last = new Map<string, number>();
   for (const p of history)
     if (!last.has(p.track.id)) last.set(p.track.id, p.at);
   const all = new Map<string, { plays: number; last: number }>();
   for (const id of new Set([...counts.keys(), ...Object.keys(signals)])) {
+    if (hidden.has(id)) continue;
     const s = signals[id];
     const plays = Math.max(s?.plays ?? 0, counts.get(id) ?? 0);
     if (plays > 0)
@@ -336,7 +334,8 @@ export function buildSmartPlaylists(
     .slice(0, 50);
 
   const bad = dislikes(t.disliked);
-  const ok = (x: Track) => !bad.ids.has(x.id) && !bad.ids.has(trackKey(x));
+  const ok = (x: Track) =>
+    !hidden.has(x.id) && !bad.ids.has(x.id) && !bad.ids.has(trackKey(x));
   const lists: SmartPlaylist[] = [
     {
       id: "top50",
@@ -485,6 +484,7 @@ export function useSmartPlaylists(): SmartPlaylist[] {
   const liked = useLibrary((s) => s.liked);
   const playlists = useLibrary((s) => s.playlists);
   const disliked = useLibrary((s) => s.disliked);
+  const hidden = useLibrary((s) => s.settings.hiddenFromSmart);
   const signals = useSignals((s) => s.tracks);
   const { now } = useClock();
   return useMemo(
@@ -495,20 +495,23 @@ export function useSmartPlaylists(): SmartPlaylist[] {
         playlists,
         signals,
         disliked,
+        hidden,
         now: Math.max(now, history[0]?.at ?? 0),
       }),
-    [history, liked, playlists, signals, disliked, now],
+    [history, liked, playlists, signals, disliked, hidden, now],
   );
 }
 
 /** One smart playlist outside React, e.g. for a detail page loader. */
 export function smartPlaylist(id: string): SmartPlaylist | undefined {
-  const { history, liked, playlists, disliked } = useLibrary.getState();
+  const { history, liked, playlists, disliked, settings } =
+    useLibrary.getState();
   return buildSmartPlaylists({
     history,
     liked,
     playlists,
     disliked,
+    hidden: settings.hiddenFromSmart,
     signals: useSignals.getState().tracks,
     now: Date.now(),
   }).find((p) => p.id === id);

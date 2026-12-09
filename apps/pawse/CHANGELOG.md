@@ -16,6 +16,9 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 - A song's ⋯ menu opened from search no longer rides up over the keyboard; the keyboard closes and the menu opens in place.
 - What’s new is in Settings → About: the latest changes show right there, with All versions below them (also in About Pawse).
 - Liked songs that older versions had shuffled are put back in YouTube's order once, the next time Library syncs, and stay in your like order after that.
+- You can remove songs from Top 50 and the other lists made from your listening (swipe, the song's menu, or Select songs), with Undo. Their plays stay in History and Stats.
+- History has a search box, with Remove all for everything it finds. Removing plays from History now also takes them out of Top 50 and Stats; swiping a song away used to leave it there.
+- Queue: scrolling a long queue no longer picks a song up and auto-scrolls when your finger rests on it. Drag songs by their handle; press and hold a song for its menu. Status changes no longer redraw every row.
 
 ## [1.17.8] - 2026-12-06
 

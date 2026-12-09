@@ -141,6 +141,21 @@ describe("buildSmartPlaylists", () => {
     expect(l.forgotten).toEqual(["a"]);
     expect(l.recentliked).toEqual(["d", "a"]);
   });
+
+  it("leaves hidden songs out of every list and fills the gap from the next ones", () => {
+    const h = history(plays(a, 1, 2, 3), plays(b, 4, 5), plays(c, 6));
+    const l = Object.fromEntries(
+      buildSmartPlaylists({
+        history: h,
+        liked: [a, d],
+        signals: {},
+        now: NOW,
+        hidden: ["a"],
+      }).map((p) => [p.id, ids(p.tracks)]),
+    );
+    expect(l.top50).toEqual(["b", "c"]);
+    expect(l.recentliked).toEqual(["d"]);
+  });
 });
 
 describe("cold start", () => {

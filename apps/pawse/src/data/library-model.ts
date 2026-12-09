@@ -120,6 +120,8 @@ export type Settings = {
   explicitFilter: boolean;
   /** Track ids hidden from Home, newest first. */
   hiddenFromHome: string[];
+  /** Track ids taken out of Top 50, On repeat and the other lists built from listening; plays and stats stay. */
+  hiddenFromSmart: string[];
   // Privacy
   pauseHistory: boolean;
   /** Nothing played, watched or searched is kept or sent to YouTube's history. */
@@ -216,6 +218,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "auto",
   explicitFilter: false,
   hiddenFromHome: [],
+  hiddenFromSmart: [],
   pauseHistory: false,
   incognito: false,
   androidPill: false,
