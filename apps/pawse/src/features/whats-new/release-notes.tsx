@@ -13,13 +13,19 @@ export const releaseTitle = (version: string) =>
     : `Version ${version}`;
 
 /** A release's changes as a bulleted list; **bold** in the changelog stays bold. */
-export function ReleaseItems({ items }: { items: string[] }) {
+export function ReleaseItems({
+  items,
+  compact,
+}: {
+  items: string[];
+  compact?: boolean;
+}) {
   return (
-    <View>
+    <View style={compact ? styles.listTight : styles.list}>
       {items.map((item, i) => (
-        <View key={i} style={styles.bullet}>
-          <Text style={styles.dot}>•</Text>
-          <Text style={styles.item}>
+        <View key={i} style={[styles.bullet, compact && styles.bulletTight]}>
+          <Text style={[styles.dot, compact && styles.dotSmall]}>•</Text>
+          <Text style={[styles.item, compact && styles.itemSmall]}>
             {inlineParts(item).map((p, j) => (
               <Text key={j} style={p.bold ? styles.bold : undefined}>
                 {p.text}
@@ -33,7 +39,12 @@ export function ReleaseItems({ items }: { items: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  bullet: { flexDirection: "row", gap: 10, marginTop: 10 },
+  list: { gap: 12, marginTop: 4 },
+  listTight: { gap: 10 },
+  bullet: { flexDirection: "row", gap: 12 },
+  bulletTight: { gap: 10 },
+  dotSmall: { fontSize: 13, lineHeight: 19 },
+  itemSmall: { fontSize: 13.5, lineHeight: 19 },
   dot: { color: "rgba(255,255,255,0.4)", fontSize: 15, lineHeight: 21 },
   item: {
     flex: 1,

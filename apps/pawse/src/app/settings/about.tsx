@@ -29,24 +29,13 @@ import {
   useUpdate,
 } from "../../lib/updates";
 
-const notes = { paddingHorizontal: 16, paddingBottom: 14 };
+const notes = { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14 };
 
 export default function AboutSettings() {
   const accent = useAccent();
   const latest = releases[0];
   return (
     <Screen title="About" back bottomInset={60}>
-      {latest ? (
-        <Section title={releaseTitle(latest.version)}>
-          <View style={notes}>
-            <ReleaseItems items={latest.items.slice(0, 6)} />
-          </View>
-          <Link
-            label="All versions"
-            onPress={() => push("/changelog" as Href)}
-          />
-        </Section>
-      ) : null}
       <Section title="About">
         <Link label="About Pawse" onPress={() => push("/about")} />
         {Platform.OS !== "web" ? <UpdateRow tint={accent} /> : null}
@@ -59,6 +48,17 @@ export default function AboutSettings() {
           }}
         />
       </Section>
+      {latest ? (
+        <Section title={releaseTitle(latest.version)}>
+          <View style={notes}>
+            <ReleaseItems items={latest.items.slice(0, 4)} compact />
+          </View>
+          <Link
+            label="All versions"
+            onPress={() => push("/changelog" as Href)}
+          />
+        </Section>
+      ) : null}
     </Screen>
   );
 }

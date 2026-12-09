@@ -15,6 +15,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 - Search suggestions: a suggested song's title and artist sit together again instead of far apart.
 - A song's ⋯ menu opened from search no longer rides up over the keyboard; the keyboard closes and the menu opens in place.
 - What’s new is in Settings → About: the latest changes show right there, with All versions below them (also in About Pawse).
+- Liked songs that older versions had shuffled are put back in YouTube's order once, the next time Library syncs, and stay in your like order after that.
 
 ## [1.17.8] - 2026-12-06
 

@@ -135,6 +135,7 @@ export const useLibrary = create<Library>()(
       followedArtists: [],
       ytPlaylists: [],
       likedRemoteIds: [],
+      likedOrderReset: false,
       syncedAt: 0,
       disliked: [],
       settings: { ...DEFAULT_SETTINGS, cookies: readSession() },
@@ -386,10 +387,14 @@ export const useLibrary = create<Library>()(
           ...(liked
             ? {
                 // A song disliked here stays out even if YouTube still lists it as liked.
-                liked: mergeLikes(s.liked, liked, s.likedRemoteIds).filter(
-                  (t) => !s.disliked.some((d) => d.id === t.id),
-                ),
+                liked: mergeLikes(
+                  s.liked,
+                  liked,
+                  s.likedRemoteIds,
+                  !s.likedOrderReset,
+                ).filter((t) => !s.disliked.some((d) => d.id === t.id)),
                 likedRemoteIds: liked.map((t) => t.id),
+                likedOrderReset: true,
               }
             : {}),
           ...(playlists ? { ytPlaylists: playlists } : {}),
@@ -399,7 +404,7 @@ export const useLibrary = create<Library>()(
     {
       name: "pawse.library.v1",
       storage: lazyJSONStorage(),
-      version: 2,
+      version: 3,
       partialize: (s): LibraryData => ({
         liked: s.liked,
         playlists: s.playlists,
@@ -410,18 +415,22 @@ export const useLibrary = create<Library>()(
         followedArtists: s.followedArtists,
         ytPlaylists: s.ytPlaylists,
         likedRemoteIds: s.likedRemoteIds,
+        likedOrderReset: s.likedOrderReset,
         syncedAt: s.syncedAt,
         disliked: s.disliked,
       }),
       migrate: (persisted, version) => {
         const s = (persisted ?? {}) as Partial<LibraryData>;
+        let out = s;
         // v1 users already use the app, so they skip onboarding.
         if (version < 2)
-          return {
-            ...s,
-            settings: { ...DEFAULT_SETTINGS, ...s.settings, onboarded: true },
-          } as LibraryData;
-        return s as LibraryData;
+          out = {
+            ...out,
+            settings: { ...DEFAULT_SETTINGS, ...out.settings, onboarded: true },
+          };
+        // Older versions shuffled Liked songs on every sync: sync again soon and set the order right once.
+        if (version < 3) out = { ...out, syncedAt: 0 };
+        return out as LibraryData;
       },
       // New settings fields get their defaults without a version bump; the session comes from the keychain.
       merge: (persisted, current) => {

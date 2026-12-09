@@ -156,6 +156,16 @@ describe("library model", () => {
     expect(merged.map((x) => x.id)).toEqual(["c", "b", "a"]);
   });
 
+  it("repairs a shuffled list once by taking YouTube's order, keeping likes made only here on top", () => {
+    const merged = mergeLikes(
+      [t("a"), t("mine"), t("c"), t("b")],
+      [t("b"), t("c"), t("a")],
+      ["a", "b", "c"],
+      true,
+    );
+    expect(merged.map((x) => x.id)).toEqual(["mine", "b", "c", "a"]);
+  });
+
   it("takes YouTube's order on the first sync", () => {
     const merged = mergeLikes([], [t("b"), t("a")], []);
     expect(merged.map((x) => x.id)).toEqual(["b", "a"]);

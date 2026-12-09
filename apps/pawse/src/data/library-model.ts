@@ -251,6 +251,8 @@ export type LibraryData = {
   ytPlaylists: PlaylistSummary[];
   /** Liked ids YouTube reported at the last sync, so remote unlikes can be told from local-only likes. */
   likedRemoteIds: string[];
+  /** The stored Liked order was set to YouTube's once, after older versions had shuffled it. */
+  likedOrderReset?: boolean;
   syncedAt: number;
   /** Thumbs-down songs, newest first; kept out of radio, autoplay and recommendations. */
   disliked: Track[];
@@ -355,6 +357,8 @@ export function mergeLikes(
   local: Track[],
   remote: Track[],
   previousRemoteIds: string[],
+  /** Once, to repair a list older versions shuffled: likes made here only, then YouTube's order. */
+  adoptRemoteOrder = false,
 ): Track[] {
   const remoteIds = new Set(remote.map((t) => t.id));
   const wasRemote = new Set(previousRemoteIds);
@@ -367,6 +371,13 @@ export function mergeLikes(
   const kept = local.filter(
     (t) => remoteIds.has(t.id) || !trust || !wasRemote.has(t.id),
   );
+  if (adoptRemoteOrder) {
+    const byId = new Map(local.map((t) => [t.id, t]));
+    return [
+      ...kept.filter((t) => !remoteIds.has(t.id)),
+      ...remote.map((t) => byId.get(t.id) ?? strip(t)),
+    ];
+  }
   const fresh = remote.filter((t) => !have.has(t.id)).map(strip);
   return [...fresh, ...kept];
 }
