@@ -4,6 +4,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- Android: songs that loaded for a moment and then skipped, one after another, now play. When a phone can't open a song's Opus file, Pawse plays AAC instead, and tries another way to fetch the song if that fails too.
 - Liked songs keep the order you liked them in: a sync with YouTube no longer reshuffles them, and likes from other devices land on top.
 - Songs added to a Pawse playlist go to the top, like Liked songs.
 - The ⋯ menu on a song opens at once; its list of actions fills in a moment later, and the panel is solid instead of blurred.
