@@ -66,7 +66,7 @@ export default function About() {
           label="Report a bug"
           onPress={() =>
             void Linking.openURL(
-              `${REPO}/issues/new?title=${encodeURIComponent(`Pawse ${version} (${build}): `)}`,
+              `${REPO}/issues/new?template=bug_report.yml&version=${encodeURIComponent(`${version} (${build})`)}&title=${encodeURIComponent(`Pawse ${version} (${build}): `)}`,
             )
           }
         />

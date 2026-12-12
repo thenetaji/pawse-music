@@ -7,26 +7,82 @@ body:
     attributes:
       label: Pawse version
       description: Settings → About
-      placeholder: "0.4.0"
+      placeholder: "1.17.8 (11708)"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where are you using Pawse?
+      options:
+        - iPhone
+        - Android
+        - Mac
+        - Windows
+        - Linux
     validations:
       required: true
   - type: input
     id: device
     attributes:
-      label: Phone and OS version
-      placeholder: "iPhone 15, iOS 27.0 / Pixel 8, Android 16"
+      label: Device and OS version
+      placeholder: "iPhone 15, iOS 27.0 / Pixel 8, Android 16 / Windows 11"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: What isn't working?
+      multiple: true
+      options:
+        - Music playback
+        - Video playback
+        - Downloads
+        - Search, Home or Library
+        - Signing in or syncing
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Only once
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you tapped, in order. For playback problems, name a song or video (or paste its link).
+      placeholder: |
+        1. Search for ...
+        2. Tap ...
     validations:
       required: true
   - type: textarea
     id: what
     attributes:
-      label: What happened
-      description: What you did, what you expected, and what happened instead. Screenshots help.
+      label: What happened, and what did you expect?
+      description: Include any message the app showed. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: network
+    attributes:
+      label: Network and account
+      description: Wi-Fi or mobile data, VPN, signed in or not.
+      placeholder: "Mobile data, no VPN, signed out"
     validations:
       required: true
   - type: textarea
     id: diagnostics
     attributes:
       label: Diagnostics log
-      description: For playback problems, Settings → About → Diagnostics → Copy diagnostics, then paste here.
+      description: Right after the problem happens, go to Settings → About → Diagnostics → Copy diagnostics and paste here. If you can't, say why.
       render: text
+    validations:
+      required: true
