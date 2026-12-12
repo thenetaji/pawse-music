@@ -254,7 +254,9 @@ test("a source error re-resolves with the next client, skips when none is left, 
   await flush();
   expect(diag).toHaveBeenCalledWith(
     "error",
-    "source: Source error via=youtube:a",
+    expect.stringMatching(
+      /^source: Source error via=youtube:a at=\S+s buffered=\S+s cached=\S+s native=/,
+    ),
   );
   expect(urlAt(0)).toMatch("/x/youtube:b/");
   expect(urlAt(1)).toMatch("/y/youtube:a/");

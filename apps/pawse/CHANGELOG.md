@@ -4,6 +4,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- Diagnostics say which update the app is running, and log each song's format, size and route, where the player stood when it failed, and which ways of fetching a song were refused first.
 - Android: songs that loaded for a moment and then skipped, one after another, play again. Getting the next song ready could take the memory the playing song needed, so it stopped loading.
 - Liked songs keep the order you liked them in: a sync with YouTube no longer reshuffles them, and likes from other devices land on top.
 - Songs added to a Pawse playlist go to the top, like Liked songs.

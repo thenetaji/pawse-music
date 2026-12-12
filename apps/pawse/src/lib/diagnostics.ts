@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 
 import { kv } from "../data/storage";
 import { appBuild, appVersion, desktopVersion } from "./app-version";
+import { runningBundle } from "./running-bundle";
 
 // The last few hundred playback moments, kept on the phone so a bug report can include them.
 const KEY = "pawse.diagnostics.v1";
@@ -48,7 +49,8 @@ export function getLogText(): string {
   const where = desktopVersion
     ? "desktop"
     : `${Platform.OS} ${Platform.Version}`;
-  const head = `Pawse ${appVersion} (${appBuild}) · ${where}`;
+  const bundle = runningBundle();
+  const head = `Pawse ${appVersion} (${appBuild}) · ${where}${bundle ? ` · ${bundle}` : ""}`;
   return [head, ...lines].join("\n");
 }
 

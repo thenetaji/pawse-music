@@ -191,7 +191,7 @@ test("a source that sends nothing fails over in about 6 s", async () => {
   expect(diag).toHaveBeenCalledWith(
     "error",
     expect.stringMatching(
-      /^stalled: Playback stalled after \d+ s \(no data\) via=youtube:a$/,
+      /^stalled: Playback stalled after \d+ s \(no data\) via=youtube:a at=/,
     ),
   );
   expect(diag).not.toHaveBeenCalledWith("source-avoided", expect.anything());

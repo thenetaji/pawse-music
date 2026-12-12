@@ -684,7 +684,10 @@ function entered(key: string, rearmSleep: boolean): void {
     savedPos = 0;
     emitPlayerEvent("trackChanged", s.tracks[i]);
     const st = streams.get(s.tracks[i].id);
-    diag("track", `${s.tracks[i].id} via=${st?.via ?? "?"}`);
+    diag(
+      "track",
+      `${s.tracks[i].id} via=${st?.via ?? "?"}${st ? ` ${streamInfo(st, key)}` : ""}`,
+    );
   }
   // Picking another song moves "end of this song" to it; playback moving on by itself stops.
   if (s.sleepAt === "endOfTrack" && key !== sleepKey) {
@@ -949,7 +952,10 @@ async function onError(e: PlaybackErrorEvent): Promise<void> {
   const track = s.tracks[s.index];
   const st = track && live.has(key) ? streams.get(track.id) : undefined;
   const via = st?.via;
-  diag("error", `${e.code}: ${e.message}${via ? ` via=${via}` : ""}`);
+  diag(
+    "error",
+    `${e.code}: ${e.message}${via ? ` via=${via}` : ""} ${playerNow()}`,
+  );
   if (e.code === "controller-connection-failed")
     return set({ error: e.message });
   if (!track) return;
@@ -1318,6 +1324,31 @@ function giveUp(track: Track, reason: "slow" | "refused"): void {
         : "Connection too slow",
   });
   opts?.onLoadIssue?.({ kind: "gave-up", track, reason });
+}
+
+/** Format, size, route and URL age of a stream, for the diagnostics log: "webm/opus 3.0MB cache 352m left". */
+function streamInfo(st: ResolvedStream, key: string): string {
+  const [type = "", codecs] = st.mimeType.split(";");
+  const codec = /codecs="?([^".]+)/.exec(codecs ?? "")?.[1];
+  const format = `${type.split("/")[1] ?? type}${codec ? `/${codec}` : ""}`;
+  const bytes = streamBytes(st);
+  const size = bytes > 0 ? ` ${(bytes / 1048576).toFixed(1)}MB` : "";
+  const route = onDevice(st)
+    ? "local"
+    : onPlaylist.has(key)
+      ? "playlist"
+      : cacheable(st)
+        ? "cache"
+        : "direct";
+  const left = Math.round((st.expiresAt - Date.now()) / 60_000);
+  return `${format}${size} ${route}${onDevice(st) ? "" : ` ${left}m left`}`;
+}
+
+/** Where the native player stood when something went wrong: position, how far it had loaded, and its state. */
+function playerNow(): string {
+  const p = TrackPlayer.getProgress();
+  const n = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : "?");
+  return `at=${n(p.position)}s buffered=${n(p.buffered)}s cached=${n(p.cached)}s native=${nativeState}`;
 }
 
 /** How the current song reaches the player, for the diagnostics log: its playlist, direct, or through the cache. */
