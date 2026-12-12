@@ -275,45 +275,6 @@ test("a source error re-resolves with the next client, skips when none is left, 
   expect(urlAt(1)).toMatch("/y/youtube:b/");
 });
 
-test("a runtime-check error on Opus switches YouTube songs to AAC, then moves an AAC stream to the next client", async () => {
-  const resolve = jest.fn(
-    async (
-      t: Pick<Track, "id">,
-      o?: ResolveOptions,
-    ): Promise<ResolvedStream> => {
-      const via = o?.exclude?.includes("youtube:a") ? "youtube:b" : "youtube:a";
-      const aac = o?.codec === "aac";
-      return {
-        url: `https://a/${t.id}/${via}/${aac ? "aac" : "opus"}/${++version}`,
-        mimeType: aac ? "audio/mp4" : 'audio/webm; codecs="opus"',
-        bitrate: 130_000,
-        expiresAt: now + 6 * HOUR,
-        via,
-      };
-    },
-  );
-  const diag = jest.fn();
-  await setupPlayer({ resolver: { resolve }, onDiagnostic: diag });
-  await player.play(tracks("x", "y"));
-  await flush();
-  expect(urlAt(0)).toMatch("/x/youtube:a/opus/");
-  const runtime = {
-    code: "unknown",
-    message: "Unexpected runtime error (ERROR_CODE_FAILED_RUNTIME_CHECK)",
-  };
-
-  await rntp.__emit("event.playback-error", runtime);
-  await flush();
-  expect(diag).toHaveBeenCalledWith("aac-only", expect.stringMatching(/^x: /));
-  expect(urlAt(0)).toMatch("/x/youtube:a/aac/");
-  expect(usePlayerStore.getState().index).toBe(0);
-
-  await rntp.__emit("event.playback-error", runtime);
-  await flush();
-  expect(urlAt(0)).toMatch("/x/youtube:b/aac/");
-  expect(usePlayerStore.getState().index).toBe(0);
-});
-
 test("radio refills from upNext when fewer than 3 remain, de-duplicated, then follows the continuation", async () => {
   const upNext = jest
     .fn()

@@ -78,7 +78,9 @@ const STOP_GRACE_MS = 1500;
 const ARTWORK_PX = 1200;
 // Played songs are written to disk and the next one preloads once the current is fully cached.
 const CACHE_BYTES = 256 * 1024 * 1024;
-const PRELOAD_WINDOW = 1;
+// Not on Android: ExoPlayer preloads whole files into the playing song's buffer budget, and once that is full it
+// stops loading the current song and gives up after 4 s (StuckPlayerException). The engine's own disk preload remains.
+const PRELOAD_WINDOW = Platform.OS === "android" ? 0 : 1;
 // Near the end of a song, retry a next-song prefetch that failed earlier.
 const NEAR_END_SEC = 30;
 // Upcoming URLs that have gone stale (a long pause, a long song) are re-resolved this often at most.
@@ -114,8 +116,6 @@ const fromDisk = new WeakSet<ResolvedStream>(); // streams restored from storage
 const onPlaylist = new Set<string>(); // entry keys the native queue holds as a byte-range playlist
 // A player that couldn't open a playlist plays long songs direct for the rest of the session.
 let playlistsOff = false;
-// ExoPlayer refused a WebM/Opus stream outright on this phone: YouTube songs come as AAC for the rest of the session.
-let aacOnly = false;
 let failedStarts = 0;
 let userScan = false;
 let changedAt = 0;
@@ -224,10 +224,7 @@ function avoided(): string[] {
 function resolveOptions(track: Track): ResolveOptions | undefined {
   const exclude = [...(failedVia.get(track.id) ?? [])];
   const avoid = avoided();
-  const codec = aacOnly ? ("aac" as const) : undefined;
-  return exclude.length || avoid.length || codec
-    ? { exclude, avoid, ...(codec ? { codec } : {}) }
-    : undefined;
+  return exclude.length || avoid.length ? { exclude, avoid } : undefined;
 }
 
 const streamListeners = new Set<() => void>();
@@ -279,13 +276,7 @@ async function loadStreams(): Promise<void> {
 function resolveStream(track: Track, force = false): Promise<ResolvedStream> {
   const cached = streams.get(track.id);
   const failed = failedVia.get(track.id);
-  if (
-    !force &&
-    cached &&
-    isFresh(cached.expiresAt) &&
-    !failed?.has(cached.via) &&
-    !(aacOnly && isWebm(cached))
-  )
+  if (!force && cached && isFresh(cached.expiresAt) && !failed?.has(cached.via))
     return Promise.resolve(cached);
   // A resolve already in flight may predate the failure and return the same source.
   let p = failed?.size ? undefined : inflight.get(track.id);
@@ -341,20 +332,13 @@ function forgive(via: string): void {
 
 /** Drops cached streams from `via` for every other entry, so they re-resolve before they play. */
 function forgetVia(via: string): void {
-  forgetWhere((st) => st.via === via);
-}
-
-function forgetWhere(drop: (st: ResolvedStream) => boolean): void {
   const { keys, tracks, index } = get();
   tracks.forEach((t, j) => {
-    const st = streams.get(t.id);
-    if (j === index || !st || !drop(st)) return;
+    if (j === index || streams.get(t.id)?.via !== via) return;
     streams.delete(t.id);
     live.delete(keys[j]);
   });
 }
-
-const isWebm = (st: ResolvedStream) => /^audio\/webm\b/i.test(st.mimeType);
 
 const artworkOf = (track: Track) =>
   opts?.artwork?.(track) ??
@@ -998,29 +982,12 @@ async function onError(e: PlaybackErrorEvent): Promise<void> {
     !!(via?.startsWith("youtube:") || via?.startsWith("remux:"));
   // A URL saved before a restart may belong to another network: fetch a new one before blaming its client.
   const stale = !!st && fromDisk.has(st);
-  // ExoPlayer's "unexpected runtime error" fails the same URL the same way every time, so a plain retry only skips
-  // the song. Opus gives way to AAC first; an AAC stream that does it blames its client like a source error.
-  const broken =
-    e.code === "unknown" &&
-    /FAILED_RUNTIME_CHECK/.test(e.message ?? "") &&
-    !!via?.startsWith("youtube:");
-  const toAac = broken && !!st && isWebm(st);
-  if (toAac && !aacOnly) {
-    aacOnly = true;
-    diag("aac-only", `${track.id}: ${e.message}`);
-    forgetWhere(isWebm);
-  }
   const switched =
-    toAac ||
-    (!stale &&
-      (e.code === "source" || stalledYouTube || broken) &&
-      !!via &&
-      blame(
-        track.id,
-        via,
-        e.code === "source" || broken || note?.why === "refused",
-      ) &&
-      (failedVia.get(track.id)?.size ?? 0) <= MAX_SOURCE_SWITCHES);
+    !stale &&
+    (e.code === "source" || stalledYouTube) &&
+    !!via &&
+    blame(track.id, via, e.code === "source" || note?.why === "refused") &&
+    (failedVia.get(track.id)?.size ?? 0) <= MAX_SOURCE_SWITCHES;
   if (stale) fromDisk.delete(st);
   // Otherwise one re-resolve per incident; a track that played 30 s since the last retry earns another.
   if (switched || stale || last === undefined || position > last + 30) {
@@ -2238,7 +2205,6 @@ export function __resetForTests(): void {
   changedAt = 0;
   onPlaylist.clear();
   playlistsOff = false;
-  aacOnly = false;
   segments.clear();
   endFading = false;
   clearTimeout(endFadeTimer);
