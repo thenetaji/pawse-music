@@ -18,7 +18,7 @@ index 92c6b6371a115e3618b06de7d225f73c29eaf911..00725a2d1dc766db9024a0826e245163
          SessionCommand(TrackPlayerPlaybackService.COMMAND_PRELOAD, Bundle.EMPTY),
          args
 diff --git a/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt b/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
-index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22fe7d2d9f 100644
+index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..655fb00389e6c227645f109db30b0de9347beca1 100644
 --- a/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
 +++ b/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
 @@ -34,11 +34,15 @@ import androidx.media3.datasource.DataSource
@@ -37,7 +37,7 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
  import androidx.media3.exoplayer.hls.offline.HlsDownloader
  import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  import androidx.media3.exoplayer.source.MediaSource
-@@ -178,6 +182,55 @@ internal fun classifyPlaybackError(error: PlaybackException): String {
+@@ -178,6 +182,64 @@ internal fun classifyPlaybackError(error: PlaybackException): String {
    }
  }
  
@@ -46,14 +46,23 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
 +internal fun describePlaybackError(error: PlaybackException): String {
 +  var cause: Throwable? = error.cause
 +  var status: Int? = null
++  val chain = mutableListOf<String>()
 +  var depth = 0
-+  while (cause != null && status == null && depth++ < 8) {
-+    if (cause is HttpDataSource.InvalidResponseCodeException) status = cause.responseCode
-+    cause = cause.cause
++  while (cause != null && depth++ < 6) {
++    if (status == null && cause is HttpDataSource.InvalidResponseCodeException) status = cause.responseCode
++    // The root cause is what explains a stuck or runtime error; the wrappers alone only say "Unexpected runtime error".
++    val detail = when (cause) {
++      is androidx.media3.common.util.StuckPlayerException -> "stuck type ${cause.stuckType} after ${cause.timeoutMs} ms"
++      else -> cause.message?.take(160)
++    }
++    chain.add("${cause.javaClass.simpleName}${detail?.let { ": $it" } ?: ""}")
++    val next = cause.cause
++    cause = if (next === cause) null else next
 +  }
 +  val base = error.message ?: "Unknown playback error"
 +  val code = error.errorCodeName
-+  return if (status != null) "$base ($code, HTTP $status)" else "$base ($code)"
++  val head = if (status != null) "$base ($code, HTTP $status)" else "$base ($code)"
++  return if (chain.isEmpty()) head else "$head <- ${chain.joinToString(" <- ")}"
 +}
 +
 +// Pawse patch: the app's audio module (equaliser, crossfeed, level meter, silence trimming) supplies the processor chain.
@@ -93,7 +102,7 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
  private fun seekByOffset(player: Player, offsetMs: Long) {
    var positionMs = player.currentPosition + offsetMs
    val durationMs = player.duration
-@@ -322,7 +375,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+@@ -322,7 +384,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
        )
      } ?: DefaultMediaSourceFactory(upstreamFactory)
  
@@ -102,7 +111,7 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
        .setMediaSourceFactory(LiveRefreshMediaSourceFactory(mediaSourceFactory))
        .setAudioAttributes(audioAttributes, config.audioMixing != "mix")
        .setHandleAudioBecomingNoisy(config.handleAudioBecomingNoisy)
-@@ -336,6 +389,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+@@ -336,6 +398,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
        .setSkipSilenceEnabled(config.skipSilenceEnabled)
        .build()
      exoPlayer = built
@@ -110,7 +119,7 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
  
      if (config.preloadWindow > 0 && config.cacheMaxSizeBytes != null) {
        built.preloadConfiguration = ExoPlayer.PreloadConfiguration(
-@@ -424,7 +478,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+@@ -424,7 +487,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
          this@TrackPlayerPlaybackService.emitEvent(
            PlaybackErrorEvent(
              code = classifyPlaybackError(error),
@@ -119,7 +128,7 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
            )
          )
        }
-@@ -889,7 +943,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+@@ -889,7 +952,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
        }
        COMMAND_PRELOAD -> {
          val uri = args.getString("uri") ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_UNKNOWN))
@@ -128,7 +137,7 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
          return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
        }
        COMMAND_CANCEL_PRELOAD -> {
-@@ -1108,7 +1162,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+@@ -1108,7 +1171,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
    }
  
    private fun resolveBrowseMediaItem(browseTree: BrowseTree, requested: MediaItem): MediaItem {
@@ -137,7 +146,7 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
      val browseItem = browseTree.findItem(requested.mediaId)
        ?: if (browseTree.findCategory(requested.mediaId) == null) {
          BrowseTreeRepository.previousSnapshot()?.findItem(requested.mediaId)
-@@ -1116,6 +1170,15 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+@@ -1116,6 +1179,15 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
      return browseItem?.toMediaItem(this) ?: requested
    }
  
@@ -153,7 +162,7 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
    private fun browseRootItem(): MediaItem = MediaItem.Builder()
      .setMediaId(BROWSE_ROOT_ID)
      .setMediaMetadata(
-@@ -1366,7 +1429,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+@@ -1366,7 +1438,7 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
    // region Preloading
  
    @OptIn(UnstableApi::class)
@@ -162,7 +171,7 @@ index 3fe0f0aaedcd5af464038fb9c3db004f7cdf1895..07800021029d3a0746e4c8416174aa22
      val cache = simpleCache ?: return
  
      val preloadUpstreamFactory = DefaultDataSource.Factory(this, DefaultHttpDataSource.Factory())
-@@ -1392,9 +1455,10 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+@@ -1392,9 +1464,10 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
              .download(/* progressListener= */ null)
          } else {
            // Progressive media: a single CacheWriter pass caches the whole file.
