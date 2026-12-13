@@ -114,12 +114,15 @@ export function Pick<T extends string | number>({
   def,
   hint,
   options,
+  write,
 }: {
   k: string;
   label: string;
   def: T;
   hint?: string;
   options: [T, string][];
+  /** Replaces the plain save. */
+  write?: (v: T) => void;
 }) {
   const saved = useSetting<T>(k, def);
   // A value no longer offered (an option that was removed) reads as the default.
@@ -133,7 +136,7 @@ export function Pick<T extends string | number>({
           actions: options.map(([v, l]) => ({
             label: l,
             checked: v === value,
-            onPress: () => setSetting(k, v),
+            onPress: () => (write ? write(v) : setSetting(k, v)),
           })),
         })
       }

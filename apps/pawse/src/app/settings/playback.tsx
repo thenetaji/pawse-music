@@ -17,6 +17,7 @@ import { push } from "../../lib/nav";
 import { useAutoQuality } from "../../lib/quality";
 import { autoplayOn, setSetting, useSetting } from "../../lib/settings";
 import { setSmoothShuffle } from "../../lib/smooth-queue";
+import { chooseFormat } from "../../lib/switch-format";
 
 export default function PlaybackSettings() {
   return (
@@ -34,6 +35,8 @@ export default function PlaybackSettings() {
           hint="Best available is JioSaavn 320 when it is certainly the song, else Opus, else AAC"
           def="best"
           options={AUDIO_FORMATS}
+          // The song playing switches too, not just the ones to come.
+          write={(v) => void chooseFormat(v)}
         />
         {Platform.OS === "ios" ? (
           <Toggle

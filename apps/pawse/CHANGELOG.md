@@ -4,6 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- Changing the audio format in Settings now switches the song that is playing too, so the quality chip shows the new format straight away.
+
 ## [1.17.9] - 2026-12-13
 
 A new app build: install it from SideStore, the APK or the desktop download.
