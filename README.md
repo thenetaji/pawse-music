@@ -25,25 +25,25 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.jpg" alt="Pawse on iPhone: home, now playing, explore and search" />
+  <img src="docs/images/hero.jpg" alt="Pawse on iPhone and Android: home, now playing, a video and search" />
 </p>
 
 ## What it does
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/now-playing.png" width="240" alt="Now Playing" /><br /><b>Big, beautiful player</b><br /><sub>The cover fills the screen. Lyrics follow along. Mochi dances on the progress bar.</sub></td>
-    <td align="center" width="33%"><img src="docs/images/home.png" width="240" alt="Home with Quick picks" /><br /><b>Picks just for you</b><br /><sub>Quick picks and "Because you like…", learned on your phone. No sign-in needed.</sub></td>
-    <td align="center" width="33%"><img src="docs/images/explore.png" width="240" alt="Explore moods and genres" /><br /><b>Something for every mood</b><br /><sub>Chill, workout, focus, sleep, charts and new releases.</sub></td>
+    <td align="center" width="33%"><img src="docs/images/now-playing.png" width="240" alt="Now Playing" /><br /><b>Big, beautiful player</b><br /><sub>The cover fills the screen, lyrics follow along and a cat dances on the progress bar. The chip under it says what you hear, like Opus 144 kbps.</sub></td>
+    <td align="center" width="33%"><img src="docs/images/home.png" width="240" alt="Home with your mixes and Quick picks" /><br /><b>Picks just for you</b><br /><sub>Your mixes, Quick picks and "Because you like…", learned on your phone. No sign-in needed.</sub></td>
+    <td align="center" width="33%"><img src="docs/images/watch.png" width="240" alt="A music video's watch page" /><br /><b>Videos too</b><br /><sub>YouTube's watch page with comments, likes and dislike counts. No Shorts, no ads.</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/search.png" width="240" alt="Search results" /><br /><b>All of YouTube Music</b><br /><sub>Songs, albums, artists and playlists, with radio from any song.</sub></td>
-    <td align="center"><img src="docs/images/library.png" width="240" alt="Library" /><br /><b>Your library, your phone</b><br /><sub>Likes, playlists, downloads and offline songs. Bring yours over from YouTube Music or Apple Music.</sub></td>
-    <td align="center"><img src="docs/images/settings.png" width="240" alt="Settings" /><br /><b>Made to your taste</b><br /><sub>Pick your cat, your colours and your sound quality.</sub></td>
+    <td align="center"><img src="docs/images/search.png" width="240" alt="Search results" /><br /><b>All of YouTube Music</b><br /><sub>Songs, albums, artists, playlists and videos, with radio from any song.</sub></td>
+    <td align="center"><img src="docs/images/explore.png" width="240" alt="Explore moods and genres" /><br /><b>Something for every mood</b><br /><sub>Chill, workout, focus, sleep, charts and new releases.</sub></td>
+    <td align="center"><img src="docs/images/library.png" width="240" alt="Library" /><br /><b>Your library, your phone</b><br /><sub>Likes, playlists, downloads, history and your week. Bring yours over from YouTube Music, Google Takeout or Apple Music.</sub></td>
   </tr>
 </table>
 
-Also: word-by-word lyrics, crossfade, a sleep timer, the same loudness for every song, songs that keep playing offline, and a little mouse that keeps teasing the cat.
+Also: **Pawse Wrapped** for your year in music, word-by-word lyrics, an equaliser, crossfade, a sleep timer of any length, repeat a song a set number of times, the same loudness for every song, songs that keep playing offline, Siri on iPhone ("Play my liked songs in Pawse"), and Share from Shazam to play what it found.
 
 ### YouTube, without the noise
 
@@ -74,16 +74,16 @@ Pick your device below. Every release is on the [releases page](https://github.c
 | File | For | Size |
 | --- | --- | --- |
 | [Pawse.ipa](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse.ipa) | iPhone. You install it with SideStore, AltStore or Sideloadly. | 24 MB |
-| [Pawse.apk](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse.apk) | Android. One file for all phones. | 66 MB |
-| [Pawse-mac.dmg](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-mac.dmg) | Every Mac on macOS 12 or newer, Apple silicon and Intel. | 218 MB |
-| [Pawse-Setup.exe](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-Setup.exe) | Windows 10 and 11, on Intel, AMD and ARM (Snapdragon) PCs. | 207 MB |
-| [Pawse-linux-amd64.deb](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-linux-amd64.deb) | Ubuntu, Debian, Mint and Pop!_OS. | 95 MB |
-| [Pawse-linux-x86_64.rpm](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-linux-x86_64.rpm) | Fedora, RHEL and openSUSE. | 85 MB |
-| [Pawse-linux-x86_64.AppImage](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-linux-x86_64.AppImage) | Any other Linux. | 120 MB |
+| [Pawse.apk](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse.apk) | Android. One file for all phones. | 71 MB |
+| [Pawse-mac.dmg](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-mac.dmg) | Every Mac on macOS 12 or newer, Apple silicon and Intel. | 219 MB |
+| [Pawse-Setup.exe](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-Setup.exe) | Windows 10 and 11, on Intel, AMD and ARM (Snapdragon) PCs. | 209 MB |
+| [Pawse-linux-amd64.deb](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-linux-amd64.deb) | Ubuntu, Debian, Mint and Pop!_OS. | 96 MB |
+| [Pawse-linux-x86_64.rpm](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-linux-x86_64.rpm) | Fedora, RHEL and openSUSE. | 86 MB |
+| [Pawse-linux-x86_64.AppImage](https://github.com/thenetaji/pawse-music/releases/latest/download/Pawse-linux-x86_64.AppImage) | Any other Linux. | 121 MB |
 
 On an ARM Linux computer (Raspberry Pi 4 and 5 on 64-bit, ARM laptops), take the `arm64.deb`, `aarch64.rpm` or `arm64.AppImage` from the [releases page](https://github.com/thenetaji/pawse-music/releases/latest) instead.
 
-Sizes are from version 1.0.2. The computer apps are big because each one carries its own copy of Chromium (they are built with Electron).
+Sizes are from version 1.17.9. The computer apps are big because each one carries its own copy of Chromium (they are built with Electron).
 
 **One file per device.** Each release has one file for each kind of device, named the same every time (`Pawse.apk`, `Pawse.ipa` and so on). The version is in the release's title. Older versions stay on the [releases page](https://github.com/thenetaji/pawse-music/releases).
 
@@ -108,9 +108,9 @@ You need Android 7.0 or newer.
 3. If Play Protect warns you, tap **More details → Install anyway**.
 4. Done. Pawse tells you when a new version is out. Updates install over the app, and your library stays.
 
-**The cat pill around the camera.** In Pawse, go to **Settings → Android** and turn on the pill. Android asks for **Display over other apps**. Allow it for Pawse.
+**The cat pill around the camera.** In Pawse, go to **Settings → Look and Mochi** and turn on the pill. Android asks for **Display over other apps**. Allow it for Pawse.
 
-**Music stops in the background?** Some phones (Samsung, Xiaomi, Oppo, Vivo and others) close music and video apps to save battery. Open **Settings → Android → Keep playing in the background** and allow Pawse there.
+**Music stops in the background?** Some phones (Samsung, Xiaomi, Oppo, Vivo and others) close music and video apps to save battery. Open **Settings → Look and Mochi → Keep playing in the background** and allow Pawse there.
 
 ### Mac
 One file works on every Mac, Apple silicon and Intel, on macOS 12 or newer.
@@ -149,19 +149,20 @@ Removing the app doesn't remove your library. For a clean uninstall, also delete
 | Linux | `~/.config/Pawse` |
 
 ### Updates
-- Pawse checks once a day and asks before updating. On a computer it opens the download page for the new version.
+- Small fixes download by themselves and apply the next time you open Pawse. No new file to install.
+- For a new version, Pawse checks once a day and asks before updating. Windows and Linux download it and restart into it; on a Mac it opens the download page.
 - Or open **Settings → About → Check for updates**.
 
 ## Keep your library safe
 
-Open **Settings → Library → Back up library**. Pawse saves everything below into one file:
+Open **Settings → Backup and restore → Back up now**. Pawse saves everything below into one file:
 
 - your likes and playlists
-- your play history (the last 1,000 plays, which is what your listening stats are made from)
+- your play history, which your stats and every year's Wrapped are made from
 - saved albums and followed artists
 - your settings
 
-Save the file somewhere safe, like Files or Google Drive. To get it all back, even on another phone, open **Settings → Library → Restore backup** and pick the file.
+Save the file somewhere safe, like Files or Google Drive. To get it all back, even on another phone, open **Settings → Backup and restore → Restore backup** and pick the file.
 
 A backup does not hold:
 
@@ -174,6 +175,7 @@ Deleting the app deletes its data. Export first.
 ## Good to know
 
 - **No account needed.** Signing in to YouTube is optional. It only brings your own home feed, likes, playlists and subscriptions. (Signing in is phone-only for now.)
+- **Phone and computer stay in step.** When you're signed in, Pawse playlists keep a private copy on your YouTube Music account, so edits and likes on one device show up on the other within minutes.
 - **Experimental means early.** YouTube videos and the features around them live in **Settings → Experimental** while they settle in. Turn them off and Pawse is a music player again.
 - **Your data stays on your device.** No ads, no tracking, no Pawse servers. Your Google sign-in is kept in the iPhone Keychain or the Android Keystore.
 - **Something wrong?** Open an [issue](https://github.com/thenetaji/pawse-music/issues/new/choose) and paste the log from **Settings → About → Diagnostics**.
