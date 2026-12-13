@@ -4,8 +4,13 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+## [1.17.9] - 2026-12-13
+
+A new app build: install it from SideStore, the APK or the desktop download.
+
+- **Android: songs play again.** Every song loaded for a moment and then skipped to the next one. The sound effects step (equaliser, crossfeed, level meter) stopped on an empty bit of audio and ended the song.
+- Android: when a song fails, Diagnostics now names the real cause instead of "Unexpected runtime error".
 - Diagnostics say which update the app is running, and log each song's format, size and route, where the player stood when it failed, and which ways of fetching a song were refused first.
-- Android: songs that loaded for a moment and then skipped, one after another, play again. Getting the next song ready could take the memory the playing song needed, so it stopped loading.
 - Liked songs keep the order you liked them in: a sync with YouTube no longer reshuffles them, and likes from other devices land on top.
 - Songs added to a Pawse playlist go to the top, like Liked songs.
 - The ⋯ menu on a song opens at once; its list of actions fills in a moment later, and the panel is solid instead of blurred.

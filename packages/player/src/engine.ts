@@ -78,9 +78,7 @@ const STOP_GRACE_MS = 1500;
 const ARTWORK_PX = 1200;
 // Played songs are written to disk and the next one preloads once the current is fully cached.
 const CACHE_BYTES = 256 * 1024 * 1024;
-// Not on Android: ExoPlayer preloads whole files into the playing song's buffer budget, and once that is full it
-// stops loading the current song and gives up after 4 s (StuckPlayerException). The engine's own disk preload remains.
-const PRELOAD_WINDOW = Platform.OS === "android" ? 0 : 1;
+const PRELOAD_WINDOW = 1;
 // Near the end of a song, retry a next-song prefetch that failed earlier.
 const NEAR_END_SEC = 30;
 // Upcoming URLs that have gone stale (a long pause, a long song) are re-resolved this often at most.

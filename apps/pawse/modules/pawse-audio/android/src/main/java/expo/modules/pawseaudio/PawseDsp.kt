@@ -186,6 +186,8 @@ object PawseDsp : BaseAudioProcessor() {
   }
 
   override fun queueInput(inputBuffer: ByteBuffer) {
+    // Media3 can pass AudioProcessor.EMPTY_BUFFER while our own buffer is still that same object; put() on itself throws.
+    if (!inputBuffer.hasRemaining()) return
     val cfg = wanted
     if (cfg !== applied) rebuild(cfg)
     val bytes = inputBuffer.remaining()
