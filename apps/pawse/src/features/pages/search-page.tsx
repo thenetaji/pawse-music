@@ -42,14 +42,15 @@ import {
   VideoRow,
 } from "../../components/video-card";
 import { useLibrary } from "../../data/library";
+import { type BlockedChannel, useVideoFilter } from "../../lib/block";
 import {
   setDesktopSearchText,
   useDesktopSearch,
 } from "../../lib/desktop-search";
-import { type BlockedChannel, useVideoFilter } from "../../lib/block";
 import { yt, ytv } from "../../lib/engine";
 import { useFocus } from "../../lib/focus";
 import { useRegion } from "../../lib/locale";
+import { rowEnter } from "../../lib/row-enter";
 import { useSetting } from "../../lib/settings";
 import { display } from "../../lib/type";
 import { useResource } from "../../lib/use-resource";
@@ -450,7 +451,7 @@ function EmptySearch({
         {(moods.data ?? []).slice(0, 12).map((m, i) => (
           <Animated.View
             key={m.params}
-            entering={FadeInDown.duration(320).delay(i * 30)}
+            entering={rowEnter(FadeInDown.duration(320).delay(i * 30))}
             style={styles.cell}
           >
             <MoodTile

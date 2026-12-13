@@ -33,6 +33,7 @@ import { ytv } from "../../lib/engine";
 import { forYou } from "../../lib/for-you";
 import { useHomeSections } from "../../lib/home-sections";
 import { push } from "../../lib/nav";
+import { rowEnter } from "../../lib/row-enter";
 import { useSessionLost } from "../../lib/session-state";
 import { display } from "../../lib/type";
 import { useResource } from "../../lib/use-resource";
@@ -278,7 +279,9 @@ export default function WatchPage({
           rows(unique, cols).map((row, i) => (
             <Animated.View
               key={row[0].id}
-              entering={FadeInDown.duration(380).delay(Math.min(i, 6) * 50)}
+              entering={rowEnter(
+                FadeInDown.duration(380).delay(Math.min(i, 6) * 50),
+              )}
               style={cols > 1 ? styles.gridRow : undefined}
             >
               {row.map((x) =>

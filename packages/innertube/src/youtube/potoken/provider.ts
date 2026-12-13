@@ -67,6 +67,12 @@ export class WebPoTokenProvider implements PoTokenProvider {
     return (await this.session())?.visitorData;
   }
 
+  /** A minter is running and not due for renewal, so a token comes without starting BotGuard. */
+  ready(): boolean {
+    const s = this.current;
+    return !!s && this.now() < s.renewAt;
+  }
+
   /** The challenge page's ytcfg (STS, EVENT_ID...), once a session exists. */
   async ytcfg(): Promise<Record<string, unknown> | undefined> {
     return (await this.session())?.ytcfg;

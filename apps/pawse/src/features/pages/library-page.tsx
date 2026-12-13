@@ -35,10 +35,11 @@ import { maybeSyncLibrary, refreshLibrary } from "../../data/account";
 import { useDownloads, useOfflineTracks } from "../../data/downloads";
 import { listeningStats, useLibrary } from "../../data/library";
 import { useSmartPlaylists } from "../../data/recommend";
-import { haptic } from "../../lib/haptics";
 import { useWatched } from "../../data/watched";
+import { haptic } from "../../lib/haptics";
 import { go, push } from "../../lib/nav";
 import { count } from "../../lib/plural";
+import { rowEnter } from "../../lib/row-enter";
 import { autoplayOn, useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
@@ -209,7 +210,7 @@ export default function LibraryPage() {
             {smart.map((p, i) => (
               <Animated.View
                 key={p.id}
-                entering={FadeInDown.duration(320).delay(i * 40)}
+                entering={rowEnter(FadeInDown.duration(320).delay(i * 40))}
               >
                 <SmartCard
                   tint={SMART_TINTS[i % SMART_TINTS.length]}

@@ -10,6 +10,8 @@ A new app build: install it from SideStore, the APK or the desktop download.
 
 - **Android: songs play again.** Every song loaded for a moment and then skipped to the next one. The sound effects step (equaliser, crossfeed, level meter) stopped on an empty bit of audio and ended the song.
 - Android: when a song fails, Diagnostics now names the real cause instead of "Unexpected runtime error".
+- Android: Pawse opens faster and uses less memory on slower phones. The hidden YouTube page and its token check start only when a song needs them, and a song no longer waits for them to start.
+- Android: lists and shelves appear without the fade-in, so pages open and scroll more smoothly.
 - Diagnostics say which update the app is running, and log each song's format, size and route, where the player stood when it failed, and which ways of fetching a song were refused first.
 - Liked songs keep the order you liked them in: a sync with YouTube no longer reshuffles them, and likes from other devices land on top.
 - Songs added to a Pawse playlist go to the top, like Liked songs.

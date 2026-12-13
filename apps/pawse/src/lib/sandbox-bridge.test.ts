@@ -19,6 +19,19 @@ function setup() {
 }
 
 describe("SandboxBridge", () => {
+  it("asks for its page only when code first runs, and tells each listener once", async () => {
+    const { bridge, inject } = setup();
+    const heard = jest.fn();
+    bridge.onWanted(heard);
+    expect(bridge.wanted).toBe(false);
+    const first = bridge.run("return 1;");
+    const second = bridge.run("return 22;");
+    expect(bridge.wanted).toBe(true);
+    expect(heard).toHaveBeenCalledTimes(1);
+    bridge.attach(inject);
+    await expect(Promise.all([first, second])).resolves.toEqual([9, 10]);
+  });
+
   it("sends big code in ordered chunks and reassembles it exactly", async () => {
     const { bridge, sent, store, inject } = setup();
     bridge.attach(inject);

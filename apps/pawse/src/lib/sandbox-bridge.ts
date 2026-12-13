@@ -46,6 +46,14 @@ export class SandboxBridge implements JsSandbox {
   private inject?: (js: string) => void;
   private readonly calls = new Map<number, Call>();
   private seq = 0;
+  private readonly wantedListeners = new Set<() => void>();
+  /** Set by the first run(): the host builds the page only then, so a launch that needs no JS pays for no web view. */
+  wanted = false;
+
+  onWanted(listener: () => void): () => void {
+    this.wantedListeners.add(listener);
+    return () => void this.wantedListeners.delete(listener);
+  }
 
   /** The page announced itself (or loaded again): sends everything queued. */
   attach(inject: (js: string) => void): void {
@@ -76,6 +84,10 @@ export class SandboxBridge implements JsSandbox {
   }
 
   run<T = unknown>(code: string, timeoutMs = RUN_MS): Promise<T> {
+    if (!this.wanted) {
+      this.wanted = true;
+      for (const l of this.wantedListeners) l();
+    }
     return new Promise<T>((resolve, reject) => {
       const c: Call = {
         id: ++this.seq,

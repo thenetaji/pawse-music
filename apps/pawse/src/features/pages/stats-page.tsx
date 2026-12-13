@@ -1,5 +1,5 @@
-import type { Href } from "expo-router";
 import { bestThumbnail, type Track } from "@pawse/music-core";
+import type { Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -11,6 +11,8 @@ import { Chip, PressScale } from "../../components/ui";
 import { allPlays } from "../../data/journal";
 import type { JournalPlay } from "../../data/journal-types";
 import { listeningStats, useLibrary } from "../../data/library";
+import { push } from "../../lib/nav";
+import { rowEnter } from "../../lib/row-enter";
 import { autoplayOn, useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
@@ -20,7 +22,6 @@ import { Cat, type CatColor } from "../cat/cat";
 import { VideoWeek } from "../mindful/mindful-ui";
 import { useAccent, useNowPalette } from "../now-playing/now-palette";
 import { useArtworkPalette } from "../now-playing/use-artwork-palette";
-import { push } from "../../lib/nav";
 import { BackButton } from "./collection";
 
 const DAY = 86400_000;
@@ -194,7 +195,10 @@ export default function StatsPage() {
 
         {has ? <Text style={styles.section}>Top songs</Text> : null}
         {stats.topSongs.map((s, i) => (
-          <Animated.View key={s.track.id} entering={FadeInDown.delay(i * 30)}>
+          <Animated.View
+            key={s.track.id}
+            entering={rowEnter(FadeInDown.delay(i * 30))}
+          >
             <PressScale
               onPress={() => {
                 const list = stats.topSongs.filter((x) => x.playable);

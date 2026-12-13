@@ -1,5 +1,11 @@
 import { type JsSandbox, SANDBOX_USER_AGENT } from "@pawse/innertube";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
@@ -12,10 +18,14 @@ export const youtubeSandbox: JsSandbox = bridge;
 
 const SOURCE = { html: SANDBOX_PAGE_HTML, baseUrl: "https://www.youtube.com" };
 
-/** Mount once near the root; renders nothing visible. */
+const subscribeWanted = (l: () => void) => bridge.onWanted(l);
+const isWanted = () => bridge.wanted;
+
+/** Mount once near the root; renders nothing visible, and nothing at all until something first needs the page. */
 export function YouTubeSandboxHost() {
   // Bumping the key builds a fresh WebView after the OS killed the old one's process.
   const [generation, setGeneration] = useState(0);
+  const wanted = useSyncExternalStore(subscribeWanted, isWanted, isWanted);
   const ref = useRef<WebView>(null);
   const loaded = useRef(false);
   const restart = useCallback(() => {
@@ -24,6 +34,7 @@ export function YouTubeSandboxHost() {
     setGeneration((g) => g + 1);
   }, []);
   useEffect(() => () => bridge.detach("sandbox unmounted"), []);
+  if (!wanted) return null;
   // WebView's own container defaults to flex: 1, so it sits in a 1×1 box that never takes layout space.
   return (
     <View pointerEvents="none" style={styles.host}>

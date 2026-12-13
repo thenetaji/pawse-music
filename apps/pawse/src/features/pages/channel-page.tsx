@@ -47,6 +47,7 @@ import { blockChannel, useVideoFilter } from "../../lib/block";
 import { ytv } from "../../lib/engine";
 import { useFocus } from "../../lib/focus";
 import { haptic } from "../../lib/haptics";
+import { rowEnter } from "../../lib/row-enter";
 import { toggleSubscription } from "../../lib/subscribe";
 import { display } from "../../lib/type";
 import { useResource } from "../../lib/use-resource";
@@ -276,7 +277,7 @@ export default function ChannelPage() {
     return blocks.map((b, n) => (
       <Animated.View
         key={Array.isArray(b) ? `run${b[0].id}` : `list${b.id}`}
-        entering={FadeInDown.duration(360).delay(Math.min(n, 6) * 50)}
+        entering={rowEnter(FadeInDown.duration(360).delay(Math.min(n, 6) * 50))}
       >
         {Array.isArray(b) ? (
           <VideoTiles videos={b} hideChannel />

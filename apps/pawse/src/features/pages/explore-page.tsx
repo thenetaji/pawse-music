@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { MoodTile } from "../../components/mood-tile";
-import { useContentWidth } from "../../lib/layout";
 import { useTabRoot } from "../../components/page";
 import { Shelf } from "../../components/shelf";
 import {
@@ -14,7 +13,9 @@ import {
   SkeletonShelves,
 } from "../../components/ui";
 import { yt } from "../../lib/engine";
+import { useContentWidth } from "../../lib/layout";
 import { useRegion } from "../../lib/locale";
+import { rowEnter } from "../../lib/row-enter";
 import { display } from "../../lib/type";
 import { refreshFailed, useResource } from "../../lib/use-resource";
 import { TopGlow } from "./top-glow";
@@ -97,7 +98,9 @@ export default function ExplorePage() {
             {tiles.map((m, i) => (
               <Animated.View
                 key={m.params}
-                entering={FadeInDown.duration(360).delay(Math.min(i, 10) * 35)}
+                entering={rowEnter(
+                  FadeInDown.duration(360).delay(Math.min(i, 10) * 35),
+                )}
                 style={{ width: cellW }}
               >
                 <MoodTile
@@ -138,7 +141,10 @@ export default function ExplorePage() {
         <Shelf key={`c${i}`} shelf={s} />
       ))}
       {endless.shelves.map((s, i) => (
-        <Animated.View key={`e${i}`} entering={FadeInDown.duration(400)}>
+        <Animated.View
+          key={`e${i}`}
+          entering={rowEnter(FadeInDown.duration(400))}
+        >
           <Shelf shelf={s} />
         </Animated.View>
       ))}

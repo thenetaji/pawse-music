@@ -1,4 +1,3 @@
-import type { Href } from "expo-router";
 import type {
   HomeFeed,
   Shelf as ShelfT,
@@ -7,6 +6,8 @@ import type {
   VideoItem,
 } from "@pawse/music-core";
 import { player, usePlayerSelect } from "@pawse/player";
+import { LinearGradient } from "expo-linear-gradient";
+import type { Href } from "expo-router";
 import { useState } from "react";
 import {
   Platform,
@@ -17,7 +18,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
 import { showSheet } from "../../components/action-sheet";
@@ -48,13 +48,14 @@ import { HOME_SECTIONS, useHomeSections } from "../../lib/home-sections";
 import { setIncognito, useIncognito } from "../../lib/incognito";
 import { push } from "../../lib/nav";
 import { keepShelves, useHomeKeep } from "../../lib/remove-song";
+import { rowEnter } from "../../lib/row-enter";
 import { useSessionLost } from "../../lib/session-state";
 import { autoplayOn, useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
-import { wrappedYear } from "../../lib/wrapped";
 import { refreshResources, useResource } from "../../lib/use-resource";
 import { videoColumns } from "../../lib/video-columns";
+import { wrappedYear } from "../../lib/wrapped";
 import { useCatKind } from "../cat/alt/cat-kind";
 import { LottieCat } from "../cat/alt/lottie-cat";
 import { Cat, type CatColor } from "../cat/cat";
@@ -363,7 +364,9 @@ function Picks({
         weave(shelves, videos, Math.max(3, videoColumns(width))).map((b, i) => (
           <Animated.View
             key={b.key}
-            entering={FadeInDown.duration(420).delay(Math.min(i % 8, 6) * 60)}
+            entering={rowEnter(
+              FadeInDown.duration(420).delay(Math.min(i % 8, 6) * 60),
+            )}
           >
             {b.shelf ? (
               <Shelf shelf={b.shelf} removable />
@@ -517,7 +520,7 @@ function ForYou({ lead, waiting }: { lead: ShelfT[]; waiting: boolean }) {
       {list.map((s, i) => (
         <Animated.View
           key={`${s.title}${i}`}
-          entering={FadeInDown.duration(380).delay(i * 50)}
+          entering={rowEnter(FadeInDown.duration(380).delay(i * 50))}
         >
           <Shelf shelf={s} removable />
         </Animated.View>
