@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.thenetaji.pawse'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.pawsevideocontrols"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // The controls drive expo-video's own player, so playback, background audio and PiP stay expo-video's.
+  implementation project(':expo-video')
+  compileOnly "androidx.media3:media3-exoplayer:1.11.0"
+  compileOnly "androidx.media3:media3-common:1.11.0"
+  implementation "androidx.core:core-ktx:1.13.1"
+}

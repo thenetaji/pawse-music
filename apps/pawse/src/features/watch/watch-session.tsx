@@ -143,6 +143,7 @@ import {
   watchPrevious,
 } from "./store";
 import { StoryboardFrame } from "./storyboard";
+import { hasNativeControls, NativeControls } from "./native-video-controls";
 import { LEAVE_V, makeClock, SIDE, VideoControls } from "./video-controls";
 import {
   CommentsCard,
@@ -883,7 +884,8 @@ export function WatchSession({ id }: { id: string }) {
         />
       ) : null}
       {src && started && !ended && mode === "full" ? (
-        <VideoControls
+        <Controls
+          surface={video.surface}
           clock={playClock}
           dur={src.stream.durationSec ?? v?.durationSec}
           playing={playing}
