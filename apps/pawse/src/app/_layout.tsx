@@ -12,7 +12,6 @@ import { ActionSheetHost } from "../components/action-sheet";
 import { ToastHost } from "../components/toast";
 import { startAutoBackup } from "../data/auto-backup";
 import { startJournalRecorder } from "../data/journal-recorder";
-import { startWrappedArchive } from "../lib/wrapped-archive";
 import { useLibrary } from "../data/library";
 import { startScrobbler } from "../data/scrobbler";
 import { startSortKeeper } from "../data/sorted-playlists";
@@ -30,14 +29,16 @@ import { startShakeShuffle } from "../features/playback/shake-shuffle";
 import { WatchHost } from "../features/watch/watch-host";
 import { maybeShowWhatsNew } from "../features/whats-new/whats-new";
 import { startSharingRatings } from "../lib/contribute";
+import { motionDefaults } from "../lib/device-tier";
 import { startDiscordStatus } from "../lib/discord-status";
 import { startEngine } from "../lib/engine";
 import { startFreshFeeds } from "../lib/fresh-feeds";
 import { startSharedSongs } from "../lib/open-shared";
-import { startSiri } from "../lib/siri";
 import { lockPortrait } from "../lib/orientation";
 import { getSetting, useSetting } from "../lib/settings";
+import { startSiri } from "../lib/siri";
 import { checkOnLaunch } from "../lib/updates";
+import { startWrappedArchive } from "../lib/wrapped-archive";
 import { startYouTubeHistory } from "../lib/youtube-history";
 import { YouTubeSandboxHost } from "../lib/youtube-sandbox";
 
@@ -49,7 +50,7 @@ const modal = {
 };
 
 export default function RootLayout() {
-  const reduce = useSetting("reduceMotion", false);
+  const reduce = useSetting("reduceMotion", motionDefaults.reduceMotion);
   useEffect(() => {
     void startEngine();
     const stopIsland = startIslandController();

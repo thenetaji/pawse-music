@@ -83,7 +83,8 @@ export function VolumeSlider() {
     ],
   }));
 
-  if (Platform.OS === "web" || !ready) return null;
+  // Android: the bar did not follow the volume reliably, and the side buttons do the job.
+  if (Platform.OS !== "ios" || !ready) return null;
   return (
     <View style={styles.row}>
       <Volume size={14} color="rgba(255,255,255,0.45)" />

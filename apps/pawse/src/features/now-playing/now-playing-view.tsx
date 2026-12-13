@@ -16,6 +16,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import {
+  PixelRatio,
   Pressable,
   StyleSheet,
   Text,
@@ -46,8 +47,14 @@ import { useBusy } from "../../components/spinner";
 import { useDataSaverActive } from "../../data/downloads";
 import { useLibrary } from "../../data/library";
 import { levelsAvailable } from "../../lib/audio-fx";
-import { COVER_PX, coverSources, useCover } from "../../lib/cover";
+import {
+  COVER_PX,
+  COVER_SAVER_PX,
+  coverSources,
+  useCover,
+} from "../../lib/cover";
 import type { SkipSwipe } from "../../lib/cover-gestures";
+import { lowEnd } from "../../lib/device-tier";
 import { haptic } from "../../lib/haptics";
 import { imageFade } from "../../lib/image-fade";
 import { activeLine } from "../../lib/lrc";
@@ -75,8 +82,8 @@ import {
   QueueGlyph,
 } from "./icons";
 import { LyricsView } from "./lyrics-view";
-import { SidePanel } from "./side-panel";
 import { useAccent, useNowPalette } from "./now-palette";
+import { SidePanel } from "./side-panel";
 import { SongVideoSwitch } from "./song-video-switch";
 import { TintStack, useTintPair } from "./tint-fade";
 import { SETTLE, useCoverGestures } from "./use-cover-gestures";
@@ -92,7 +99,12 @@ const armGiveUp = (fn: () => void) => {
 };
 
 export type NowPlayingStatus =
-  "idle" | "loading" | "playing" | "paused" | "buffering" | "error";
+  | "idle"
+  | "loading"
+  | "playing"
+  | "paused"
+  | "buffering"
+  | "error";
 
 export type NowPlayingProps = {
   track?: Track;
@@ -137,10 +149,15 @@ export function NowPlayingView(p: NowPlayingProps) {
   const saver = useDataSaverActive();
   // Music videos show their song's album cover when one matches, like YouTube Music.
   const thumbs = useSongArt(p.track);
+  // As many pixels as the screen is wide, in 100s, up to the usual 1200: a 720-pixel phone decodes a third as much.
+  const coverPx = Math.min(
+    COVER_PX,
+    Math.ceil((win.width * PixelRatio.get()) / 100) * 100,
+  );
   const art = p.track
-    ? bestThumbnail(thumbs, saver ? 544 : COVER_PX)
+    ? bestThumbnail(thumbs, saver ? 544 : coverPx)
     : undefined;
-  const hero = useCover(p.track?.id, coverSources(thumbs, COVER_PX, saver));
+  const hero = useCover(p.track?.id, coverSources(thumbs, coverPx, saver));
   // The app-wide palette: it changes once per song, after the skip has settled.
   const palette = useNowPalette((s) => s.palette);
   const accent = useAccent();
@@ -288,7 +305,10 @@ export function NowPlayingView(p: NowPlayingProps) {
   const tint = background === "black" ? "#000000" : base;
   const tintPair = useTintPair(tint);
   const peekArt = (t?: Track) =>
-    t ? coverSources(t.thumbnails, COVER_PX, saver)[0] : undefined;
+    t
+      ? // Slow phones keep the covers beside it smaller; the full one loads once it lands.
+        coverSources(t.thumbnails, lowEnd ? COVER_SAVER_PX : coverPx, saver)[0]
+      : undefined;
   const prevUri = peekArt(prevTrack);
   const nextUri = peekArt(nextTrack);
   // Beside the cover when swiping sideways; above and below it in Reels.

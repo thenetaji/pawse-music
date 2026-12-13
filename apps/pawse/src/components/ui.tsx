@@ -20,7 +20,6 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { useDesktopSearch } from "../lib/desktop-search";
 import Animated, {
   Easing,
   interpolate,
@@ -32,16 +31,17 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { Cat, type CatColor, type CatMood } from "../features/cat/cat";
+import { useDesktopSearch } from "../lib/desktop-search";
 import { haptic } from "../lib/haptics";
 import { onTabReselect, type Tab } from "../lib/nav";
 import { useSetting } from "../lib/settings";
-import { refreshFailed } from "../lib/use-resource";
 import { display } from "../lib/type";
+import { refreshFailed } from "../lib/use-resource";
 import { ChevronLeft } from "./glyphs";
 import { Spinner } from "./spinner";
 import { showToast } from "./toast";
+import { ScrollOffset } from "./windowed";
 
 const IOS = Platform.OS === "ios";
 
@@ -267,7 +267,7 @@ export function Screen({
             {right}
           </View>
         )}
-        {children}
+        <ScrollOffset.Provider value={y}>{children}</ScrollOffset.Provider>
       </Animated.ScrollView>
       {/* No bar: the page scrolls under the clock, with a fade to keep it readable. */}
       <LinearGradient

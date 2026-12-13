@@ -316,6 +316,19 @@ export function bestThumbnail(
   return covers.reduce((a, b) => (b.width < a.width ? b : a)).url;
 }
 
+/** A wide picture (a video frame) for a `width`-pixel box: the narrowest at least that wide, else the widest. */
+export function thumbnailForWidth(
+  thumbnails: Thumbnail[],
+  width: number,
+): string | undefined {
+  if (!thumbnails.length) return undefined;
+  const wide = thumbnails.filter((t) => t.width >= width);
+  const pick = wide.length
+    ? wide.reduce((a, b) => (b.width < a.width ? b : a))
+    : thumbnails.reduce((a, b) => (b.width > a.width ? b : a));
+  return pick.url;
+}
+
 export function artistLine(artists: ArtistRef[]): string {
   return artists.map((a) => a.name).join(", ");
 }

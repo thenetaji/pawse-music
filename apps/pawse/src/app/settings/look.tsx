@@ -35,6 +35,7 @@ import {
   currentAppIcon,
   setAppIcon,
 } from "../../lib/app-icon";
+import { motionDefaults } from "../../lib/device-tier";
 import { haptic } from "../../lib/haptics";
 import { push } from "../../lib/nav";
 import { setSetting, useSetting } from "../../lib/settings";
@@ -119,7 +120,11 @@ export default function LookSettings() {
             ["black", "Pure black"],
           ]}
         />
-        <Toggle k="reduceMotion" label="Reduce motion" def={false} />
+        <Toggle
+          k="reduceMotion"
+          label="Reduce motion"
+          def={motionDefaults.reduceMotion}
+        />
       </Section>
 
       <Section title="Cat">
@@ -136,7 +141,7 @@ export default function LookSettings() {
           k="catWire"
           label={`${who} on the progress bar`}
           tip={`${who} now rides the progress bar in Now Playing`}
-          def
+          def={motionDefaults.catWire}
         />
         <Toggle
           k="pawseIsland"
@@ -148,7 +153,7 @@ export default function LookSettings() {
         <Pick
           k="catEpisodes"
           label="Mouse visits"
-          def="rare"
+          def={motionDefaults.catEpisodes}
           options={[
             ["off", "Off"],
             ["rare", "Now and then"],

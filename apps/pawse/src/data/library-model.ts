@@ -64,6 +64,8 @@ export type Settings = {
   defaultsV3: boolean;
   /** Set once everyone who never picked another cat has moved to the dancing cat. */
   catKindV2: boolean;
+  /** The lighter motion defaults were applied once on a slow phone. */
+  lightMotion?: boolean;
   radioContinue: boolean;
   /** Also add similar songs after a playlist or album ends. */
   listsContinue: boolean;
@@ -549,7 +551,8 @@ export function migrateAudioFormat(
   saved?: Partial<Settings>,
 ): Settings {
   const old = saved as
-    (Partial<Settings> & { bestSource?: boolean }) | undefined;
+    | (Partial<Settings> & { bestSource?: boolean })
+    | undefined;
   const { bestSource: _, ...rest } = s as Settings & { bestSource?: boolean };
   if (!old || old.audioFormat) return rest;
   return { ...rest, audioFormat: old.bestSource === false ? "opus" : "best" };

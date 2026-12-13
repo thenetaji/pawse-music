@@ -6,7 +6,10 @@ import {
 import type { StreamPart, VideoStream } from "@pawse/music-core";
 
 import { ytv } from "../data/clients";
+import { lowEnd } from "./device-tier";
 import { appFetch } from "./net";
+
+const LOW_END_MAX = 720;
 
 /** "auto" lets the player switch between every quality as the network allows; otherwise one quality's key,
  * or a height to play the tallest quality at or under (the default from Settings). */
@@ -162,9 +165,12 @@ export async function buildVideoSource(
     typeof quality === "number"
       ? (variants.find((v) => (v.height ?? 0) <= quality) ?? variants.at(-1))
       : variants.find((v) => qualityKey(v) === quality);
+  // Slow phones stop Auto at 720p: decoding more costs them smooth playback. A quality picked by hand still plays.
+  const light = variants.filter((v) => (v.height ?? 0) <= LOW_END_MAX);
+  const ladder = lowEnd && light.length ? light : variants;
   const chosen =
     quality === "auto" || !fixed
-      ? [...variants].sort(
+      ? [...ladder].sort(
           (a, b) =>
             Math.abs((a.height ?? 0) - START_HEIGHT) -
             Math.abs((b.height ?? 0) - START_HEIGHT),

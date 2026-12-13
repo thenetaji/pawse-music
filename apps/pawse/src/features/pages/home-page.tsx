@@ -37,6 +37,7 @@ import {
   SkeletonShelves,
 } from "../../components/ui";
 import { VideoTiles } from "../../components/video-card";
+import { WindowColumn, Windowed } from "../../components/windowed";
 import type { DailyMix } from "../../data/account";
 import { dailyMixes, useLibrary } from "../../data/library";
 import { refreshForYou, useForYou } from "../../data/recommend";
@@ -341,7 +342,7 @@ function Picks({
 }) {
   const { width } = useWindowDimensions();
   return (
-    <View>
+    <WindowColumn>
       <SectionTitle title="More for you" />
       {home.data?.chips.length ? (
         <ScrollView
@@ -361,22 +362,27 @@ function Picks({
         </ScrollView>
       ) : null}
       {home.data ? (
-        weave(shelves, videos, Math.max(3, videoColumns(width))).map((b, i) => (
-          <Animated.View
-            key={b.key}
-            entering={rowEnter(
-              FadeInDown.duration(420).delay(Math.min(i % 8, 6) * 60),
-            )}
-          >
-            {b.shelf ? (
-              <Shelf shelf={b.shelf} removable />
-            ) : b.videos ? (
-              <View style={b.first && styles.afterShelf}>
-                <VideoTiles videos={b.videos} />
-              </View>
-            ) : null}
-          </Animated.View>
-        ))
+        <WindowColumn>
+          {weave(shelves, videos, Math.max(3, videoColumns(width))).map(
+            (b, i) => (
+              <Windowed key={b.key}>
+                <Animated.View
+                  entering={rowEnter(
+                    FadeInDown.duration(420).delay(Math.min(i % 8, 6) * 60),
+                  )}
+                >
+                  {b.shelf ? (
+                    <Shelf shelf={b.shelf} removable />
+                  ) : b.videos ? (
+                    <View style={b.first && styles.afterShelf}>
+                      <VideoTiles videos={b.videos} />
+                    </View>
+                  ) : null}
+                </Animated.View>
+              </Windowed>
+            ),
+          )}
+        </WindowColumn>
       ) : home.error ? (
         <CatState
           kind="error"
@@ -387,7 +393,7 @@ function Picks({
       ) : (
         <SkeletonShelves />
       )}
-    </View>
+    </WindowColumn>
   );
 }
 
@@ -414,7 +420,8 @@ function weave(shelves: ShelfT[], videos: VideoItem[], perTurn: number) {
     out.push({ key: `s${i}:${shelf.title}`, shelf });
     if (i % 2 === 1) addVideos(videos.slice(v, v + perTurn));
   });
-  addVideos(videos.slice(v));
+  // The rest in groups too, so each can be let go once it is far off screen.
+  while (v < videos.length) addVideos(videos.slice(v, v + perTurn));
   return out;
 }
 

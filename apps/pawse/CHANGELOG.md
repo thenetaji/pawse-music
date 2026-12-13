@@ -4,6 +4,10 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- **Lighter on slower Android phones.** Home lets go of shelves far above or below the screen instead of keeping every picture in memory, video cards load pictures the size they show, and the Now Playing cover matches the screen.
+- Slower Android phones (under 4.5 GB of RAM) start with still cats, no cat on the progress bar, no mouse visits and a background that doesn't drift. Auto video quality stops at 720p and one song is prepared ahead. All of it can be turned back on in Settings.
+- Android: the volume bar on Now Playing is gone; it didn't follow the volume reliably, and the phone's buttons still work.
+- Android (new app build): a song waits for 2.5 seconds of sound before it starts, so it no longer plays a second, stops to load, then carries on.
 - Home: the sign-in and Wrapped cards no longer show the cat.
 - Setting up Pawse is one step shorter: the screen for naming the cat and picking its colour is gone.
 - Changing the audio format in Settings now switches the song that is playing too, so the quality chip shows the new format straight away.

@@ -7,7 +7,8 @@ import type {
 import { player, usePlayerStore } from "@pawse/player";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-
+import { lowEnd } from "../lib/device-tier";
+import { lazyJSONStorage } from "./lazy-storage";
 import {
   addedTimes,
   DEFAULT_SETTINGS,
@@ -30,7 +31,6 @@ import {
   strip,
 } from "./library-model";
 import { readSession, writeSession } from "./session";
-import { lazyJSONStorage } from "./lazy-storage";
 
 export * from "./library-model";
 
@@ -444,12 +444,15 @@ export const useLibrary = create<Library>()(
         return {
           ...current,
           ...p,
-          settings: migrateCatKind(
-            migrateAudioFormat(
-              migrateDefaults(
-                migrateLocale(
-                  migrateQuality(
-                    { ...DEFAULT_SETTINGS, ...p.settings, cookies },
+          settings: lightMotionOnce(
+            migrateCatKind(
+              migrateAudioFormat(
+                migrateDefaults(
+                  migrateLocale(
+                    migrateQuality(
+                      { ...DEFAULT_SETTINGS, ...p.settings, cookies },
+                      p.settings,
+                    ),
                     p.settings,
                   ),
                   p.settings,
@@ -458,13 +461,24 @@ export const useLibrary = create<Library>()(
               ),
               p.settings,
             ),
-            p.settings,
           ),
         };
       },
     },
   ),
 );
+
+/** Slow phones start with still cats, no cat on the progress bar and no mouse; set once, so a later choice stays. */
+function lightMotionOnce(s: Settings): Settings {
+  if (!lowEnd || s.lightMotion) return s;
+  return {
+    ...s,
+    reduceMotion: true,
+    catWire: false,
+    catEpisodes: "off",
+    lightMotion: true,
+  };
+}
 
 // Older builds kept the session in the plain store: rewrite it once without cookies.
 if (legacyCookies) useLibrary.setState({});

@@ -12,7 +12,7 @@ import { Platform } from "react-native";
 import { create, useStore } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
-
+import { lowEnd } from "../lib/device-tier";
 import {
   type NetworkKind,
   networkKind,
@@ -601,8 +601,9 @@ function evictCache(): void {
     cacheManager.remove(id);
 }
 
+// Data saver and slow phones get one song ready ahead instead of two.
 const applyPrefetch = () =>
-  setPrefetchAhead(isDataSaverActive() ? 1 : undefined);
+  setPrefetchAhead(isDataSaverActive() || lowEnd ? 1 : undefined);
 
 if (native) {
   // "Keep songs I play" was a separate switch; now Off is a 0 MB limit.

@@ -17,7 +17,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
-
+import { lowEnd } from "../../lib/device-tier";
 import type { Palette } from "./palette";
 
 // White radial falloff, tinted per pool; far cheaper to draw on Android than an SVG gradient.
@@ -77,6 +77,11 @@ function Pool({
   const size = width * 1.5;
   const t = useSharedValue(0);
   useEffect(() => {
+    // Slow phones keep the colours still: eight screen-sized layers moving every frame cost them every frame.
+    if (lowEnd) {
+      t.value = 0.5;
+      return;
+    }
     // Slower drift while paused, so the screen breathes rather than stops.
     t.value = withRepeat(
       withTiming(1, {

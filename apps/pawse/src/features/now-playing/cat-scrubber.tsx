@@ -9,7 +9,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-
+import { motionDefaults } from "../../lib/device-tier";
 import { haptic } from "../../lib/haptics";
 import { useSetting } from "../../lib/settings";
 import { AltCat } from "../cat/alt/alt-cat";
@@ -86,10 +86,13 @@ export function CatScrubber({
   const [carry, setCarry] = useState<"note" | "cable" | undefined>();
   const [mouseFlip, setMouseFlip] = useState(false);
   const [mouseFrame, setMouseFrame] = useState(0);
-  const showCat = useSetting("catWire", true);
+  const showCat = useSetting("catWire", motionDefaults.catWire);
   const kind = useCatKind();
   const color = useSetting<CatColor>("catColor", "orange");
-  const freq = useSetting<"off" | "rare" | "often">("catEpisodes", "rare");
+  const freq = useSetting<"off" | "rare" | "often">(
+    "catEpisodes",
+    motionDefaults.catEpisodes,
+  );
   const idle = useSetting<CatMood>("mochiIdle", "sleep");
   const lift = useSharedValue(0);
   const catDX = useSharedValue(0);

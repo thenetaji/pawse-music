@@ -1,6 +1,7 @@
 import {
   bestThumbnail,
   type ChannelItem,
+  thumbnailForWidth,
   type VideoItem,
   type VideoPlaylistItem,
 } from "@pawse/music-core";
@@ -8,6 +9,8 @@ import { player } from "@pawse/player";
 import { Image } from "expo-image";
 import { memo, useState } from "react";
 import {
+  Dimensions,
+  PixelRatio,
   Platform,
   Share,
   StyleSheet,
@@ -92,6 +95,10 @@ export const openChannel = (id: string) => {
   go(`/channel/${id}`);
 };
 
+// Thumbnails are picked for the pixels a card covers; a full-width card is about the window's width.
+const toPx = (dp: number) => Math.round(dp * PixelRatio.get());
+const WIDE = Dimensions.get("window").width;
+
 const tellYouTube = (token?: string) => {
   if (token && useLibrary.getState().settings.cookies)
     ytv.feedback(token).catch(() => {});
@@ -114,7 +121,7 @@ export function showVideoActions(v: VideoItem) {
     header: (
       <View style={styles.sheetHead}>
         <Image
-          source={bestThumbnail(v.thumbnails, 240)}
+          source={thumbnailForWidth(v.thumbnails, toPx(96))}
           style={styles.sheetThumb}
           contentFit="cover"
         />
@@ -264,7 +271,7 @@ function Thumb({
       style={[styles.thumb, width ? { width } : null, bleed && styles.bleed]}
     >
       <Image
-        source={src ?? bestThumbnail(v.thumbnails, 720)}
+        source={src ?? thumbnailForWidth(v.thumbnails, toPx(width ?? WIDE))}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         transition={imageFade(200)}
@@ -471,7 +478,7 @@ export function VideoPlaylistRow({ list }: { list: VideoPlaylistItem }) {
         <View style={styles.stack} />
         <View style={[styles.thumb, { width: 150 }]}>
           <Image
-            source={bestThumbnail(list.thumbnails, 360)}
+            source={thumbnailForWidth(list.thumbnails, toPx(150))}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             transition={imageFade(200)}

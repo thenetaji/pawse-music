@@ -18,7 +18,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-
+import { motionDefaults } from "../lib/device-tier";
 import { useSetting } from "../lib/settings";
 
 const GAP = 40;
@@ -46,7 +46,7 @@ export function Marquee({
   /** The background behind the text, for soft edges; "transparent" means none. */
   fadeColor?: string;
 }) {
-  const reduceSetting = useSetting("reduceMotion", false);
+  const reduceSetting = useSetting("reduceMotion", motionDefaults.reduceMotion);
   const reduceSystem = useReducedMotion();
   const [box, setBox] = useState(0);
   const [full, setFull] = useState(0);
