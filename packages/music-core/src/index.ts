@@ -294,17 +294,26 @@ export interface LyricsProvider {
   ): Promise<Lyrics | null>;
 }
 
-/** Largest thumbnail, optionally rewritten to a target size for googleusercontent URLs. */
+/**
+ * Thumbnail for a `size`-pixel square: googleusercontent URLs are rewritten to that size; other hosts (i.ytimg.com)
+ * give the smallest one whose shorter side covers it, so a list row doesn't fetch and decode a 1280-pixel frame.
+ * Without a size, or when none is big enough, the largest.
+ */
 export function bestThumbnail(
   thumbnails: Thumbnail[],
   size?: number,
 ): string | undefined {
   if (!thumbnails.length) return undefined;
   const best = thumbnails.reduce((a, b) => (b.width > a.width ? b : a));
-  if (size && /googleusercontent\.com/.test(best.url)) {
+  if (!size) return best.url;
+  if (/googleusercontent\.com/.test(best.url)) {
     return best.url.replace(/=w\d+-h\d+[^&]*$/, `=w${size}-h${size}-l90-rj`);
   }
-  return best.url;
+  const covers = thumbnails.filter(
+    (t) => Math.min(t.width, t.height || t.width) >= size,
+  );
+  if (!covers.length) return best.url;
+  return covers.reduce((a, b) => (b.width < a.width ? b : a)).url;
 }
 
 export function artistLine(artists: ArtistRef[]): string {
