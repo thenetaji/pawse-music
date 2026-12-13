@@ -4,6 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- Home: the sign-in and Wrapped cards no longer show the cat.
+- Setting up Pawse is one step shorter: the screen for naming the cat and picking its colour is gone.
 - Changing the audio format in Settings now switches the song that is playing too, so the quality chip shows the new format straight away.
 
 ## [1.17.9] - 2026-12-13

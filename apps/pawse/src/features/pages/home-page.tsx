@@ -458,14 +458,11 @@ function EndSpinner({
 }
 
 function SignInCard({ accent, lost }: { accent: string; lost?: boolean }) {
-  const color = useSetting<CatColor>("catColor", "orange");
-  const name = useSetting("catName", "Mochi");
   return (
     <PressScale
       onPress={() => push("/sign-in")}
       style={[styles.signIn, { borderColor: accent }]}
     >
-      <Cat mood="curious" size={54} color={color} />
       <View style={{ flex: 1 }}>
         <Text style={styles.signTitle}>
           {lost ? "YouTube signed you out" : "Make it yours"}
@@ -473,7 +470,7 @@ function SignInCard({ accent, lost }: { accent: string; lost?: boolean }) {
         <Text style={styles.signSub}>
           {lost
             ? "Your feed isn't your own until you sign in again."
-            : `Sign in to YouTube Music so ${name} learns your taste.`}
+            : "Sign in to YouTube Music so Pawse learns your taste."}
         </Text>
       </View>
       <Text style={[styles.signGo, { color: accent }]}>Sign in</Text>
@@ -483,7 +480,6 @@ function SignInCard({ accent, lost }: { accent: string; lost?: boolean }) {
 
 // December (and the first week of January): the year's Wrapped, one tap away.
 function WrappedCard() {
-  const color = useSetting<CatColor>("catColor", "orange");
   const year = wrappedYear();
   if (!year) return null;
   return (
@@ -497,7 +493,6 @@ function WrappedCard() {
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <Cat mood="excited" size={54} color={color} />
       <View style={{ flex: 1 }}>
         <Text style={styles.signTitle}>Your {year} Wrapped</Text>
         <Text style={[styles.signSub, { color: "rgba(255,255,255,0.85)" }]}>

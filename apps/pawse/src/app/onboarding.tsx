@@ -24,12 +24,6 @@ import { setSetting, useSetting } from "../lib/settings";
 import { display } from "../lib/type";
 import { useResource } from "../lib/use-resource";
 
-const COLORS: { id: CatColor; fur: string; label: string }[] = [
-  { id: "orange", fur: "#F49A3C", label: "Ginger" },
-  { id: "black", fur: "#2E2E36", label: "Midnight" },
-  { id: "white", fur: "#F1EEE9", label: "Snow" },
-  { id: "grey", fur: "#9AA0AD", label: "Smoke" },
-];
 const LANGS = [
   "Hindi",
   "English",
@@ -47,7 +41,6 @@ const ACCENT = "#8B7CFF";
 export default function Onboarding() {
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
-  const name = useSetting("catName", "Mochi");
   const color = useSetting<CatColor>("catColor", "orange");
   const langs = useSetting<string[]>("seedLanguages", []);
   const artists = useSetting<ArtistSummary[]>("seedArtists", []);
@@ -56,11 +49,11 @@ export default function Onboarding() {
   const query = q.trim();
   // Popular artists for your region and languages until you search.
   const popular = useResource<ArtistSummary[]>(
-    step === 2 && !query ? `onb:popular:${region}:${langs.join(",")}` : null,
+    step === 1 && !query ? `onb:popular:${region}:${langs.join(",")}` : null,
     () => onboardingArtists(region, langs),
   );
   const found = useResource<SearchResults>(
-    step === 2 && query ? `onb:${query}` : null,
+    step === 1 && query ? `onb:${query}` : null,
     () => yt.search(query, "artists"),
   );
   const results: ArtistSummary[] = query
@@ -99,7 +92,7 @@ export default function Onboarding() {
       .catch((e: Error) => Alert.alert("Couldn't restore", e.message));
   const next = () => {
     haptic.light();
-    if (step < 3) setStep(step + 1);
+    if (step < 2) setStep(step + 1);
     else finish();
   };
   const toggleArtist = (a: ArtistSummary) => {
@@ -121,7 +114,7 @@ export default function Onboarding() {
     >
       <View style={styles.column}>
         <View style={styles.dots}>
-          {[0, 1, 2, 3].map((i) => (
+          {[0, 1, 2].map((i) => (
             <View key={i} style={[styles.dot, i === step && styles.dotOn]} />
           ))}
         </View>
@@ -133,52 +126,10 @@ export default function Onboarding() {
           style={{ flex: 1 }}
         >
           {step === 0 ? (
-            <View style={styles.center}>
-              <Cat mood="excited" size={170} color={color} />
-              <Text style={styles.title}>Meet your cat</Text>
-              <Text style={styles.sub}>
-                It lives on your progress bar and dances to everything you play.
-              </Text>
-              <TextInput
-                value={name}
-                onChangeText={(v) => setSetting("catName", v.slice(0, 18))}
-                style={styles.nameInput}
-                placeholder="Give it a name"
-                placeholderTextColor="rgba(255,255,255,0.3)"
-                selectionColor={ACCENT}
-                textAlign="center"
-              />
-              <View style={styles.colors}>
-                {COLORS.map((c) => (
-                  <PressScale
-                    key={c.id}
-                    onPress={() => setSetting("catColor", c.id)}
-                    style={styles.colorItem}
-                  >
-                    <View
-                      style={[
-                        styles.swatch,
-                        { backgroundColor: c.fur },
-                        color === c.id && styles.swatchOn,
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.colorLabel,
-                        color === c.id && { color: "#fff" },
-                      ]}
-                    >
-                      {c.label}
-                    </Text>
-                  </PressScale>
-                ))}
-              </View>
-            </View>
-          ) : step === 1 ? (
             <View style={styles.pad}>
               <Text style={styles.title}>What do you listen to?</Text>
               <Text style={styles.sub}>
-                Pick any languages. {name} will start there.
+                Pick any languages. Pawse will start there.
               </Text>
               <View style={styles.wrap}>
                 {LANGS.map((l) => (
@@ -199,7 +150,7 @@ export default function Onboarding() {
                 ))}
               </View>
             </View>
-          ) : step === 2 ? (
+          ) : step === 1 ? (
             <View style={{ flex: 1 }}>
               <View style={styles.pad}>
                 <Text style={styles.title}>A few favourites</Text>
@@ -298,9 +249,9 @@ export default function Onboarding() {
           style={[styles.cta, { marginHorizontal: 24 }]}
         >
           <Text style={styles.ctaText}>
-            {step === 3
+            {step === 2
               ? "Start listening"
-              : step === 2 && !artists.length
+              : step === 1 && !artists.length
                 ? "Skip"
                 : "Continue"}
           </Text>
@@ -348,33 +299,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 8,
     lineHeight: 22,
-  },
-  nameInput: {
-    paddingHorizontal: 20,
-    marginTop: 26,
-    alignSelf: "stretch",
-    height: 56,
-    borderRadius: 16,
-    color: "#fff",
-    fontSize: 24,
-    ...display("800"),
-    textAlign: "center",
-    backgroundColor: "rgba(255,255,255,0.08)",
-  },
-  colors: { flexDirection: "row", gap: 18, marginTop: 22 },
-  colorItem: { alignItems: "center", gap: 6 },
-  swatch: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 3,
-    borderColor: "transparent",
-  },
-  swatchOn: { borderColor: "#fff" },
-  colorLabel: {
-    color: "rgba(255,255,255,0.5)",
-    fontSize: 12,
-    fontWeight: "600",
   },
   wrap: {
     flexDirection: "row",
