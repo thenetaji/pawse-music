@@ -6,7 +6,12 @@ import {
   VideoView,
 } from "expo-video";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { StyleProp, ViewStyle } from "react-native";
+import {
+  AppState,
+  Platform,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { isLowData } from "../../lib/quality";
 
@@ -196,6 +201,16 @@ export function VideoSurface({
     const t = setTimeout(() => redraw(surface), REDRAW_MS);
     return () => clearTimeout(t);
   }, [surface]);
+  // Back in Pawse, the video comes back out of picture in picture, like YouTube; iPhone leaves it floating.
+  const floating = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active" && floating.current)
+        void view.current?.stopPictureInPicture().catch(() => {});
+    });
+    return () => sub.remove();
+  }, []);
   return (
     <VideoView
       ref={view}
@@ -208,6 +223,12 @@ export function VideoSurface({
       allowsVideoFrameAnalysis={false}
       onFirstFrameRender={() => redraw(surface)}
       startsPictureInPictureAutomatically
+      onPictureInPictureStart={() => {
+        floating.current = true;
+      }}
+      onPictureInPictureStop={() => {
+        floating.current = false;
+      }}
       fullscreenOptions={{ enable: true }}
       onFullscreenExit={() => setFull(false)}
     />

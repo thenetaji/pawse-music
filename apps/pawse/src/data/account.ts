@@ -1,6 +1,7 @@
 import type { PlaylistPrivacy } from "@pawse/innertube";
 import type { ArtistSummary, PlaylistSummary, Track } from "@pawse/music-core";
 import { desktop } from "../lib/desktop";
+import { logEvent } from "../lib/diagnostics";
 import { refreshResources } from "../lib/use-resource";
 import { yt, ytAccount } from "./clients";
 import { onDislike, onLike, useLibrary } from "./library";
@@ -330,7 +331,10 @@ async function drainWrites(): Promise<void> {
       const [key, write] = next.value;
       pendingWrites.delete(key);
       recentWrites.push(Date.now());
-      await write().catch(() => {});
+      // Retried quietly, so the log is the only place a change YouTube keeps refusing shows up.
+      await write().catch((e: Error) =>
+        logEvent("account-write-failed", `${key}: ${e?.message ?? e}`),
+      );
       await sleep(WRITE_GAP_MS + Math.random() * WRITE_JITTER_MS);
       next = pendingWrites.entries().next();
     }

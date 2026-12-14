@@ -15,8 +15,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import CircleArrowDown from "lucide-react-native/icons/circle-arrow-down";
 import CircleCheck from "lucide-react-native/icons/circle-check";
+import Gauge from "lucide-react-native/icons/gauge";
 import Headphones from "lucide-react-native/icons/headphones";
 import ListPlus from "lucide-react-native/icons/list-plus";
+import MessageSquareText from "lucide-react-native/icons/message-square-text";
 import ShareIcon from "lucide-react-native/icons/share";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import Sparkles from "lucide-react-native/icons/sparkles";
@@ -24,7 +26,9 @@ import ThumbsDownIcon from "lucide-react-native/icons/thumbs-down";
 import ThumbsUpIcon from "lucide-react-native/icons/thumbs-up";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AppState,
   BackHandler,
+  Dimensions,
   Platform,
   Pressable,
   StatusBar as RNStatusBar,
@@ -51,7 +55,7 @@ import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 import { SheetNote, showSheet } from "../../components/action-sheet";
 import { CloseGlyph, DeArrowMark } from "../../components/glyphs";
-import { Spinner } from "../../components/spinner";
+import { ArcSpinner } from "../../components/spinner";
 import { showToast } from "../../components/toast";
 import {
   CatState,
@@ -98,8 +102,11 @@ import {
   allowRotation,
   isSideways,
   lockLandscape,
+  lockPortrait,
+  onPose,
   onTurn,
   releaseToPortrait,
+  whenUpright,
 } from "../../lib/orientation";
 import { isLowData } from "../../lib/quality";
 import { startLevels, stopLevels } from "../../lib/screen-levels";
@@ -139,7 +146,13 @@ import {
   watchPrevious,
 } from "./store";
 import { StoryboardFrame } from "./storyboard";
-import { LEAVE_V, makeClock, SIDE, VideoControls } from "./video-controls";
+import {
+  FsAction,
+  LEAVE_V,
+  makeClock,
+  SIDE,
+  VideoControls,
+} from "./video-controls";
 import {
   CommentsCard,
   CommentsPanel,
@@ -590,16 +603,16 @@ export function WatchSession({ id }: { id: string }) {
   const fullscreen = Platform.OS !== "web" || width < 600;
   // Turned sideways by hand (not the button): turning upright again leaves.
   const byTurn = useWatch((s) => s.turned);
-  // Left full screen on purpose while holding the phone sideways: don't jump straight back in.
-  const [upright, setUpright] = useState(false);
+  // Locked full screen ignores touches, for watching lying down; leaving full screen unlocks it.
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    if (!fs) setLocked(false);
+  }, [fs]);
   const enterFs = (turned: boolean) => {
     setWatchFill(false);
     setWatchFullscreen(true, turned);
   };
-  const exitFs = () => {
-    setUpright(true);
-    setWatchFullscreen(false);
-  };
+  const exitFs = leaveFullscreen;
   const toggleFs = () => {
     haptic.light();
     if (!fullscreen) return enterFullscreen();
@@ -607,20 +620,25 @@ export function WatchSession({ id }: { id: string }) {
     else enterFs(false);
   };
   // Turning the phone sideways on the watch page goes full screen, as on YouTube (rotation lock respected).
+  // Only once the phone is held upright, as YouTube does: a new video, or full screen left with the phone still
+  // sideways, would otherwise swing straight back to landscape (the system turns to where it last was).
   useEffect(() => {
-    if (Platform.OS === "web" || mode !== "full" || fs || !started || upright)
-      return;
-    allowRotation();
-    // The turn that just left full screen can still report sideways: wait it out, then ask the system.
-    const off = onTurn((sideways) => {
-      if (!sideways || Date.now() - fullscreenLeftAt < TURN_SETTLE_MS) return;
-      void isSideways().then((still) => still && enterFs(true));
+    if (Platform.OS === "web" || mode !== "full" || fs || !started) return;
+    let off = () => {};
+    const disarm = whenUpright(() => {
+      allowRotation();
+      // The turn that just left full screen can still report sideways: wait it out, then ask the system.
+      off = onTurn((sideways) => {
+        if (!sideways || Date.now() - fullscreenLeftAt < TURN_SETTLE_MS) return;
+        void isSideways().then((still) => still && enterFs(true));
+      });
     });
     return () => {
+      disarm();
       off();
       releaseToPortrait();
     };
-  }, [mode, fs, started, upright]);
+  }, [mode, fs, started]);
   // Down shrinks the video into the mini player, up goes full screen, like YouTube. Built once, not per frame.
   // Runs on the UI thread, so the page sticks to the finger even while JS is busy.
   const drag = useMemo(() => {
@@ -673,7 +691,7 @@ export function WatchSession({ id }: { id: string }) {
   useEffect(() => {
     if (mode !== "full") return;
     const back = () =>
-      fs ? exitFs() : panel ? setPanel(null) : minimizeWatch();
+      panel ? setPanel(null) : fs ? exitFs() : minimizeWatch();
     if (typeof document === "undefined") {
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
         back();
@@ -864,6 +882,42 @@ export function WatchSession({ id }: { id: string }) {
   const glow = frame ?? `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
   const stageH = (w * 9) / 16;
 
+  // Full screen's row under the bar, YouTube's landscape buttons.
+  const fsActions = (
+    <>
+      <FsAction
+        icon={<Thumb up on={rating === "like"} size={16} />}
+        label={focus.counts && likes !== undefined ? short(likes) : "Like"}
+        hint="Like"
+        onPress={() => rate(rating === "like" ? "none" : "like")}
+      />
+      <FsAction
+        icon={<Thumb on={rating === "dislike"} size={16} />}
+        hint="Dislike"
+        onPress={() => rate(rating === "dislike" ? "none" : "dislike")}
+      />
+      {focus.comments && d?.comments ? (
+        <FsAction
+          icon={<MessageSquareText size={16} color="#fff" strokeWidth={2} />}
+          label={comments.data?.count ?? "Comments"}
+          hint="Comments"
+          onPress={() => setPanel(panel === "comments" ? null : "comments")}
+        />
+      ) : null}
+      <FsAction
+        icon={<ListPlus size={16} color="#fff" strokeWidth={2} />}
+        label="Save"
+        onPress={save}
+      />
+      <FsAction
+        icon={<Gauge size={16} color="#fff" strokeWidth={2} />}
+        label={speed === 1 ? "1×" : `${speed}×`}
+        hint="Playback speed"
+        onPress={() => openMenu("speed")}
+      />
+    </>
+  );
+
   const screen = (
     <>
       {src && mode === "full" ? (
@@ -914,6 +968,9 @@ export function WatchSession({ id }: { id: string }) {
           onChapters={pickChapters}
           onCc={() => setCaptions(!cc.on)}
           channel={fs ? v?.channel?.name : undefined}
+          actions={fs ? fsActions : undefined}
+          locked={fs && locked}
+          onLock={fs ? setLocked : undefined}
           getTime={video.time}
           onAutoplay={(on) => {
             setSetting("videoAutoplay", on);
@@ -939,8 +996,8 @@ export function WatchSession({ id }: { id: string }) {
             blurRadius={error ? 12 : undefined}
           />
           {error ? null : (
-            <View style={styles.spin}>
-              <Spinner size={30} />
+            <View style={styles.dim}>
+              <ArcSpinner />
             </View>
           )}
         </View>
@@ -974,9 +1031,7 @@ export function WatchSession({ id }: { id: string }) {
       ) : null}
       {started && lagging && !ended && !error ? (
         <View style={styles.buffering} pointerEvents="none">
-          <View style={styles.spin}>
-            <Spinner size={30} />
-          </View>
+          <ArcSpinner />
         </View>
       ) : null}
       {ended ? (
@@ -1274,7 +1329,7 @@ export function WatchSession({ id }: { id: string }) {
             >
               {details}
             </ScrollView>
-            {sheetPanel}
+            {fs ? null : sheetPanel}
           </View>
         </>
       ) : (
@@ -1305,7 +1360,7 @@ export function WatchSession({ id }: { id: string }) {
               <View style={{ width: SIDE_W }}>{upNextBlock}</View>
             ) : null}
           </ScrollView>
-          {sheetPanel ? (
+          {sheetPanel && !fs ? (
             <View style={[styles.side, { top: insets.top }]}>{sheetPanel}</View>
           ) : null}
         </>
@@ -1313,8 +1368,11 @@ export function WatchSession({ id }: { id: string }) {
       {fs && mode === "full" ? (
         <FullscreenLayer
           byTurn={byTurn}
+          locked={locked}
           onExit={exitFs}
-          onUpright={() => setWatchFullscreen(false)}
+          onUpright={leaveFullscreen}
+          // Comments and the rest open beside the video, as on YouTube, without leaving full screen.
+          side={sheetPanel}
         >
           {screen}
         </FullscreenLayer>
@@ -1438,10 +1496,23 @@ function LikePill({
   );
 }
 
-const Thumb = ({ up, on }: { up?: boolean; on?: boolean }) => {
+const Thumb = ({
+  up,
+  on,
+  size = 17,
+}: {
+  up?: boolean;
+  on?: boolean;
+  size?: number;
+}) => {
   const Icon = up ? ThumbsUpIcon : ThumbsDownIcon;
   return (
-    <Icon size={17} color="#fff" strokeWidth={2} fill={on ? "#fff" : "none"} />
+    <Icon
+      size={size}
+      color="#fff"
+      strokeWidth={2}
+      fill={on ? "#fff" : "none"}
+    />
   );
 };
 
@@ -1583,8 +1654,10 @@ const TURNS_SCREEN = Platform.OS !== "web";
 /** What full screen keeps the controls clear of: the notch and home bar, wherever they ended up. */
 function useFullscreenPad() {
   const insets = useSafeAreaInsets();
+  // The same on both sides, so the controls sit in the middle of the screen: Android pads only the notch's side.
+  const side = Math.max(insets.left, insets.right);
   return TURNS_SCREEN
-    ? { left: insets.left, right: insets.right, bottom: insets.bottom }
+    ? { left: side, right: side, bottom: insets.bottom }
     : { left: insets.top, right: insets.bottom, bottom: 0 };
 }
 
@@ -1592,25 +1665,59 @@ let showingBar: ReturnType<typeof setTimeout> | undefined;
 let fullscreenLeftAt = 0;
 const SWAP_MS = 500;
 const TURN_SETTLE_MS = 1200;
+// The longest a phone takes to turn upright before the page comes back anyway.
+const LEAVE_TURN_MS = 450;
+
+let leaving = false;
+/**
+ * Leaves full screen: the phone turns upright first, and the page comes back once the screen is tall again.
+ * Drawn into the wide screen for that moment, the page came up stretched and jumped.
+ */
+function leaveFullscreen() {
+  if (!TURNS_SCREEN) return setWatchFullscreen(false);
+  if (leaving) return;
+  leaving = true;
+  const done = () => {
+    sub.remove();
+    clearTimeout(t);
+    leaving = false;
+    setWatchFullscreen(false);
+  };
+  const sub = Dimensions.addEventListener(
+    "change",
+    ({ window }) => window.height > window.width && done(),
+  );
+  const t = setTimeout(done, LEAVE_TURN_MS);
+  lockPortrait();
+}
 
 /** Full screen: the phone turns to landscape (iPhone then hides the status bar), the video fills
  * the black screen, and swiping down leaves, like YouTube. */
 function FullscreenLayer({
   children,
   byTurn,
+  locked,
   onExit,
   onUpright,
+  side,
 }: {
   children: React.ReactNode;
   /** Entered by turning the phone: it may turn back upright to leave. */
   byTurn: boolean;
+  /** Touches do nothing, so a swipe down doesn't leave either. */
+  locked: boolean;
   onExit: () => void;
   onUpright: () => void;
+  /** A panel (comments, description) over the right of the video. */
+  side?: React.ReactNode;
 }) {
   const { width, height } = useWindowDimensions();
   const pad = useFullscreenPad();
-  // The next video in full screen appears in place, not faded in over the page.
-  const [swapIn] = useState(() => Date.now() - fullscreenLeftAt < SWAP_MS);
+  // The next video in full screen appears in place, not faded in over the page; so does one the phone
+  // turned into, since the screen is already turning.
+  const [swapIn] = useState(
+    () => byTurn || Date.now() - fullscreenLeftAt < SWAP_MS,
+  );
   const pull = useSharedValue(0);
   // Phones: the outer thirds are for brightness and volume, so only the middle follows the finger down to leave
   // (a fast swipe on a side leaves too, from the controls).
@@ -1624,6 +1731,7 @@ function FullscreenLayer({
     };
     return (
       Gesture.Pan()
+        .enabled(!locked)
         .maxPointers(1)
         .activeOffsetY(16)
         .failOffsetX([-30, 30])
@@ -1643,7 +1751,7 @@ function FullscreenLayer({
           pull.set(withSpring(0, SETTLE));
         })
     );
-  }, [onExit, pull, mine, width]);
+  }, [onExit, pull, mine, width, locked]);
   const follow = useAnimatedStyle(() => ({
     transform: [
       { translateY: pull.value * 0.5 },
@@ -1651,15 +1759,26 @@ function FullscreenLayer({
     ],
   }));
   useEffect(() => {
-    if (byTurn) allowRotation();
-    else lockLandscape();
+    // Held in landscape either way: coming back from the home screen or picture in picture with the phone
+    // upright then shows the video as it was, like YouTube, instead of a tall full screen.
+    lockLandscape();
     clearTimeout(showingBar);
     RNStatusBar.setHidden(true, "fade");
     void startLevels();
+    // Turned in, so turning the phone upright leaves; after a trip to the background only once it has been
+    // sideways again, since the phone is often upright on the way back.
+    let sideways = true;
+    const away = AppState.addEventListener("change", (s) => {
+      if (s !== "active") sideways = false;
+    });
     const off = byTurn
-      ? onTurn((sideways) => !sideways && onUpright())
+      ? onPose((pose) => {
+          if (pose === "sideways") sideways = true;
+          else if (sideways) onUpright();
+        })
       : () => {};
     return () => {
+      away.remove();
       off();
       void stopLevels();
       // The next video's full screen takes over in the same moment: no flip upright and back, no status bar flash.
@@ -1704,6 +1823,15 @@ function FullscreenLayer({
           </Animated.View>
         </View>
       </GestureDetector>
+      {/* Outside the swipe down, so scrolling the comments never leaves full screen. */}
+      {side ? (
+        <View
+          style={[turned, { paddingRight: pad.right }]}
+          pointerEvents="box-none"
+        >
+          <View style={styles.fsSide}>{side}</View>
+        </View>
+      ) : null}
     </Animated.View>
   );
 }
@@ -1748,13 +1876,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  spin: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  // Dims the thumbnail a little, so the loader reads over a bright one without a disc behind it.
+  dim: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(0,0,0,0.3)",
   },
   skeleton: { paddingHorizontal: 16, paddingTop: 18 },
   skelRow: {
@@ -1862,6 +1993,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   side: { position: "absolute", right: 0, bottom: 0, width: 420 },
+  fsSide: {
+    position: "absolute",
+    top: 8,
+    right: 0,
+    bottom: 0,
+    width: "46%",
+    maxWidth: 420,
+  },
   deskHead: { height: 56, paddingHorizontal: 20, justifyContent: "center" },
   deskBack: {
     width: 40,

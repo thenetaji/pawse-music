@@ -4,6 +4,12 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- **Full screen stays put.** A new video no longer swings to landscape and back: turning the phone for full screen works again only once you've held it upright. Coming back from the home screen or picture in picture keeps full screen, and on iPhone the video comes back out of picture in picture, like YouTube.
+- **A fuller landscape player.** Previous, play and next sit in the middle of the screen, spaced like YouTube's. A row under the bar has Like, Comments (they open beside the video), Save, Speed and Lock, which ignores touches until you tap Tap to unlock. The Most replayed hill shows over the bar.
+- **Slide to seek.** Drag sideways anywhere on a video to move through it, with the frame and how far you've moved.
+- A YouTube-style autoplay switch, the player's switches grouped in one glass pill, and a smoother loader.
+- Menus have no Cancel button: swipe down or tap outside to close. On iOS 26 they're Liquid Glass.
+- Diagnostics note when YouTube refuses a change Pawse sends (a playlist, a like), so the reason shows up in the log.
 - **Most replayed.** Videos show YouTube's "Most replayed" graph over the bar while you drag along it, and Best part now uses YouTube's most replayed moment when nobody has marked one on SponsorBlock.
 - **The best part of a song.** When a song's music video is the same length, a pink mark on its progress bar shows the part people replay most.
 - Pawse opens a little faster: backups, Wrapped, feeds and other background jobs start a couple of seconds after the first screen instead of with it. Diagnostics now note how long each step of opening took.

@@ -1,3 +1,5 @@
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { LinearGradient } from "expo-linear-gradient";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import {
   Keyboard,
@@ -73,15 +75,13 @@ type Sheet = {
   header?: ReactNode;
   quick?: QuickAction[];
   actions: SheetAction[];
-  /** The label of the button under the panel; Cancel unless the sheet is not a choice. */
-  cancel?: string;
   /** The sheet holds a text field: it keeps the keyboard and rides above it. */
   text?: boolean;
 };
 
 const useSheet = create<{ sheet: Sheet | null }>(() => ({ sheet: null }));
 export const showSheet = (sheet: Sheet) => {
-  // A keyboard left open by a search box would sit on top of the sheet's lower rows and Cancel.
+  // A keyboard left open by a search box would sit on top of the sheet's lower rows.
   if (!sheet.text) Keyboard.dismiss();
   useSheet.setState({ sheet });
 };
@@ -155,9 +155,32 @@ const RED = "#FF5A6A";
 const drawIcon = (icon: SheetIcon, color: string) =>
   typeof icon === "function" ? icon(color) : icon;
 
-// A solid panel: a live blur over the whole screen cost a frame or more every time the sheet opened.
+// iOS 26's own Liquid Glass where there is one; a live blur cost a frame or more every time the sheet opened,
+// so elsewhere the panel is a solid dark gradient with a lit top edge.
+const liquid = Platform.OS === "ios" && isLiquidGlassAvailable();
 function Glass({ style, children }: { style: object; children: ReactNode }) {
-  return <View style={[style, styles.solid]}>{children}</View>;
+  if (liquid)
+    return (
+      <GlassView
+        glassEffectStyle="regular"
+        colorScheme="dark"
+        tintColor="rgba(18,17,24,0.45)"
+        style={[style, styles.clear]}
+      >
+        {children}
+      </GlassView>
+    );
+  return (
+    <View style={[style, styles.solid]}>
+      <LinearGradient
+        colors={["#2A2932", "#18171E"]}
+        locations={[0, 0.6]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      {children}
+    </View>
+  );
 }
 
 // Below this many rows the sheet draws in one go; a long list draws its rows a frame after the panel appears.
@@ -239,7 +262,7 @@ export function ActionSheetHost() {
   const side = width > 700 ? (width - 440) / 2 : 10;
   const quick = sheet.quick ?? [];
   const top = !!sheet.header || !!sheet.title || quick.length > 0;
-  // Leaves room for the header, tiles and Cancel; longer lists scroll.
+  // Leaves room for the header and tiles; longer lists scroll.
   const rowsMax = Math.min(
     520,
     Math.max(200, height - insets.top - insets.bottom - 300),
@@ -435,17 +458,6 @@ export function ActionSheetHost() {
                       })}
                     </SheetScrollView>
                   </Glass>
-                  <Pressable
-                    onPress={hideSheet}
-                    style={({ pressed }) => [
-                      styles.cancel,
-                      pressed && styles.cancelPressed,
-                    ]}
-                  >
-                    <Text style={styles.cancelText}>
-                      {sheet.cancel ?? "Cancel"}
-                    </Text>
-                  </Pressable>
                 </ScrollTopProvider>
               </Animated.View>
             </Animated.View>
@@ -458,7 +470,7 @@ export function ActionSheetHost() {
 
 const HAIR = StyleSheet.hairlineWidth;
 const styles = StyleSheet.create({
-  dim: { backgroundColor: "rgba(0,0,0,0.55)" },
+  dim: { backgroundColor: "rgba(0,0,0,0.5)" },
   wrap: { position: "absolute", left: 10, right: 10, bottom: 0 },
   stack: { gap: 8 },
   handle: { paddingBottom: 6 },
@@ -485,14 +497,15 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 6,
   },
+  // No Cancel button under it: a swipe down or a tap outside closes the sheet, as iOS and Android sheets do.
   panel: {
-    borderRadius: 22,
+    borderRadius: 28,
     overflow: "hidden",
     borderWidth: HAIR,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(28,27,34,0.62)",
+    borderColor: "rgba(255,255,255,0.14)",
   },
-  solid: { backgroundColor: "#17161D" },
+  solid: { backgroundColor: "#18171E" },
+  clear: { backgroundColor: "transparent" },
   top: { paddingBottom: 12 },
   topSep: {
     borderBottomWidth: HAIR,
@@ -566,16 +579,4 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: "rgba(255,255,255,0.07)" },
   label: { color: "#fff", fontSize: 17, fontWeight: "500" },
   destructive: { color: RED },
-  cancel: {
-    height: 56,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: HAIR,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor:
-      Platform.OS === "android" ? "#17161D" : "rgba(30,29,36,0.96)",
-  },
-  cancelPressed: { backgroundColor: "#24232B" },
-  cancelText: { color: "#fff", fontSize: 17, ...display("700") },
 });

@@ -1,4 +1,6 @@
 import type { CaptionCue, Storyboard } from "@pawse/music-core";
+import LockIcon from "lucide-react-native/icons/lock";
+import LockOpenIcon from "lucide-react-native/icons/lock-open";
 import {
   useEffect,
   useMemo,
@@ -18,7 +20,6 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
-import { Switch } from "../../components/switch";
 
 import { clock } from "../../components/video-card";
 import { haptic } from "../../lib/haptics";
@@ -56,6 +57,15 @@ const FLICK_V = 1500;
 const FLICK_SPAN = 0.12;
 // For this long after touching down, a fast swipe down is a flick under way: the level waits, so the volume doesn't dip.
 const FLICK_GRACE_MS = 120;
+// A sideways drag on the picture this far seeks instead of being a tap.
+const SLIDE_START = 16;
+// One picture's width of sideways drag moves this share of the video, within these bounds (seconds).
+const SLIDE_SHARE = 0.25;
+const SLIDE_MIN_SEC = 60;
+const SLIDE_MAX_SEC = 300;
+/** Seconds one picture's width of sideways drag moves through a video this long. */
+export const slideSpan = (dur: number) =>
+  Math.min(SLIDE_MAX_SEC, Math.max(SLIDE_MIN_SEC, dur * SLIDE_SHARE));
 
 /** The playing position, outside React state: only what shows the time re-renders as it moves. */
 export type Clock = {
@@ -127,6 +137,11 @@ export type ControlsProps = {
   /** YouTube's "Most replayed" graph, drawn over the bar while you drag along it. */
   heat?: number[];
   onChapters?: () => void;
+  /** Full screen: the row under the bar (like, comments, save, speed), so none of it means leaving. */
+  actions?: React.ReactNode;
+  /** Full screen: touches do nothing until unlocked, for watching lying down. */
+  locked?: boolean;
+  onLock?: (locked: boolean) => void;
 };
 
 /** Each tap answers at once, like YouTube: it shows or hides the controls, and a quick second
@@ -185,6 +200,15 @@ const leaves = (down: number, speed: number, height: number) =>
   (down > height * LEAVE_SPAN && speed > LEAVE_V) ||
   (down > height * FLICK_SPAN && speed > FLICK_V);
 
+/** A sideways drag anywhere on the picture: the time moves with the finger and the video goes there on letting go. */
+type Slide = {
+  begin: () => void;
+  /** How far the finger has gone sideways, in points. */
+  move: (dx: number) => void;
+  /** False when the system took the drag over: the video stays where it was. */
+  end: (ok: boolean) => void;
+};
+
 /** Taps, and in full screen a pinch and the level drags beside them; the tap ignores fingers that did either.
  * A drag on a side that ends as a long or fast swipe down leaves full screen instead, as the middle does. */
 function stageGesture(
@@ -193,18 +217,44 @@ function stageGesture(
     onZoom?: (fill: boolean) => void;
     levels?: Levels;
     onLeave?: () => void;
+    slide?: Slide;
   },
 ) {
   const pinch = { at: 0, on: false };
   const swipe = { at: 0, on: false, side: 0, down: 0 };
+  const sliding = { at: 0, on: false };
   const taps = tapGesture({
     ...o,
     pinching: () =>
       pinch.on ||
       swipe.on ||
+      sliding.on ||
       Date.now() - pinch.at < PINCH_GRACE_MS ||
-      Date.now() - swipe.at < PINCH_GRACE_MS,
+      Date.now() - swipe.at < PINCH_GRACE_MS ||
+      Date.now() - sliding.at < PINCH_GRACE_MS,
   });
+  const { slide } = o;
+  const seek = slide
+    ? Gesture.Pan()
+        .runOnJS(true)
+        .maxPointers(1)
+        .activeOffsetX([-SLIDE_START, SLIDE_START])
+        .failOffsetY([-14, 14])
+        .onStart(() => {
+          if (pinch.on) return;
+          sliding.on = true;
+          slide.begin();
+        })
+        .onUpdate((e) => {
+          if (sliding.on) slide.move(e.translationX);
+        })
+        .onFinalize((_e, ok) => {
+          if (!sliding.on) return;
+          sliding.on = false;
+          sliding.at = Date.now();
+          slide.end(ok);
+        })
+    : undefined;
   const { onZoom } = o;
   const { levels, onLeave } = o;
   // The outer thirds only: the middle is the swipe down that leaves full screen, which a side joins when it's fast.
@@ -246,7 +296,8 @@ function stageGesture(
           } else levels.end();
         })
     : undefined;
-  const base = drag ? Gesture.Simultaneous(drag, taps) : taps;
+  const moves = [drag, seek].filter((g) => g !== undefined);
+  const base = moves.length ? Gesture.Simultaneous(...moves, taps) : taps;
   if (!onZoom) return base;
   const zoom = Gesture.Pinch()
     .runOnJS(true)
@@ -268,7 +319,15 @@ function stageGesture(
 const HEAT_H = 36;
 
 /** A soft hill over the bar, high where people replay most, like YouTube's. */
-function HeatGraph({ points, width }: { points: number[]; width: number }) {
+function HeatGraph({
+  points,
+  width,
+  faint,
+}: {
+  points: number[];
+  width: number;
+  faint?: boolean;
+}) {
   const step = width / Math.max(1, points.length - 1);
   const line = points
     .map(
@@ -280,7 +339,7 @@ function HeatGraph({ points, width }: { points: number[]; width: number }) {
     <Svg pointerEvents="none" width={width} height={HEAT_H} style={styles.heat}>
       <Path
         d={`M0,${HEAT_H} L${line} L${width},${HEAT_H} Z`}
-        fill="rgba(255,255,255,0.22)"
+        fill={faint ? "rgba(255,255,255,0.13)" : "rgba(255,255,255,0.22)"}
       />
     </Svg>
   );
@@ -417,6 +476,43 @@ export function VideoControls(p: ControlsProps) {
   // Built once per layout, never per frame: a gesture rebuilt while a finger is down drops the tap (iOS, Android).
   // Two fingers are a pinch, never taps: pinching used to read as a double tap and skip.
   const { onZoom, fullscreen } = p;
+  // Where a sideways drag on the picture began and where it is now, in seconds.
+  const [slideFrom, setSlideFrom] = useState<number>();
+  const slideStart = useRef(0);
+  const slideTo = useRef(0);
+  const slide = useMemo<Slide | undefined>(() => {
+    if (!dur || !stageW) return undefined;
+    return {
+      begin: () => {
+        const from = getTime();
+        slideStart.current = from;
+        slideTo.current = from;
+        setSlideFrom(from);
+        setShown(true);
+        scrubbing.set(true);
+        scrubAt.set(from / dur);
+      },
+      move: (dx) => {
+        const sec = Math.max(
+          0,
+          Math.min(dur, slideStart.current + (dx / stageW) * slideSpan(dur)),
+        );
+        slideTo.current = sec;
+        scrubAt.set(sec / dur);
+        setScrub(Math.floor(sec));
+      },
+      end: (ok) => {
+        scrubbing.set(false);
+        if (ok) {
+          played.set(slideTo.current / dur);
+          onSeek(slideTo.current);
+        }
+        setSlideFrom(undefined);
+        setScrub(undefined);
+        setPoke((n) => n + 1);
+      },
+    };
+  }, [dur, stageW, getTime, onSeek, scrubbing, scrubAt, played]);
   const stage = useMemo(
     () =>
       stageGesture({
@@ -442,8 +538,9 @@ export function VideoControls(p: ControlsProps) {
                 setZoomNote(fill ? "Zoomed to fill" : "Original");
               }
             : undefined,
+        slide,
       }),
-    [stageW, stageH, levels, dur, onSeek, getTime, fullscreen, onZoom],
+    [stageW, stageH, levels, dur, onSeek, getTime, fullscreen, onZoom, slide],
   );
   // A tick under the finger at each chapter start, like YouTube's scrubber.
   const marks = useMemo(
@@ -511,6 +608,27 @@ export function VideoControls(p: ControlsProps) {
           undefined,
         );
 
+  const captions = p.cues?.length ? (
+    <CaptionOverlay
+      cues={p.cues}
+      time={getTime}
+      raised={shown && !p.locked}
+      large={!!p.fullscreen}
+    />
+  ) : null;
+  if (p.locked && p.onLock) {
+    const { onLock } = p;
+    return <LockedStage onUnlock={() => onLock(false)}>{captions}</LockedStage>;
+  }
+  // Full screen spreads previous, play and next across the middle of the screen, like YouTube's.
+  const spread = p.fullscreen
+    ? [
+        styles.centerFull,
+        { gap: Math.round(Math.min(110, Math.max(48, stageW * 0.11))) },
+      ]
+    : undefined;
+  const actionRow = !!p.fullscreen && !!(p.actions || p.onLock);
+
   return (
     <View
       style={StyleSheet.absoluteFill}
@@ -523,14 +641,7 @@ export function VideoControls(p: ControlsProps) {
         <View style={StyleSheet.absoluteFill} collapsable={false} />
       </GestureDetector>
 
-      {p.cues?.length ? (
-        <CaptionOverlay
-          cues={p.cues}
-          time={getTime}
-          raised={shown}
-          large={!!p.fullscreen}
-        />
-      ) : null}
+      {captions}
 
       {level ? (
         <Animated.View
@@ -602,37 +713,36 @@ export function VideoControls(p: ControlsProps) {
               </>
             ) : null}
           </View>
-          {p.cc !== undefined && p.onCc ? (
-            <Btn
-              onPress={act(p.onCc)}
-              label={p.cc ? "Turn captions off" : "Turn captions on"}
-            >
-              <View style={styles.ccBox}>
-                <Text style={styles.ccText}>CC</Text>
-                {p.cc ? <View style={styles.ccOn} /> : null}
-              </View>
-            </Btn>
-          ) : null}
-          <View style={styles.auto}>
-            <Switch
-              value={p.autoplay}
-              onValueChange={(v) => {
+          {/* One glass pill for the switches, like YouTube's and Material 3's players, not loose icons. */}
+          <View style={styles.tools} pointerEvents={live}>
+            {p.cc !== undefined && p.onCc ? (
+              <Btn
+                onPress={act(p.onCc)}
+                label={p.cc ? "Turn captions off" : "Turn captions on"}
+                slim
+              >
+                <View style={styles.ccBox}>
+                  <Text style={styles.ccText}>CC</Text>
+                  {p.cc ? <View style={styles.ccOn} /> : null}
+                </View>
+              </Btn>
+            ) : null}
+            <AutoplayToggle
+              on={p.autoplay}
+              onChange={(v) => {
                 touch();
                 p.onAutoplay(v);
               }}
-              trackColor={{ true: "#fff", false: "rgba(255,255,255,0.3)" }}
-              thumbColor={p.autoplay ? "#000" : "#fff"}
-              style={styles.switch}
-              accessibilityLabel="Autoplay"
             />
+            <Btn onPress={act(p.onSettings)} label="Settings" slim>
+              <GearGlyph />
+            </Btn>
           </View>
-          <Btn onPress={act(p.onSettings)} label="Settings">
-            <GearGlyph />
-          </Btn>
         </View>
 
+        {spread ? <View style={{ flex: 1 }} pointerEvents="none" /> : null}
         {scrub === undefined ? (
-          <View style={styles.center} pointerEvents={live}>
+          <View style={[styles.center, spread]} pointerEvents={live}>
             <Btn
               onPress={act(p.onPrev)}
               label="Previous"
@@ -659,7 +769,7 @@ export function VideoControls(p: ControlsProps) {
             </Btn>
           </View>
         ) : (
-          <View style={styles.center} pointerEvents="none">
+          <View style={[styles.center, spread]} pointerEvents="none">
             <View style={styles.scrubCol}>
               {storyboard ? (
                 <StoryboardFrame
@@ -670,6 +780,11 @@ export function VideoControls(p: ControlsProps) {
               ) : null}
               <View style={styles.bubble}>
                 <Text style={styles.bubbleTime}>{clock(scrub) || "0:00"}</Text>
+                {slideFrom !== undefined ? (
+                  <Text style={styles.bubbleDelta}>
+                    {delta(scrub - slideFrom)}
+                  </Text>
+                ) : null}
                 {chapter ? (
                   <Text style={styles.bubbleChapter} numberOfLines={1}>
                     {chapter}
@@ -681,7 +796,11 @@ export function VideoControls(p: ControlsProps) {
         )}
 
         <View
-          style={[styles.bottom, p.fullscreen && styles.bottomFull]}
+          style={[
+            styles.bottom,
+            p.fullscreen && styles.bottomFull,
+            actionRow && styles.bottomOverActions,
+          ]}
           pointerEvents={live}
         >
           <View style={styles.time}>
@@ -731,6 +850,26 @@ export function VideoControls(p: ControlsProps) {
             />
           </Btn>
         </View>
+
+        {actionRow ? (
+          <View
+            style={styles.actionRow}
+            pointerEvents={live}
+            onTouchStart={touch}
+          >
+            {p.actions}
+            {p.onLock ? (
+              <FsAction
+                icon={<LockIcon size={16} color="#fff" strokeWidth={2.2} />}
+                label="Lock"
+                onPress={act(() => {
+                  setShown(false);
+                  p.onLock?.(true);
+                })}
+              />
+            ) : null}
+          </View>
+        ) : null}
       </Animated.View>
 
       {/* A thin line under the video (gone in full screen until the controls are up); with the controls
@@ -738,12 +877,17 @@ export function VideoControls(p: ControlsProps) {
       {shown || !p.fullscreen ? (
         <GestureDetector gesture={drag}>
           <View
-            style={[styles.barHit, p.fullscreen && styles.barHitFull]}
+            style={[
+              styles.barHit,
+              p.fullscreen && styles.barHitFull,
+              actionRow && styles.barOverActions,
+            ]}
             onLayout={(e) => setBarW(e.nativeEvent.layout.width)}
             collapsable={false}
           >
-            {dragging && p.heat && barW ? (
-              <HeatGraph points={p.heat} width={barW} />
+            {/* Full screen keeps the Most replayed hill over the bar while the controls are up, like YouTube's. */}
+            {p.heat && barW && (dragging || p.fullscreen) ? (
+              <HeatGraph points={p.heat} width={barW} faint={!dragging} />
             ) : null}
             <View style={[styles.track, shown && styles.trackOn]}>
               <Animated.View
@@ -795,6 +939,146 @@ export function VideoControls(p: ControlsProps) {
   );
 }
 
+const KNOB_TRAVEL = 15;
+
+/** Autoplay as YouTube draws it: the knob slides across and shows play when on, pause when off. */
+function AutoplayToggle({
+  on,
+  onChange,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const at = useSharedValue(on ? 1 : 0);
+  useEffect(() => {
+    at.set(withTiming(on ? 1 : 0, { duration: 180 }));
+  }, [on, at]);
+  const knob = useAnimatedStyle(() => ({
+    transform: [{ translateX: -3 + at.value * KNOB_TRAVEL }],
+  }));
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.light();
+        onChange(!on);
+      }}
+      hitSlop={6}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={on ? "Autoplay is on" : "Autoplay is off"}
+      style={styles.autoHit}
+    >
+      <View
+        style={[
+          styles.autoTrack,
+          {
+            backgroundColor: on
+              ? "rgba(255,255,255,0.75)"
+              : "rgba(255,255,255,0.3)",
+          },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.autoKnob,
+            { backgroundColor: on ? "#fff" : "#6f6f6f" },
+            knob,
+          ]}
+        >
+          <Svg width={11} height={11} viewBox="0 0 24 24">
+            <Path
+              d={
+                on ? "M8 5.5v13l10.5-6.5z" : "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"
+              }
+              fill={on ? "#0f0f0f" : "#fff"}
+            />
+          </Svg>
+        </Animated.View>
+      </View>
+    </Pressable>
+  );
+}
+
+const delta = (sec: number) =>
+  `${sec < 0 ? "−" : "+"}${clock(Math.abs(Math.round(sec))) || "0:00"}`;
+
+/** One button in full screen's row under the bar. */
+export function FsAction({
+  icon,
+  label,
+  onPress,
+  hint,
+}: {
+  icon: React.ReactNode;
+  label?: string;
+  onPress: () => void;
+  /** Read out instead of the label, for a button that shows only a count. */
+  hint?: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={hint ?? label}
+      style={({ pressed }) => [styles.fsAction, pressed && styles.fsActionOn]}
+    >
+      {icon}
+      {label ? <Text style={styles.fsActionText}>{label}</Text> : null}
+    </Pressable>
+  );
+}
+
+const LOCK_HINT_MS = 2500;
+
+/** Locked full screen: touches do nothing; a tap shows the lock for a moment, and tapping that unlocks. */
+function LockedStage({
+  onUnlock,
+  children,
+}: {
+  onUnlock: () => void;
+  children?: React.ReactNode;
+}) {
+  const [hint, setHint] = useState(true);
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => setHint(false), LOCK_HINT_MS);
+    return () => clearTimeout(t);
+  }, [hint]);
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={() => setHint((h) => !h)}
+        accessibilityLabel="Screen locked"
+      />
+      {children}
+      {hint ? (
+        <Animated.View
+          entering={FadeIn.duration(120)}
+          exiting={FadeOut.duration(200)}
+          style={styles.lockWrap}
+          pointerEvents="box-none"
+        >
+          <Pressable
+            onPress={() => {
+              haptic.light();
+              onUnlock();
+            }}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Unlock the screen"
+            style={styles.lockBtn}
+          >
+            <LockOpenIcon size={18} color="#fff" strokeWidth={2.2} />
+            <Text style={styles.lockText}>Tap to unlock</Text>
+          </Pressable>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
 /** The one piece of the controls that follows the clock; it re-renders alone, the rest stays put. */
 function TimeText({
   clock: ticks,
@@ -821,6 +1105,7 @@ function Btn({
   disabled,
   round,
   big,
+  slim,
 }: {
   children: React.ReactNode;
   onPress: () => void;
@@ -828,6 +1113,8 @@ function Btn({
   disabled?: boolean;
   round?: boolean;
   big?: boolean;
+  /** Inside the glass pill: narrower, so the pill stays compact. */
+  slim?: boolean;
 }) {
   return (
     <Pressable
@@ -839,6 +1126,7 @@ function Btn({
         styles.btn,
         round && styles.round,
         big && styles.big,
+        slim && styles.slim,
         disabled && { opacity: 0.35 },
       ]}
     >
@@ -922,7 +1210,43 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingTop: 6,
   },
-  auto: { paddingHorizontal: 4 },
+  tools: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: 40,
+    paddingHorizontal: 4,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.42)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.12)",
+  },
+  slim: { width: 38 },
+  autoHit: {
+    height: 40,
+    paddingHorizontal: 6,
+    justifyContent: "center",
+  },
+  // YouTube's autoplay switch: a short track, and a knob that carries play or pause.
+  autoTrack: {
+    width: 36,
+    height: 14,
+    borderRadius: 7,
+    justifyContent: "center",
+  },
+  autoKnob: {
+    position: "absolute",
+    left: 0,
+    width: 21,
+    height: 21,
+    borderRadius: 10.5,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.35,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
   ccBox: {
     minWidth: 26,
     height: 20,
@@ -951,7 +1275,6 @@ const styles = StyleSheet.create({
     marginTop: 1,
     ...SHADOW,
   },
-  switch: { transform: [{ scale: 0.8 }] },
   // Rows stacked, never overlapping, so each button gets its own touches on every platform.
   center: {
     flex: 1,
@@ -959,6 +1282,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 34,
+  },
+  // Centred on the whole screen, not on the room left between the top and bottom rows.
+  centerFull: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   bottom: {
     paddingBottom: 12,
@@ -1027,6 +1358,13 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontVariant: ["tabular-nums"],
     ...display("800"),
+  },
+  bubbleDelta: {
+    color: "rgba(255,255,255,0.75)",
+    fontSize: 12.5,
+    fontVariant: ["tabular-nums"],
+    marginTop: 1,
+    ...display("700"),
   },
   bubbleChapter: {
     color: "rgba(255,255,255,0.8)",
@@ -1114,6 +1452,53 @@ const styles = StyleSheet.create({
   // and buttons above it.
   barHitFull: { left: 16, right: 16, bottom: 10, height: 40 },
   bottomFull: { paddingBottom: 46, paddingHorizontal: 14 },
+  // With the row of actions under the bar, the bar and the time move up over it.
+  bottomOverActions: { paddingBottom: 86 },
+  barOverActions: { bottom: 50 },
+  actionRow: {
+    position: "absolute",
+    left: 14,
+    right: 14,
+    bottom: 10,
+    height: 36,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  fsAction: {
+    height: 34,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 13,
+    borderRadius: 17,
+    // Grey, not see-through black: the pills sit over the black beside the picture as often as over it.
+    backgroundColor: "rgba(38,38,38,0.78)",
+  },
+  fsActionOn: { backgroundColor: "rgba(255,255,255,0.2)" },
+  fsActionText: {
+    color: "#fff",
+    fontSize: 13,
+    fontVariant: ["tabular-nums"],
+    ...display("700"),
+  },
+  lockWrap: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 28,
+    justifyContent: "center",
+  },
+  lockBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    backgroundColor: "rgba(38,38,38,0.85)",
+  },
+  lockText: { color: "#fff", fontSize: 13.5, ...display("700") },
   topFull: { paddingTop: 12, paddingHorizontal: 10 },
   track: {
     height: 2,

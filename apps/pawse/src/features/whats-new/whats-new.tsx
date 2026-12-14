@@ -107,7 +107,7 @@ function WhatsNew() {
 }
 
 function showWhatsNew() {
-  showSheet({ header: <WhatsNew />, actions: [], cancel: "Done" });
+  showSheet({ header: <WhatsNew />, actions: [] });
 }
 
 /** Shows the card once, on the first open after updating to 1.13; a fresh install only records the version. */
