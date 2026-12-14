@@ -18,6 +18,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { lowEnd } from "../../lib/device-tier";
+import { MeshField } from "./mesh-field";
 import type { Palette } from "./palette";
 
 // White radial falloff, tinted per pool; far cheaper to draw on Android than an SVG gradient.
@@ -39,9 +40,14 @@ export function ColorField({
         entering={FadeIn.duration(FADE_MS)}
         style={StyleSheet.absoluteFill}
       >
-        {palette.colors.map((c, i) => (
-          <Pool key={i} color={c} drift={DRIFT[i]} playing={playing} />
-        ))}
+        {/* Phones draw the colours on the GPU; slow phones and the web keep the drifting pools. */}
+        {Platform.OS !== "web" && !lowEnd ? (
+          <MeshField colors={palette.colors} playing={playing} />
+        ) : (
+          palette.colors.map((c, i) => (
+            <Pool key={i} color={c} drift={DRIFT[i]} playing={playing} />
+          ))
+        )}
       </Animated.View>
       <LinearGradient
         colors={[
