@@ -856,14 +856,19 @@ export function heatOf(json: unknown): Heat | undefined {
   )) {
     const list = dig(m, "payload", "macroMarkersListEntity", "markersList");
     if (dig(list, "markerType") !== "MARKER_TYPE_HEATMAP") continue;
-    const points = arr(dig(list, "markers")).map((p) =>
+    const markers = arr(dig(list, "markers"));
+    const last = markers.at(-1);
+    const durationSec =
+      (Number(dig(last, "startMillis")) + Number(dig(last, "durationMillis"))) /
+      1000;
+    const points = markers.map((p) =>
       Math.min(1, Math.max(0, Number(dig(p, "intensityScoreNormalized")) || 0)),
     );
-    if (points.length < 10) return undefined;
+    if (points.length < 10 || !(durationSec > 0)) return undefined;
     const peaks = arr(dig(list, "markersDecoration", "timedMarkerDecorations"))
       .map((d) => Number(dig(d, "decorationTimeMillis")) / 1000)
       .filter((sec) => Number.isFinite(sec) && sec > 0);
-    return { points, peaks };
+    return { points, peaks, durationSec };
   }
   return undefined;
 }

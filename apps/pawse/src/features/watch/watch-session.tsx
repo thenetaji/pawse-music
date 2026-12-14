@@ -124,12 +124,7 @@ import {
 import { SummaryPanel } from "./ai-summary";
 import { useAiChapters, useCaptionPrefetch, useSponsorSpots } from "./ai-watch";
 import { setCaptions, useCaptions } from "./captions";
-import {
-  communityMenu,
-  HighlightPill,
-  skipToast,
-  useCrowdDetail,
-} from "./community";
+import { communityMenu, skipToast, useCrowdDetail } from "./community";
 import { type MenuPage, PlayerMenu } from "./player-menu";
 import { SponsorPrompt } from "./sponsor-prompt";
 import {
@@ -924,13 +919,6 @@ export function WatchSession({ id }: { id: string }) {
             setSetting("videoAutoplay", on);
             showToast(on ? "Autoplay is on" : "Autoplay is off");
           }}
-        />
-      ) : null}
-      {src && started && !ended && mode === "full" ? (
-        <HighlightPill
-          at={highlight?.at}
-          clock={playClock}
-          onJump={(sec) => video.seek(sec, true)}
         />
       ) : null}
       {src && started && !ended && mode === "full" && sponsorSpots.length ? (

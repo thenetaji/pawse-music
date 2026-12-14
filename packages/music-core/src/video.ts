@@ -90,6 +90,8 @@ export interface Heat {
   points: number[];
   /** The moments YouTube labels "Most replayed", in seconds. */
   peaks: number[];
+  /** The length the graph covers, which the page doesn't always give otherwise. */
+  durationSec: number;
 }
 
 export interface VideoComment {

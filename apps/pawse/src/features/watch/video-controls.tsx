@@ -695,7 +695,12 @@ export function VideoControls(p: ControlsProps) {
               style={[styles.time, styles.bestBtn]}
             >
               <View style={styles.bestDot} />
-              <Text style={styles.timeText}>Best part</Text>
+              <Text style={styles.timeText}>
+                Best part
+                <Text style={styles.bestAt}>
+                  {` · ${clock(Math.floor(p.highlight))}`}
+                </Text>
+              </Text>
             </Pressable>
           ) : null}
           {p.chapter && p.onChapters ? (
@@ -988,6 +993,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   bestDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#ff1684" },
+  bestAt: { color: "rgba(255,255,255,0.7)" },
   timeText: {
     color: "#fff",
     fontSize: 12.5,

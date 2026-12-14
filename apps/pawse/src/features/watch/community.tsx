@@ -1,7 +1,6 @@
-import type { SkipSegment, SegmentCategory } from "@pawse/innertube";
+import type { SegmentCategory, SkipSegment } from "@pawse/innertube";
 import type { Storyboard, VideoDetail } from "@pawse/music-core";
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { useMemo } from "react";
 
 import { askText, SheetNote, showSheet } from "../../components/action-sheet";
 import { showToast } from "../../components/toast";
@@ -16,10 +15,7 @@ import {
   voteThumbnail,
   voteTitle,
 } from "../../lib/contribute";
-import { haptic } from "../../lib/haptics";
-import { display } from "../../lib/type";
 import { StoryboardFrame } from "./storyboard";
-import { type Clock, useClock } from "./video-controls";
 
 export function useCrowdDetail(
   id: string,
@@ -30,36 +26,6 @@ export function useCrowdDetail(
     () =>
       d && crowd?.length && !d.chapters.length ? { ...d, chapters: crowd } : d,
     [d, crowd],
-  );
-}
-
-const PILL_WINDOW_SEC = 15;
-
-export function HighlightPill({
-  at,
-  clock: ticks,
-  onJump,
-}: {
-  at?: number;
-  clock: Clock;
-  onJump: (sec: number) => void;
-}) {
-  const now = useClock(ticks);
-  const [used, setUsed] = useState(false);
-  if (at === undefined || used || now > PILL_WINDOW_SEC || at < now + 10)
-    return null;
-  return (
-    <Pressable
-      onPress={() => {
-        haptic.light();
-        setUsed(true);
-        onJump(at);
-      }}
-      style={styles.pill}
-      accessibilityLabel="Jump to the best part"
-    >
-      <Text style={styles.pillText}>Jump to the best part</Text>
-    </Pressable>
   );
 }
 
@@ -269,19 +235,3 @@ export function communityMenu(w: Where, original?: string) {
     ],
   });
 }
-
-const styles = StyleSheet.create({
-  pill: {
-    position: "absolute",
-    left: 12,
-    bottom: 64,
-    paddingHorizontal: 12,
-    height: 30,
-    borderRadius: 15,
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.65)",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.25)",
-  },
-  pillText: { color: "#fff", fontSize: 13, ...display("700") },
-});

@@ -6,8 +6,9 @@ import type { Heat } from "@pawse/music-core";
  */
 export function bestFromHeat(
   heat: Heat | undefined,
-  durationSec: number | undefined,
+  length?: number,
 ): number | undefined {
+  const durationSec = length || heat?.durationSec;
   if (!heat || !durationSec || durationSec <= 0) return undefined;
   const n = heat.points.length;
   const at = (sec: number) =>

@@ -637,5 +637,6 @@ test("heatOf reads YouTube's Most replayed graph and its labelled moments", () =
   const heat = heatOf(heatmap);
   expect(heat?.points).toHaveLength(100);
   expect(heat?.peaks).toEqual([24.57, 76.44, 155.61]);
+  expect(heat?.durationSec).toBeCloseTo(273, 0);
   expect(heatOf({})).toBeUndefined();
 });
