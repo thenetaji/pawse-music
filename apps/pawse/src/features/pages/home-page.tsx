@@ -8,7 +8,7 @@ import type {
 import { player, usePlayerSelect } from "@pawse/player";
 import { LinearGradient } from "expo-linear-gradient";
 import type { Href } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -52,6 +52,7 @@ import { keepShelves, useHomeKeep } from "../../lib/remove-song";
 import { rowEnter } from "../../lib/row-enter";
 import { useSessionLost } from "../../lib/session-state";
 import { autoplayOn, useSetting } from "../../lib/settings";
+import { mark, reportStartup } from "../../lib/startup-timing";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
 import { refreshResources, useResource } from "../../lib/use-resource";
@@ -89,6 +90,12 @@ export default function HomePage() {
     () => yt.home(chip),
     { keep: true },
   );
+  const homeReady = !!home.data;
+  useEffect(() => {
+    if (!homeReady) return;
+    mark("home");
+    reportStartup();
+  }, [homeReady]);
   const moods = useResource<Mood[]>(
     "explore:moods",
     () => yt.moodsAndGenres(),

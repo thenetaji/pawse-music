@@ -37,10 +37,15 @@ import { startSharedSongs } from "../lib/open-shared";
 import { lockPortrait } from "../lib/orientation";
 import { getSetting, useSetting } from "../lib/settings";
 import { startSiri } from "../lib/siri";
+import { mark, reportStartup } from "../lib/startup-timing";
 import { checkOnLaunch } from "../lib/updates";
 import { startWrappedArchive } from "../lib/wrapped-archive";
 import { startYouTubeHistory } from "../lib/youtube-history";
 import { YouTubeSandboxHost } from "../lib/youtube-sandbox";
+
+mark("layout");
+
+const LATER_MS = 2500;
 
 export { ErrorScreen as ErrorBoundary } from "../components/error-screen";
 
@@ -59,24 +64,33 @@ export default function RootLayout() {
     // Android has no start-up lock; keep every screen upright until a video goes full screen.
     lockPortrait();
     const stopGuard = startNowPlayingGuard();
-    const stopSpots = startListSpotRecorder();
-    const stopFresh = startFreshFeeds();
-    const stopHistory = startYouTubeHistory();
-    const stopWrapped = startWrappedArchive();
-    const stopBackup = startAutoBackup();
     const stopJournal = startJournalRecorder();
     const stopScrobbler = startScrobbler();
-    const stopDiscord = startDiscordStatus();
-    const stopRatings = startSharingRatings();
-    const stopMindful = startMindfulTracker();
-    const stopMochi = startMochi();
     const stopAlarm = startAlarm();
-    const stopShake = startShakeShuffle();
-    const stopSorted = startSortKeeper();
     const stopShared = startSharedSongs();
     const stopSiri = startSiri();
+    // Nothing on the first screen waits for these, so they start once it has had the phone to itself.
+    const later: (() => void)[] = [];
+    const laterTimer = setTimeout(() => {
+      later.push(
+        startListSpotRecorder(),
+        startFreshFeeds(),
+        startYouTubeHistory(),
+        startWrappedArchive(),
+        startAutoBackup(),
+        startDiscordStatus(),
+        startSharingRatings(),
+        startMindfulTracker(),
+        startMochi(),
+        startShakeShuffle(),
+        startSortKeeper(),
+      );
+    }, LATER_MS);
+    // Offline, Home may never load; the launch line still gets written.
+    const reportTimer = setTimeout(reportStartup, 20_000);
     // First launch: meet the cat once the persisted library has loaded.
     const onboard = () => {
+      mark("library");
       maybeShowWhatsNew();
       if (!getSetting("onboarded", false))
         setTimeout(() => router.push("/onboarding"), 50);
@@ -85,24 +99,16 @@ export default function RootLayout() {
     if (useLibrary.persist.hasHydrated()) onboard();
     const unsub = useLibrary.persist.onFinishHydration(onboard);
     return () => {
+      clearTimeout(laterTimer);
+      clearTimeout(reportTimer);
+      for (const stop of later) stop?.();
       stopIsland();
       stopPill?.();
       stopResume();
       stopGuard();
-      stopSpots();
-      stopFresh();
-      stopHistory();
-      stopWrapped();
-      stopBackup();
       stopJournal();
       stopScrobbler();
-      stopDiscord();
-      stopRatings();
-      stopMindful();
-      stopMochi();
       stopAlarm();
-      stopShake();
-      stopSorted();
       stopShared();
       stopSiri();
       unsub();
