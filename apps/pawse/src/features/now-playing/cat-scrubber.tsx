@@ -16,6 +16,7 @@ import { AltCat } from "../cat/alt/alt-cat";
 import { useCatKind } from "../cat/alt/cat-kind";
 import { Cat, type CatColor, type CatMood } from "../cat/cat";
 import { Mouse } from "../cat/mouse";
+import { BestPartChip } from "./best-chip";
 import { QualityChip } from "./quality-chip";
 
 const CAT = 50;
@@ -397,6 +398,8 @@ export function CatScrubber({
           ) : null}
         </View>
       </GestureDetector>
+      {/* After the wire, so a tap reaches the chip rather than seeking. */}
+      <BestPartChip at={best} onSeek={onSeek} style={styles.bestAbove} />
       <View style={styles.times}>
         <Text style={[styles.time, drag !== null && styles.timeLive]}>
           {fmt(drag ?? position)}
@@ -404,7 +407,9 @@ export function CatScrubber({
         <Text style={styles.time}>
           -{fmt(Math.max(0, duration - (drag ?? position)))}
         </Text>
-        <QualityChip />
+        <View pointerEvents="box-none" style={styles.chips}>
+          <QualityChip />
+        </View>
       </View>
     </View>
   );
@@ -469,4 +474,14 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   timeLive: { color: "#fff" },
+  chips: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bestAbove: { position: "absolute", top: 0, right: 0 },
 });

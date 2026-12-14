@@ -29,7 +29,7 @@ import { Group, type Row } from "../library/song-info";
 import { EqMark } from "./eq-mark";
 import { useAccent } from "./now-palette";
 
-/** What the song plays as ("320 kbps", "AAC 256") with the equaliser's mark, centred in the time row. */
+/** What the song plays as ("320 kbps", "AAC 256") with the equaliser's mark. */
 export function QualityChip() {
   const stream = useCurrentStream();
   const length = usePlayerSelect((s) => s.current?.durationSec);
@@ -38,28 +38,26 @@ export function QualityChip() {
   const badge = stream ? qualityBadge(stream, length) : undefined;
   if (!badge && !eq) return null;
   return (
-    <View pointerEvents="box-none" style={styles.center}>
-      <Pressable
-        disabled={!badge}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel={badge ? `Sound quality, ${badge.label}` : "EQ"}
-        onPress={() => {
-          haptic.light();
-          showSheet({ header: <QualityInfo />, actions: [] });
-        }}
-        style={[styles.pill, badge?.hq && styles.pillHq]}
-      >
-        {eq ? <EqMark /> : null}
-        {eq && badge ? <View style={styles.divider} /> : null}
-        {badge ? (
-          <Text style={[styles.label, badge.hq && { color: accent }]}>
-            {badge.hq ? <Text style={styles.hq}>HQ </Text> : null}
-            {badge.label}
-          </Text>
-        ) : null}
-      </Pressable>
-    </View>
+    <Pressable
+      disabled={!badge}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={badge ? `Sound quality, ${badge.label}` : "EQ"}
+      onPress={() => {
+        haptic.light();
+        showSheet({ header: <QualityInfo />, actions: [] });
+      }}
+      style={[chipStyles.pill, badge?.hq && styles.pillHq]}
+    >
+      {eq ? <EqMark /> : null}
+      {eq && badge ? <View style={styles.divider} /> : null}
+      {badge ? (
+        <Text style={[chipStyles.label, badge.hq && { color: accent }]}>
+          {badge.hq ? <Text style={styles.hq}>HQ </Text> : null}
+          {badge.label}
+        </Text>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -159,16 +157,7 @@ function pickFormat(track: Track | undefined, stream: ResolvedStream) {
   });
 }
 
-const styles = StyleSheet.create({
-  center: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+export const chipStyles = StyleSheet.create({
   pill: {
     flexDirection: "row",
     alignItems: "center",
@@ -179,18 +168,21 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255,255,255,0.16)",
   },
-  pillHq: { borderColor: "rgba(255,255,255,0.32)" },
-  divider: {
-    width: StyleSheet.hairlineWidth,
-    height: 10,
-    backgroundColor: "rgba(255,255,255,0.25)",
-  },
   label: {
     color: "rgba(255,255,255,0.45)",
     fontSize: 11,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
     letterSpacing: 0.2,
+  },
+});
+
+const styles = StyleSheet.create({
+  pillHq: { borderColor: "rgba(255,255,255,0.32)" },
+  divider: {
+    width: StyleSheet.hairlineWidth,
+    height: 10,
+    backgroundColor: "rgba(255,255,255,0.25)",
   },
   hq: { fontWeight: "800", letterSpacing: 0.6 },
   title: { color: "#fff", fontSize: 17, ...display("700") },
