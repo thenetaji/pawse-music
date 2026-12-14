@@ -30,8 +30,9 @@ const CLIENTS_OUT = join(ROOT, "sources/innertube-clients-v2.json");
 const VENDOR = join(ROOT, "packages/innertube/vendor/ejs");
 // _video.py logs "YouTube is forcing SABR streaming" for these; they never return https URLs signed out.
 const SABR_ONLY = new Set(["web", "web_safari"]);
-// _video.py appends web_embedded for age-gated videos; it is not in _DEFAULT_CLIENTS.
-const FALLBACKS = ["web_embedded"];
+// _video.py appends these when visionos refuses a made-for-kids video (web_embedded also for age-gated ones);
+// neither is in _DEFAULT_CLIENTS.
+const FALLBACKS = ["ios_producer", "web_embedded"];
 // Pawse's own PO-token provider (web page in the sandbox) serves these; every other client needing a GVS token is dropped.
 const WEB_POT = ["web_music"];
 // yt-dlp sends its own Chrome UA for web clients; the sandbox is Safari, so tokens and requests agree on this one.
@@ -174,7 +175,7 @@ async function fetchEjs(ejs) {
     files[k] = text;
   }
   const header = /^\/\*![\s\S]*?\*\//.exec(files.lib)?.[0];
-  if (!header?.includes("Bundled Dependencies"))
+  if (!/bundled dependencies/i.test(header ?? ""))
     fail("lib bundle lost its licence header");
   const license = await get(`${RAW}/yt-dlp/ejs/${version}/LICENSE`);
   if (!license.includes("unencumbered"))

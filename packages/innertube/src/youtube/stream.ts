@@ -634,7 +634,7 @@ export async function resolveYouTubeStream(
   let worst: StreamError | undefined;
   let bot: StreamError | undefined;
   let bots = 0;
-  let unplayable = 0;
+  const unplayable = new Set<string>();
   for (const c of clients) {
     const t0 = Date.now();
     try {
@@ -659,8 +659,12 @@ export async function resolveYouTubeStream(
         continue;
       }
       if (!worst || SEVERITY[err.code] > SEVERITY[worst.code]) worst = err;
-      // One client's "Video unavailable" can be its own limit (web_music, embeds); two mean the video.
-      if (err.code === "unplayable" && ++unplayable >= UNPLAYABLE_STOP) break;
+      // One client's "Video unavailable" can be its own limit (web_music; VISIONOS on made-for-kids videos, in
+      // every variant); two different clients mean the video.
+      if (err.code === "unplayable") {
+        unplayable.add(c.clientName);
+        if (unplayable.size >= UNPLAYABLE_STOP) break;
+      }
     }
   }
   if (bot) throw bot;

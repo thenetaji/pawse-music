@@ -1,4 +1,4 @@
-# yt-dlp/ejs 0.8.0
+# yt-dlp/ejs 0.9.0
 
 The YouTube signature / n challenge solver from [yt-dlp/ejs](https://github.com/yt-dlp/ejs) (Unlicense), pinned to the exact release and SHA3-512 hashes that yt-dlp pins in `yt_dlp/extractor/youtube/jsc/_builtin/vendor/_info.py`.
 

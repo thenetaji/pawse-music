@@ -150,14 +150,24 @@ describe("client fallback chain", () => {
     ]);
   });
 
-  it("asks the next client after one says unplayable, and stops when two do", async () => {
+  it("asks the next client after one says unplayable, and stops when two different clients do", async () => {
     // web_music says "Video unavailable" for songs VISIONOS plays.
     const one = mockFetch([unplayable, player]);
     expect((await yt(one.fetch).resolve(track)).via).toBe(
       "youtube:visionos-1.03",
     );
+    // Every VISIONOS variant refuses a made-for-kids video, which ios_producer then plays.
+    const visionos = DEFAULT_STREAM_CLIENTS.slice(0, 3);
+    const producer = DEFAULT_STREAM_CLIENTS_V2.find(
+      (c) => c.name === "ios_producer",
+    )!;
+    const kids = mockFetch([unplayable, unplayable, unplayable, player]);
+    const played = await yt(kids.fetch, {
+      streamClients: [...visionos, producer],
+    }).resolve(track);
+    expect(played.via).toBe("youtube:ios_producer");
     const two = mockFetch([unplayable, unplayable, player]);
-    const err = await yt(two.fetch)
+    const err = await yt(two.fetch, { streamClients: [producer, ...visionos] })
       .resolve(track)
       .catch((e) => e);
     expect(err).toBeInstanceOf(StreamError);

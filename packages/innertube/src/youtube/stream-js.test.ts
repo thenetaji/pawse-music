@@ -73,7 +73,17 @@ function mockFetch() {
 const named = (n: string) =>
   DEFAULT_STREAM_CLIENTS_V2.find((c) => c.name === n) as StreamClient;
 const tv = named("tv_samsung");
-const embedded = named("web_embedded");
+// No longer a default (YouTube wants a GVS PO token for it), but a remote client list can still name it.
+const embedded: StreamClient = {
+  name: "web_embedded",
+  clientName: "WEB_EMBEDDED_PLAYER",
+  clientNameId: 56,
+  clientVersion: "2.20260708.00.00",
+  userAgent: "Mozilla/5.0 Safari/605.1.15",
+  context: {},
+  thirdParty: { embedUrl: "https://www.reddit.com/" },
+  needs: ["js"],
+};
 const webMusic = named("web_music");
 const pot: StreamClient = {
   ...tv,
@@ -148,7 +158,7 @@ describe("clients that need a PO token", () => {
       "visionos",
       "visionos_app-1.04",
       "visionos_music-1.02",
-      "web_embedded",
+      "ios_producer",
     ]);
     expect(webMusic.needs).toEqual(["js", "pot"]);
   });

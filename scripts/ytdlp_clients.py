@@ -9,7 +9,8 @@ POLICY_CALLS = ('GvsPoTokenPolicy', 'PlayerPoTokenPolicy', 'SubsPoTokenPolicy')
 CLIENT_KEYS = {
     'INNERTUBE_CONTEXT', 'INNERTUBE_CONTEXT_CLIENT_NAME', 'INNERTUBE_HOST', 'REQUIRE_JS_PLAYER', 'REQUIRE_AUTH',
     'SUPPORTS_COOKIES', 'SUPPORTS_AD_PLAYBACK_CONTEXT', 'GVS_PO_TOKEN_POLICY', 'PLAYER_PO_TOKEN_POLICY',
-    'SUBS_PO_TOKEN_POLICY', 'AUTHENTICATED_USER_AGENT', 'PLAYER_PARAMS',
+    'SUBS_PO_TOKEN_POLICY', 'AUTHENTICATED_USER_AGENT', 'PLAYER_PARAMS', 'FORCE_STS_SUFFIX',
+    'DISCARD_FETCHED_CONFIG',
 }
 
 
@@ -75,7 +76,8 @@ def clients_from(base_src):
             g.setdefault(p, dict(POLICY_DEFAULTS))
         for k in ('PLAYER_PO_TOKEN_POLICY', 'SUBS_PO_TOKEN_POLICY'):
             c.setdefault(k, dict(POLICY_DEFAULTS))
-        for k in ('REQUIRE_AUTH', 'SUPPORTS_COOKIES', 'SUPPORTS_AD_PLAYBACK_CONTEXT'):
+        for k in ('REQUIRE_AUTH', 'SUPPORTS_COOKIES', 'SUPPORTS_AD_PLAYBACK_CONTEXT', 'FORCE_STS_SUFFIX',
+                  'DISCARD_FETCHED_CONFIG'):
             c.setdefault(k, False)
         client.setdefault('hl', 'en')
         if name.endswith('_embedded'):

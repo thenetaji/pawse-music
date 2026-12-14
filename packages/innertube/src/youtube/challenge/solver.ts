@@ -1,4 +1,4 @@
-// Runs yt-dlp/ejs (Unlicense) the way yt-dlp's jsc director does: lib + Object.assign(globalThis, lib) + core + jsc(input).
+// Runs yt-dlp/ejs (Unlicense) the way yt-dlp's ejs.py does: lib, a require() over it, core, then jsc.default(input).
 import { EJS_CORE } from "../../../vendor/ejs/generated/core";
 import { EJS_INFO } from "../../../vendor/ejs/generated/info";
 import { EJS_LIB } from "../../../vendor/ejs/generated/lib";
@@ -33,8 +33,18 @@ const SOLVE_TIMEOUT_MS = 10_000;
 const MAX_ENTRIES = 2000;
 
 // Sandbox side: installs once, keeps the newest preprocessed player, and asks for whatever it lacks.
-const installCode = () =>
-  `${EJS_LIB}\n;Object.assign(globalThis, lib);\n${EJS_CORE}\n;${STATE} = { jsc: jsc, version: ${JSON.stringify(EJS_INFO.version)}, pre: {} };\nreturn true;`;
+// ejs 0.9 core asks for meriyah and astring through require(); older cores read them off globalThis.
+const installCode = () => `${EJS_LIB}
+;Object.assign(globalThis, lib);
+function require(name) {
+  const r = (lib?.lib ?? lib)[name];
+  if (!r) throw new Error("Missing library: " + name);
+  return r;
+}
+if (typeof structuredClone !== "function") globalThis.structuredClone = (x) => JSON.parse(JSON.stringify(x));
+${EJS_CORE}
+;${STATE} = { jsc: jsc.default ?? jsc, version: ${JSON.stringify(EJS_INFO.version)}, pre: {} };
+return true;`;
 
 const solveCode = (input: object) => `
 const s = ${STATE};

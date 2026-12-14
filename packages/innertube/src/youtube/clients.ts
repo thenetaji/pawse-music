@@ -113,16 +113,21 @@ const tvSamsung: StreamClient = {
   needs: ["js"],
 };
 
-const webEmbedded: StreamClient = {
-  name: "web_embedded",
-  clientName: "WEB_EMBEDDED_PLAYER",
-  clientNameId: 56,
-  clientVersion: "2.20260708.00.00",
+// No sig/n challenge and AAC/H.264 only; yt-dlp falls back to it when VISIONOS refuses a made-for-kids video.
+const iosProducer: StreamClient = {
+  name: "ios_producer",
+  clientName: "IOS_PRODUCER",
+  clientNameId: 92,
+  clientVersion: "0.147.945",
   userAgent:
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
-  context: {},
-  thirdParty: { embedUrl: "https://www.reddit.com/" },
-  needs: ["js"],
+    "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+  context: {
+    deviceMake: "Apple",
+    deviceModel: "iPhone16,2",
+    osName: "iPhone",
+    osVersion: "18.3.2.22D82",
+  },
+  needs: [],
 };
 
 /** Built-in order for builds that solve sig/n challenges; mirrored in sources/innertube-clients-v2.json. */
@@ -132,21 +137,21 @@ export const DEFAULT_STREAM_CLIENTS_V2: StreamClient[] = [
   { ...visionos("1.02"), name: "visionos", needs: [] },
   { ...visionosApp, needs: [] },
   { ...visionosMusic, needs: [] },
-  webEmbedded,
+  iosProducer,
 ];
 
 /**
  * Videos on builds that solve sig/n challenges. web_music's PO token gets through when YouTube bot-checks the
- * VISIONOS family on a phone's network; it refuses most non-music videos, so the TV and embed clients follow,
- * then VISIONOS. Not mirrored remotely: the video client keeps its built-in list.
+ * VISIONOS family on a phone's network; it refuses most non-music videos, so the TV client follows, then
+ * VISIONOS, then ios_producer for made-for-kids videos. Not mirrored remotely: the video client keeps its built-in list.
  */
 export const DEFAULT_VIDEO_STREAM_CLIENTS_V2: StreamClient[] = [
   webMusic,
   tvSamsung,
-  webEmbedded,
   { ...visionos("1.02"), name: "visionos", needs: [] },
   { ...visionosApp, needs: [] },
   { ...visionosMusic, needs: [] },
+  iosProducer,
 ];
 
 /** Android order (ExoPlayer), mirrored under `android` in the remote config. ANDROID_VR is gone: every format 403s since 2026-08-17. */
