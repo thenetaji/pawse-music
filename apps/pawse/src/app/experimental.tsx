@@ -1,5 +1,7 @@
-import { Foot, Section, Toggle } from "../components/settings-rows";
+import { Platform } from "react-native";
+import { Foot, Link, Section, Toggle } from "../components/settings-rows";
 import { Screen } from "../components/ui";
+import { peekCat } from "../features/cat/island-peek";
 import { useAiStatus } from "../lib/ai/model";
 import { useSetting } from "../lib/settings";
 
@@ -8,8 +10,28 @@ const MODEL = "Apple Intelligence";
 export default function Experimental() {
   const videos = useSetting("videos", true);
   const status = useAiStatus();
+  const peeks = useSetting("catPeek", false);
   return (
     <Screen title="Experimental" back bottomInset={60}>
+      {Platform.OS !== "web" ? (
+        <>
+          <Section title="Island">
+            <Toggle
+              k="catPeek"
+              label="A cat peeks out of the island"
+              def={false}
+            />
+            {peeks ? (
+              <Link label="Show me" onPress={() => peekCat("like")} />
+            ) : null}
+          </Section>
+          <Foot>
+            A cheeky cat grips the edge of the Dynamic Island, peeks out, grins
+            and ducks back: when you like a song, and now and then as a new one
+            starts. Phones without an island get a small black pill for it.
+          </Foot>
+        </>
+      ) : null}
       {status && status !== "unavailable" ? (
         <>
           {videos ? (

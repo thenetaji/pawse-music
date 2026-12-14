@@ -62,7 +62,7 @@ export type CatMood =
 
 export type CatColor = "orange" | "black" | "white" | "grey";
 
-const FUR: Record<
+export const FUR: Record<
   CatColor,
   { fur: [string, string, string]; stripe: string; muzzle: [string, string] }
 > = {

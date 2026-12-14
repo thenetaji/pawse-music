@@ -16,6 +16,7 @@ import { useLibrary } from "../data/library";
 import { startScrobbler } from "../data/scrobbler";
 import { startSortKeeper } from "../data/sorted-playlists";
 import { startAlarm } from "../features/alarm/alarm";
+import { IslandPeek, startIslandPeeks } from "../features/cat/island-peek";
 import { startMochi } from "../features/cat/mochi";
 import { startAndroidPill } from "../features/island/android-pill";
 import { startIslandController } from "../features/island/island";
@@ -84,6 +85,7 @@ export default function RootLayout() {
         startMochi(),
         startShakeShuffle(),
         startSortKeeper(),
+        startIslandPeeks(),
       );
     }, LATER_MS);
     // Offline, Home may never load; the launch line still gets written.
@@ -193,6 +195,7 @@ export default function RootLayout() {
           <WatchHost />
           <MindfulCard />
           <ActionSheetHost />
+          <IslandPeek />
           <ToastHost />
           <YouTubeSandboxHost />
         </View>
