@@ -23,7 +23,6 @@ import Sparkles from "lucide-react-native/icons/sparkles";
 import ThumbsDownIcon from "lucide-react-native/icons/thumbs-down";
 import ThumbsUpIcon from "lucide-react-native/icons/thumbs-up";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Svg, { Path } from "react-native-svg";
 import {
   BackHandler,
   Platform,
@@ -48,6 +47,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 import { SheetNote, showSheet } from "../../components/action-sheet";
 import { CloseGlyph, DeArrowMark } from "../../components/glyphs";
@@ -90,6 +90,7 @@ import { useVotes } from "../../lib/dislikes";
 import { ytv } from "../../lib/engine";
 import { noteWatching, useFocus } from "../../lib/focus";
 import { haptic } from "../../lib/haptics";
+import { bestFromHeat } from "../../lib/heat";
 import { imageFade } from "../../lib/image-fade";
 import { push } from "../../lib/nav";
 import { networkKind } from "../../lib/net";
@@ -262,7 +263,7 @@ export function WatchSession({ id }: { id: string }) {
   const skips = useRef<SkipSegment[]>([]);
   const keep = useVideoFilter();
   const brand = useBranding(id);
-  const highlight = useHighlight(id);
+  const crowdHighlight = useHighlight(id);
   const focus = useFocus();
   const signedIn = useLibrary((s) => !!s.settings.cookies);
   const [panel, setPanel] = useState<
@@ -350,6 +351,10 @@ export function WatchSession({ id }: { id: string }) {
     crowd,
   );
   const v = d?.video;
+  // SponsorBlock's highlight when someone marked one; else the moment YouTube says is most replayed.
+  const heatBest = bestFromHeat(d?.heat, v?.durationSec);
+  const highlight =
+    crowdHighlight ?? (heatBest !== undefined ? { at: heatBest } : undefined);
   const sponsorSpots = useSponsorSpots(id, src?.stream.captions);
   const canSummarize =
     useAiFeature("aiSummary") && !!src?.stream.captions?.length;
@@ -905,6 +910,7 @@ export function WatchSession({ id }: { id: string }) {
           cc={cc.available ? cc.on : undefined}
           cues={cc.cues}
           storyboard={src.stream.storyboard}
+          heat={d?.heat?.points}
           highlight={highlight?.at}
           onBestPart={() => {
             if (highlight) video.seek(highlight.at, true);

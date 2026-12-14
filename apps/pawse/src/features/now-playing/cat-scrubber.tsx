@@ -30,6 +30,8 @@ type Props = {
   cups: [string, string];
   playing: boolean;
   trackId?: string;
+  /** Where the song's most replayed part starts. */
+  best?: number;
   onSeek: (sec: number) => void;
   onLike: () => void;
 };
@@ -69,6 +71,7 @@ type Episode = "cable" | "note" | "prank" | "peek" | "tease" | null;
 
 // The progress line is a wire the cat sits on. Drag or tap the wire to seek; tap, double-tap or hold the cat to play.
 export function CatScrubber({
+  best,
   position,
   duration,
   mood,
@@ -336,6 +339,13 @@ export function CatScrubber({
         >
           <View style={styles.wire}>
             <View style={[styles.played, { width: x }]} />
+            {best !== undefined && duration > 0 && width > 0 ? (
+              <View
+                pointerEvents="none"
+                accessibilityLabel="Most replayed part"
+                style={[styles.best, { left: (best / duration) * width - 3 }]}
+              />
+            ) : null}
           </View>
           {showCat ? (
             <Animated.View
@@ -414,6 +424,14 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   played: { height: 4, backgroundColor: "rgba(255,255,255,0.85)" },
+  best: {
+    position: "absolute",
+    top: 0,
+    width: 6,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#FF1684",
+  },
   cat: { position: "absolute", bottom: 1, width: CAT, height: CAT },
   alt: {
     position: "absolute",

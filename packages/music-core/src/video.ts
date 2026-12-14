@@ -81,6 +81,15 @@ export interface VideoDetail {
   likes?: number;
   /** Token for the first page of comments; absent when comments are off. */
   comments?: string;
+  /** YouTube's "Most replayed" graph, on videos watched enough to have one. */
+  heat?: Heat;
+}
+
+/** How much each part of a video is replayed: equal slices from start to end, 0 to 1. */
+export interface Heat {
+  points: number[];
+  /** The moments YouTube labels "Most replayed", in seconds. */
+  peaks: number[];
 }
 
 export interface VideoComment {

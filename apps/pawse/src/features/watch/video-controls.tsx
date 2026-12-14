@@ -124,6 +124,8 @@ export type ControlsProps = {
   storyboard?: Storyboard;
   /** The chapter playing now, shown by the time; tapping it opens the list of chapters. */
   chapter?: string;
+  /** YouTube's "Most replayed" graph, drawn over the bar while you drag along it. */
+  heat?: number[];
   onChapters?: () => void;
 };
 
@@ -263,6 +265,27 @@ function stageGesture(
 }
 
 /** YouTube's player chrome: tap for controls, double-tap a side to skip 10 s, drag the red bar to seek. */
+const HEAT_H = 36;
+
+/** A soft hill over the bar, high where people replay most, like YouTube's. */
+function HeatGraph({ points, width }: { points: number[]; width: number }) {
+  const step = width / Math.max(1, points.length - 1);
+  const line = points
+    .map(
+      (v, i) =>
+        `${(i * step).toFixed(1)},${(HEAT_H - v * HEAT_H * 0.9).toFixed(1)}`,
+    )
+    .join(" L");
+  return (
+    <Svg pointerEvents="none" width={width} height={HEAT_H} style={styles.heat}>
+      <Path
+        d={`M0,${HEAT_H} L${line} L${width},${HEAT_H} Z`}
+        fill="rgba(255,255,255,0.22)"
+      />
+    </Svg>
+  );
+}
+
 export function VideoControls(p: ControlsProps) {
   const [shown, setShown] = useState(true);
   // Bumped by every touch so the hide timer starts over.
@@ -714,6 +737,9 @@ export function VideoControls(p: ControlsProps) {
             onLayout={(e) => setBarW(e.nativeEvent.layout.width)}
             collapsable={false}
           >
+            {dragging && p.heat && barW ? (
+              <HeatGraph points={p.heat} width={barW} />
+            ) : null}
             <View style={[styles.track, shown && styles.trackOn]}>
               <Animated.View
                 style={[styles.loaded, loadedStyle]}
@@ -1069,6 +1095,7 @@ const styles = StyleSheet.create({
     ...display("700"),
   },
   // Straddles the video's bottom edge, so a drag can start just under the picture too.
+  heat: { position: "absolute", left: 0, bottom: "50%" },
   barHit: {
     position: "absolute",
     left: 0,

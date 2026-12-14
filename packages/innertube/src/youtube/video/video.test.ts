@@ -1,4 +1,6 @@
+import heatmap from "./__fixtures__/next-heatmap.json";
 import {
+  heatOf,
   parseComments,
   parseLockup,
   parseVideoDetail,
@@ -629,4 +631,11 @@ describe("shortCount", () => {
     expect(shortCount("999 views")).toBe("999 views");
     expect(shortCount("No views")).toBe("No views");
   });
+});
+
+test("heatOf reads YouTube's Most replayed graph and its labelled moments", () => {
+  const heat = heatOf(heatmap);
+  expect(heat?.points).toHaveLength(100);
+  expect(heat?.peaks).toEqual([24.57, 76.44, 155.61]);
+  expect(heatOf({})).toBeUndefined();
 });

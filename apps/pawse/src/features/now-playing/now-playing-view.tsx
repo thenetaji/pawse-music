@@ -60,6 +60,7 @@ import { imageFade } from "../../lib/image-fade";
 import { activeLine } from "../../lib/lrc";
 import { useSetting } from "../../lib/settings";
 import { useSongArt } from "../../lib/song-art";
+import { useSongBest } from "../../lib/song-best";
 import { display } from "../../lib/type";
 import { useSettled } from "../../lib/use-settled";
 import { songVibe } from "../../lib/vibe";
@@ -853,8 +854,10 @@ function Scrubber({
   const status = usePlayerSelect((s) => s.status);
   const { position, duration } = useProgress();
   const mood = useCatMood(status, liked, track, sourceTitle);
+  const best = useSongBest(track);
   return (
     <CatScrubber
+      best={best}
       position={position}
       duration={duration || track?.durationSec || 0}
       mood={mood}

@@ -4,6 +4,9 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- **Most replayed.** Videos show YouTube's "Most replayed" graph over the bar while you drag along it, and Best part now uses YouTube's most replayed moment when nobody has marked one on SponsorBlock.
+- **The best part of a song.** When a song's music video is the same length, a pink mark on its progress bar shows the part people replay most.
+- Pawse opens a little faster: backups, Wrapped, feeds and other background jobs start a couple of seconds after the first screen instead of with it. Diagnostics now note how long each step of opening took.
 - **Lighter on slower Android phones.** Home lets go of shelves far above or below the screen instead of keeping every picture in memory, video cards load pictures the size they show, and the Now Playing cover matches the screen.
 - Slower Android phones (under 4.5 GB of RAM) start with still cats, no cat on the progress bar, no mouse visits and a background that doesn't drift. Auto video quality stops at 720p and one song is prepared ahead. All of it can be turned back on in Settings.
 - Android: the volume bar on Now Playing is gone; it didn't follow the volume reliably, and the phone's buttons still work.

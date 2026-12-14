@@ -1,12 +1,13 @@
 import type {
+  ChannelAbout,
   ChannelItem,
   ChannelPage,
-  ChannelAbout,
   ChannelSort,
   ChannelTab,
   ChannelTabPage,
   CommentPage,
   FeedChip,
+  Heat,
   Thumbnail,
   VideoComment,
   VideoDetail,
@@ -848,6 +849,25 @@ const dedupe = (cs: { title: string; startSec: number }[]) => {
 };
 
 /** The `next` response of a watch page. */
+/** The "Most replayed" graph, where yt-dlp reads it: a macro markers list of type heatmap. */
+export function heatOf(json: unknown): Heat | undefined {
+  for (const m of arr(
+    dig(json, "frameworkUpdates", "entityBatchUpdate", "mutations"),
+  )) {
+    const list = dig(m, "payload", "macroMarkersListEntity", "markersList");
+    if (dig(list, "markerType") !== "MARKER_TYPE_HEATMAP") continue;
+    const points = arr(dig(list, "markers")).map((p) =>
+      Math.min(1, Math.max(0, Number(dig(p, "intensityScoreNormalized")) || 0)),
+    );
+    if (points.length < 10) return undefined;
+    const peaks = arr(dig(list, "markersDecoration", "timedMarkerDecorations"))
+      .map((d) => Number(dig(d, "decorationTimeMillis")) / 1000)
+      .filter((sec) => Number.isFinite(sec) && sec > 0);
+    return { points, peaks };
+  }
+  return undefined;
+}
+
 export function parseVideoDetail(json: unknown, id: string): VideoDetail {
   const results = arr(
     dig(
@@ -920,6 +940,7 @@ export function parseVideoDetail(json: unknown, id: string): VideoDetail {
     video,
     ...(description ? { description } : {}),
     chapters: chaptersOf(json),
+    heat: heatOf(json),
     related,
     ...(clean(text(owner?.subscriberCountText))
       ? { subscribersText: clean(text(owner?.subscriberCountText)) }
