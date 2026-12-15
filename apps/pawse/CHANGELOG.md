@@ -5,13 +5,15 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 ## [Unreleased]
 
 - **Pets on the Dynamic Island (Experimental).** The cat stays perched through pauses and song skips while a track is selected, nods to detected bass hits while music plays, and hides during landscape video playback. Choose a cat tinted to match each cover, one of five fixed cat colours, or a new round-eared mouse that brings cheese for a like. Phones without an island get a small black pill for pets.
+- **Your pet in the Live Activity.** With an island pet chosen, it also sits by the artwork in the Dynamic Island and on the Lock Screen while Pawse is in the background, in its own colours: asleep when paused, happy on a song you like. Needs the new app build, not just an in-app update.
+- **Native menus in Settings.** On iPhone a setting with choices opens the system pull-down menu with a tick on the current one. Android switches are the new Material 3 ones.
 - **Action sheets are solid and easier to read.** They no longer blur or show through the screen beneath them, and swipe-to-dismiss follows your release speed.
 - **A living Now Playing background.** The cover's colours now flow slowly into each other, drawn on the phone's graphics chip; they slow down while paused. Slower phones keep the drifting colours.
 - **Full screen stays put.** A new video no longer swings to landscape and back: turning the phone for full screen works again only once you've held it upright. Coming back from the home screen or picture in picture keeps full screen, and on iPhone the video comes back out of picture in picture, like YouTube.
 - **A fuller landscape player.** Previous, play and next sit in the middle of the screen, spaced like YouTube's. A row under the bar has Like, Comments (they open beside the video), Save, Speed and Lock, which ignores touches until you tap Tap to unlock. The Most replayed hill shows over the bar.
 - **Slide to seek.** Drag sideways anywhere on a video to move through it, with the frame and how far you've moved.
 - A YouTube-style autoplay switch, the player's switches grouped in one glass pill, and a smoother loader.
-- Menus have no Cancel button: swipe down or tap outside to close. On iOS 26 they're Liquid Glass.
+- Menus have no Cancel button: swipe down or tap outside to close.
 - Diagnostics note when YouTube refuses a change Pawse sends (a playlist, a like), so the reason shows up in the log.
 - **Most replayed.** Videos show YouTube's "Most replayed" graph over the bar while you drag along it, and Best part now uses YouTube's most replayed moment when nobody has marked one on SponsorBlock.
 - **The best part of a song.** When a song's music video is the same length, a pink mark on its progress bar shows the part people replay most.
