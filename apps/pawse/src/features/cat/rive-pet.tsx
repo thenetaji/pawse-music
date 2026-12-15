@@ -19,6 +19,8 @@ export type RivePetProps = {
   /** A bundled .riv, `require("…/pet.riv")`. */
   source: number;
   playing: boolean;
+  /** Keep the loaded file while suspending rendering and beat callbacks offscreen. */
+  active?: boolean;
   /** Out from behind the island (the file's `shown`); defaults to true. */
   shown?: boolean;
   /** Bump to fire the love reaction (a like). */
@@ -41,6 +43,7 @@ export type RivePetProps = {
 export function RivePet({
   source,
   playing,
+  active = true,
   shown = true,
   love,
   pet = 0,
@@ -63,7 +66,7 @@ export function RivePet({
   useEffect(() => {
     if (riveFile && instance) onReady?.();
   }, [riveFile, instance, onReady]);
-  useEffect(() => setPlaying(playing), [playing, setPlaying]);
+  useEffect(() => setPlaying(playing && active), [playing, active, setPlaying]);
   useEffect(() => setShown(shown), [shown, setShown]);
   useEffect(() => {
     if (love) fireLove();
@@ -72,13 +75,13 @@ export function RivePet({
     if (pet) firePet();
   }, [pet, firePet]);
 
-  useBeatFeed(playing);
+  useBeatFeed(playing && active);
   useAnimatedReaction(
     () => beatFeed.onsetAt.value,
     (at, prev) => {
-      if (playing && prev !== null && at !== prev) runOnJS(fireBeat)();
+      if (active && playing && prev !== null && at !== prev) runOnJS(fireBeat)();
     },
-    [playing],
+    [playing, active],
   );
 
   if (!riveFile) return null;
@@ -93,6 +96,8 @@ export function RivePet({
         file={riveFile}
         dataBind={instance ?? undefined}
         autoPlay
+        paused={!active}
+        frameRate={30}
         fit={Fit.Contain}
         style={style}
         onError={() => onFail?.()}

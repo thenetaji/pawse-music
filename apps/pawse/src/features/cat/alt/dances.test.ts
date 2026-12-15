@@ -1,4 +1,4 @@
-import { DANCES, danceFor, nextDance } from "./dances";
+import { createDancePicker, DANCES, danceFor, nextDance } from "./dances";
 
 describe("nextDance", () => {
   it("never repeats the dance that is showing", () => {
@@ -40,5 +40,31 @@ describe("danceFor", () => {
     for (const id of ids("groove", true))
       expect(["moon", "night", "mochi", "poses"]).toContain(id);
     expect(ids("hype", true)).toContain("party");
+  });
+});
+
+
+describe("dance cache", () => {
+  it("shares the song choice and changes it when delayed sad evidence arrives", () => {
+    const pick = createDancePicker(() => 0.9);
+    const initial = pick("track", "hype");
+    expect(pick("track", "hype")).toBe(initial);
+    const corrected = pick("track", "sad");
+    expect(["moon", "night"]).toContain(DANCES[corrected].id);
+    expect(corrected).not.toBe(initial);
+    expect(pick("track", "sad")).toBe(corrected);
+  });
+
+  it("never picks party or giggling art for an unknown song", () => {
+    const calm = ["moon", "night", "mochi", "poses", "box"];
+    for (const random of [0, 0.25, 0.5, 0.99]) {
+      const pick = createDancePicker(() => random);
+      expect(calm).toContain(DANCES[pick("unknown", "groove")].id);
+    }
+  });
+
+  it("keeps sad songs out of the broader night-time dance pool", () => {
+    const pick = createDancePicker(() => 0.99);
+    expect(["moon", "night"]).toContain(DANCES[pick("sad", "sad", true)].id);
   });
 });

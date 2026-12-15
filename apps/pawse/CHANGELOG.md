@@ -4,6 +4,10 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- The island and Lock Screen activity use the real playback position after resuming or seeking, and refresh when Pawse enters or leaves the foreground.
+- The cat uses cached song mood tags as well as titles and playlists. Sad songs get a quiet expression; unknown and calm songs get gentle motion. A song’s mood can update when cached metadata arrives.
+- The island pet waits for the screen to settle before appearing. Switching apps keeps its animation loaded and pauses it in the background, so returning doesn’t reload the pet or replay its full entrance.
+
 ## [1.18.2] - 2026-12-15
 
 - **Island styles, fewer and clearer.** Four now: Classic (sound bars in a filling ring), Time left (the only one with the countdown), Vinyl (a little record with the song's cover as its label) and Tail clock (your pet's tail curls round as the song plays). The style now shows in the small bubble next to iOS's own player and on the right of the expanded island too; before, both always showed the timer. Paw steps moved to Tail clock, Glow bar and Countdown to Time left.

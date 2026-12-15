@@ -9,6 +9,7 @@ import Animated, {
 
 import { beatFeed, useBeatFeed } from "../beat-feed";
 import { useCatCalm, useCatVisible } from "../use-cat-motion";
+import { useCurrentSongEmotion } from "../song-emotion";
 import { kittenFrame, SHEET } from "./kitten-frames";
 
 const sheet = require("../../../../assets/cats/kitten.png");
@@ -29,21 +30,24 @@ export function KittenCat({
   const visible = useCatVisible();
   const calm = useCatCalm();
   const run = visible && !calm;
+  const emotion = useCurrentSongEmotion();
+  const lively = playing && emotion === "hype";
   const scale = size / SHEET.frameH;
   const frameW = SHEET.frameW * scale;
 
   const index = useSharedValue(0);
   const lift = useSharedValue(0);
   const jumpAt = useSharedValue(0);
-  const still = useSharedValue(!playing);
+  const still = useSharedValue(!lively);
 
-  useBeatFeed(playing && run);
+  useBeatFeed(lively && run);
   useEffect(() => {
-    still.set(!playing);
-  }, [playing, still]);
+    still.set(!lively);
+  }, [lively, still]);
   useEffect(() => {
-    if (liked && run) jumpAt.set(Date.now());
-  }, [liked, run, jumpAt]);
+    if (liked && run && emotion !== "sad") jumpAt.set(Date.now());
+    if (emotion === "sad") jumpAt.set(0);
+  }, [liked, run, emotion, jumpAt]);
 
   const loop = useFrameCallback(() => {
     const now = Date.now();

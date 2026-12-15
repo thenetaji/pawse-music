@@ -3,7 +3,6 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import {
   AppState,
   type GestureResponderEvent,
-  InteractionManager,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  cancelAnimation,
   Easing,
   interpolate,
   runOnJS,
@@ -50,6 +50,8 @@ import { useWatch } from "../watch/store";
 import { beatFeed, useBeatFeed } from "./beat-feed";
 import type { CatColor, FUR } from "./cat";
 import { RivePet } from "./rive-pet";
+import { afterPetSettles } from "./pet-settle";
+import { useCurrentSongEmotion } from "./song-emotion";
 
 // The pet lives behind the Dynamic Island while a track is selected: its paws grip the rim and it looks around.
 // iPhone draws the island over every app, so nothing can show
@@ -89,9 +91,17 @@ export function peekCat(reason: "song" | "like" = "like"): void {
 
 /** Peeks on a like, and now and then as a new song starts. Called once the first screen has settled. */
 export function startIslandPeeks(): () => void {
-  const settle = InteractionManager.runAfterInteractions(() =>
-    usePeek.setState({ ready: true }),
-  );
+  let cancelSettle = () => {};
+  const settle = () => {
+    cancelSettle();
+    if (usePeek.getState().ready || AppState.currentState !== "active") return;
+    cancelSettle = afterPetSettles(() => usePeek.setState({ ready: true }));
+  };
+  settle();
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state === "active") settle();
+    else cancelSettle();
+  });
   const offLike = onLike((_t, on) => on && peekCat("like"));
   const offSong = usePlayerStore.subscribe((s, prev) => {
     const id = s.tracks[s.index]?.id;
@@ -102,7 +112,8 @@ export function startIslandPeeks(): () => void {
       usePeek.setState({ tucked: false });
   });
   return () => {
-    settle.cancel();
+    cancelSettle();
+    appState.remove();
     offLike();
     offSong();
     offWatch();
@@ -166,14 +177,21 @@ export function IslandPeek() {
   const [doneRun, setDoneRun] = useState(0);
   // Keep the pet anchored to its track so pause/resume and skip transitions
   // never make it duck in and out.
-  const perched = enabled && foreground && hasTrack && !landscapeVideo;
-  useBeatFeed(ready && perched && playing && !reduceMotion);
+  const perched = enabled && hasTrack && !landscapeVideo;
+  useBeatFeed(ready && foreground && perched && playing && !reduceMotion);
 
   useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) =>
-      setForeground(state === "active"),
-    );
-    return () => sub.remove();
+    let cancelResume = () => {};
+    const sub = AppState.addEventListener("change", (state) => {
+      cancelResume();
+      if (state === "active")
+        cancelResume = afterPetSettles(() => setForeground(true), 120);
+      else setForeground(false);
+    });
+    return () => {
+      cancelResume();
+      sub.remove();
+    };
   }, []);
 
   const canPeek = enabled && foreground && !landscapeVideo;
@@ -206,6 +224,8 @@ export function IslandPeek() {
         reason={reason}
         run={run}
         playing={playing}
+        active={foreground && !reduceMotion}
+        visible={foreground}
       />
     </Overlay>
   );
@@ -393,6 +413,8 @@ function Peek({
   reason,
   run,
   playing,
+  active,
+  visible,
 }: {
   perched: boolean;
   pet: PeekPet;
@@ -401,6 +423,8 @@ function Peek({
   reason: "song" | "like";
   run: number;
   playing: boolean;
+  active: boolean;
+  visible: boolean;
 }) {
   const fur = peekFur(pet, artworkAccent);
   const dark =
@@ -411,6 +435,10 @@ function Peek({
   // no island, so the pet climbs down from the top of the screen, centred on the camera hole.
   const { island, android, edge, shiftX } = useIslandEdge();
 
+  const emotion = useCurrentSongEmotion();
+  const energetic = emotion === "hype";
+  const reveal = useSharedValue(0);
+  const arrived = useRef(false);
   const paws = useSharedValue(0);
   const head = useSharedValue(0);
   const look = useSharedValue(0);
@@ -437,6 +465,21 @@ function Peek({
   // The drawn cat stays until the Rive one has loaded, so a slow or silent load never leaves no cat.
   const [riveReady, setRiveReady] = useState(false);
   const riveShown = rive && riveReady;
+  const wasRiveShown = useRef(false);
+  useEffect(() => {
+    if (riveShown && !wasRiveShown.current) {
+      reveal.set(0);
+      reveal.set(withTiming(1, { duration: 300, easing: Easing.out(Easing.quad) }));
+    }
+    wasRiveShown.current = riveShown;
+  }, [riveShown, reveal]);
+  useEffect(() => {
+    reveal.set(withTiming(visible ? 1 : 0, { duration: visible ? 220 : 0 }));
+  }, [visible, reveal]);
+  const revealStyle = useAnimatedStyle(() => ({
+    opacity: reveal.get(),
+    transform: [{ translateY: (1 - reveal.get()) * -3 }],
+  }));
   // A passing peek ducks back in after a moment; a perched pet stays out.
   const [ducked, setDucked] = useState(false);
   useEffect(() => {
@@ -552,7 +595,10 @@ function Peek({
   useAnimatedReaction(
     () => beatFeed.onsetAt.get(),
     (onset, previous) => {
-      if (!perched || !playing || onset <= 0 || onset === previous) return;
+      if (
+        !active || !energetic || !perched || !playing ||
+        onset <= 0 || onset === previous
+      ) return;
       beatMotion.set(
         withSequence(
           withSpring(1, { damping: 16, stiffness: 360 }),
@@ -560,14 +606,35 @@ function Peek({
         ),
       );
     },
-    [perched, playing],
+    [active, energetic, perched, playing],
   );
   useEffect(() => {
-    const out = Easing.out(Easing.back(1.6));
+    const values = [paws, head, look, blink, note, pill, bob, beatMotion, petted];
+    if (!active) {
+      values.forEach((value) => cancelAnimation(value));
+      bob.set(0);
+      beatMotion.set(0);
+      petted.set(0);
+      look.set(0);
+      blink.set(1);
+      if (perched) {
+        paws.set(1);
+        head.set(1);
+        pill.set(1);
+      }
+      return;
+    }
+    const returning = arrived.current;
+    arrived.current = true;
+    const out = Easing.out(Easing.cubic);
     if (perched) {
       pill.set(withTiming(1, { duration: 160 }));
-      paws.set(withDelay(120, withTiming(1, { duration: 240, easing: out })));
-      head.set(withDelay(300, withSpring(1, { damping: 9, stiffness: 170 })));
+      paws.set(returning ? 1 : withDelay(100,
+        withTiming(1, { duration: 280, easing: out }),
+      ));
+      head.set(returning ? 1 : withDelay(260,
+        withSpring(1, { damping: 15, stiffness: 130, mass: 0.8 }),
+      ));
       bob.set(
         withDelay(
           900,
@@ -655,17 +722,17 @@ function Peek({
         withTiming(1, { duration: 1700, easing: Easing.out(Easing.quad) }),
       ),
     );
-  }, [paws, head, look, blink, note, pill, bob, perched, run]);
+  }, [paws, head, look, blink, note, pill, bob, beatMotion, petted, perched, run, active]);
 
   useEffect(() => {
-    if (!perched || !run) return;
+    if (!active || !perched || !run) return;
     note.set(
       withSequence(
         withTiming(1, { duration: 180, easing: Easing.out(Easing.quad) }),
         withDelay(900, withTiming(0, { duration: 500 })),
       ),
     );
-  }, [perched, reason, run, note]);
+  }, [active, perched, reason, run, note]);
 
   const headStyle = useAnimatedStyle(() => ({
     transform: [
@@ -712,9 +779,10 @@ function Peek({
       style={[
         StyleSheet.absoluteFill,
         styles.above,
+        { opacity: visible ? 1 : 0 },
         shiftX ? { transform: [{ translateX: shiftX }] } : null,
       ]}
-      pointerEvents="box-none"
+      pointerEvents={visible ? "box-none" : "none"}
     >
       {/* A soft halo follows the selected pet or current artwork palette. */}
       <Animated.View
@@ -749,11 +817,13 @@ function Peek({
             styles.rive,
             { top: edge - RIVE_EDGE, marginLeft: -RIVE_W / 2 },
             liftStyle,
+            revealStyle,
           ]}
         >
           <RivePet
             source={RIVE_CAT}
-            playing={playing}
+            playing={playing && energetic}
+            active={active}
             shown={perched || !ducked}
             love={reason === "like" ? run : 0}
             pet={pets}
@@ -778,6 +848,7 @@ function Peek({
           { top: edge - TUCK, marginLeft: -width / 2 },
           riveShown && styles.hidden,
           liftStyle,
+          revealStyle,
         ]}
       >
         <View style={[styles.clip, { width }]}>

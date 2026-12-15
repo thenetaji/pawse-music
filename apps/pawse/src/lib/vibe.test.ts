@@ -25,3 +25,25 @@ describe("songVibe", () => {
     expect(songVibe(t("Shape of You"), "Quick picks")).toBe("groove");
   });
 });
+
+describe("song-specific emotion evidence", () => {
+  it("keeps sad songs sad in a workout or party queue", () => {
+    expect(songVibe(t("Someone Like You (Sad Version)"), "Workout")).toBe("sad");
+    expect(songVibe(t("Goodbye (Dance Remix)"), "Party")).toBe("sad");
+  });
+
+  it("uses cached recording tags even when the title has no mood words", () => {
+    expect(songVibe(t("Someone Like You"), "Workout", { tags: ["pop", "melancholic"] })).toBe("sad");
+    expect(songVibe(t("Song"), "Party", { tags: ["ambient"] })).toBe("vibe");
+  });
+
+  it("does not mistake energy or a love album for a song's emotion", () => {
+    expect(songVibe(t("Song", "Love Songs"), "Workout", { tags: ["sad", "dance"] })).toBe("sad");
+    expect(songVibe(t("Song"), undefined, { tags: ["pop", "rock"] })).toBe("groove");
+  });
+
+  it("uses cached mood-list membership before a broad queue label", () => {
+    expect(songVibe(t("Song"), "Workout", { lists: ["sad"] })).toBe("sad");
+    expect(songVibe(t("Song"), undefined, { lists: ["chill"] })).toBe("vibe");
+  });
+});

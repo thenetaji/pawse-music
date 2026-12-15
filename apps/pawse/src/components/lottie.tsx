@@ -6,6 +6,7 @@ type Props = {
   size: number;
   autoPlay?: boolean;
   loop?: boolean;
+  progress?: number;
   flip?: boolean;
   ref?: Ref<LottieView>;
 };
@@ -16,6 +17,7 @@ export const Lottie = memo(function Lottie({
   size,
   autoPlay,
   loop = true,
+  progress,
   flip,
   ref,
 }: Props) {
@@ -33,6 +35,7 @@ export const Lottie = memo(function Lottie({
       source={source}
       autoPlay={autoPlay}
       loop={loop}
+      progress={progress}
       resizeMode="contain"
       style={style}
     />

@@ -61,6 +61,7 @@ import { wrappedYear } from "../../lib/wrapped";
 import { useCatKind } from "../cat/alt/cat-kind";
 import { LottieCat } from "../cat/alt/lottie-cat";
 import { Cat, type CatColor } from "../cat/cat";
+import { useCurrentSongEmotion } from "../cat/song-emotion";
 import { ContinueCard, VideoShelf, YourPeople } from "../home/home-blocks";
 import { MoodChips } from "../home/mood-chips";
 import { Pinned } from "../home/pinned";
@@ -627,12 +628,12 @@ function HomeCat() {
     (s) => s.status === "playing" || s.status === "buffering",
   );
   const track = usePlayerSelect((s) => s.current?.id);
-  const h = new Date().getHours();
+  const emotion = useCurrentSongEmotion();
   if (kind === "lottie")
     return <LottieCat size={40} playing={playing} track={track} />;
   return (
     <Cat
-      mood={h >= 23 || h < 6 ? "sleep" : "groove"}
+      mood={!playing ? "sleep" : emotion === "groove" ? "listening" : emotion}
       size={40}
       color={color}
       beatMs={900}

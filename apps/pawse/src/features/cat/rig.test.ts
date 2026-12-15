@@ -175,3 +175,16 @@ describe("calmPose", () => {
     expect(calmPose(profileFor("sleep", 520, false, 0)).rot).toBe(-5);
   });
 });
+
+
+describe("quiet listening", () => {
+  it("keeps unknown and sad songs grounded even with loud meter input", () => {
+    for (const mood of ["listening", "sad", "vibe"] as const) {
+      const p = profileFor(mood, 250, true, 0);
+      const state = run(p, 2000, { ...live, amp: 1, locked: true });
+      expect(state.pose.lift).toBe(0);
+      expect(state.pose.y).toBeGreaterThanOrEqual(0);
+      expect(p.motion).not.toBe(DANCE);
+    }
+  });
+});

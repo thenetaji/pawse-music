@@ -85,9 +85,7 @@ const FOR_VIBE: Record<Vibe, string[]> = {
   vibe: CALM,
   love: ["mochi", "poses", "moon", "rainbow"],
   hype: ["party", "confetti", "pounce", "rainbow", "giggle", "snack"],
-  groove: DANCES.map((d) => d.id).filter(
-    (id) => id !== "moon" && id !== "night",
-  ),
+  groove: CALM,
 };
 export const QUIET_DANCES = ["moon", "night", "mochi", "poses"];
 
@@ -98,10 +96,27 @@ export function danceFor(
   quiet = false,
   random = Math.random,
 ): number {
-  const ids = quiet && vibe !== "hype" ? QUIET_DANCES : FOR_VIBE[vibe];
+  const ids = quiet && vibe !== "hype" && vibe !== "sad" ? QUIET_DANCES : FOR_VIBE[vibe];
   const fits = DANCES.map((d, i) => (ids.includes(d.id) ? i : -1)).filter(
     (i) => i >= 0 && i !== current,
   );
-  if (!fits.length) return nextDance(current, random);
+  if (!fits.length) return DANCES.findIndex((dance) => ids.includes(dance.id));
   return fits[Math.floor(random() * fits.length)];
+}
+
+/** Both cat locations share a choice, but new metadata can change the song's mood. */
+export function createDancePicker(random = Math.random) {
+  const picks = new Map<string, number>();
+  let last = -1;
+  return (track: string | undefined, vibe: Vibe, quiet = false): number => {
+    const key = `${track ?? "idle"}:${vibe}:${quiet ? "quiet" : "day"}`;
+    let index = picks.get(key);
+    if (index === undefined) {
+      index = danceFor(vibe, last, quiet, random);
+      if (picks.size >= 200) picks.clear();
+      picks.set(key, index);
+    }
+    last = index;
+    return index;
+  };
 }

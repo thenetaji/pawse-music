@@ -2,6 +2,12 @@
 
 Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit that finishes it.
 
+## Tonight (approved 2026-12-15)
+
+- [x] 1. Keep the Lock Screen activity and improve playback synchronisation after app switches, song changes and seeking.
+- [x] 2. Give the cat calmer, more appropriate reactions to sad and quiet songs, using existing mood evidence.
+- [x] 3. Let the screen settle before the island pet arrives, and retain its loaded animation across app switches.
+
 ## Done (v0.1.0)
 - [x] Playback: background, lock screen, queue, radio refill, resume, sleep timer, normalisation (@pawse/player on @rntp/player v5).
 - [x] YouTube Music catalog: home, search, album, artist, playlist, radio and lyrics (@pawse/innertube). Streams are signed out (VISIONOS chain); sign-in is used only for the feed.

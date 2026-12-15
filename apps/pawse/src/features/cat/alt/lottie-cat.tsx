@@ -1,8 +1,8 @@
-import { usePlayerSelect } from "@pawse/player";
 import type LottieView from "lottie-react-native";
 import { useEffect, useMemo, useRef } from "react";
 import { StyleSheet } from "react-native";
 import Animated, {
+  cancelAnimation,
   Easing,
   FadeIn,
   FadeOut,
@@ -10,14 +10,17 @@ import Animated, {
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withTiming,
 } from "react-native-reanimated";
 
 import sleep from "../../../../assets/cats/sleep.json";
 import { Lottie } from "../../../components/lottie";
-import { songVibe, type Vibe } from "../../../lib/vibe";
+import { useSetting } from "../../../lib/settings";
+import { Cat, type CatColor } from "../cat";
+import { useCurrentSongEmotion } from "../song-emotion";
 import { useCatCalm, useCatVisible } from "../use-cat-motion";
-import { DANCES, danceFor as danceForVibe } from "./dances";
+import { createDancePicker, DANCES } from "./dances";
 
 const FADE_MS = 400;
 const CALM_FADE_MS = 250;
@@ -116,28 +119,9 @@ function Sleeper({ size, run, mix, settle }: LayerProps) {
   );
 }
 
-// The playing song's mood, from its title and the list it was started from.
-const useCatVibe = (): Vibe =>
-  usePlayerSelect((s) => songVibe(s.current, s.source?.title));
+const danceFor = createDancePicker();
 
-// One pick per song, kept outside the components so the Home cat and the Now playing cat agree, and reopening Now playing keeps the dance.
-const picks = new Map<string, number>();
-let last = 0;
-
-function danceFor(track: string | undefined, vibe: Vibe): number {
-  if (!track) return last;
-  let d = picks.get(track);
-  if (d === undefined) {
-    const h = new Date().getHours();
-    d = danceForVibe(vibe, last, h >= 23 || h < 5);
-    if (picks.size > 200) picks.clear();
-    picks.set(track, d);
-  }
-  last = d;
-  return d;
-}
-
-// Each song gets a different dance, crossfaded in. Every one plays as its artist made it, looping.
+// Energetic songs use the full dance; other moods keep a grounded listening pose.
 function Dancer({
   size,
   run,
@@ -146,20 +130,46 @@ function Dancer({
   track,
 }: LayerProps & { track?: string }) {
   const ref = useRef<LottieView>(null);
-  const vibe = useCatVibe();
-  // The song decides the dance once; its mood is known by the time the cat shows it.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const index = useMemo(() => danceFor(track, vibe), [track]);
+  const vibe = useCurrentSongEmotion();
+  const color = useSetting<CatColor>("catColor", "orange");
+  const lively = vibe === "hype";
+  const index = useMemo(() => danceFor(track, vibe), [track, vibe]);
   const dance = DANCES[index];
+  const danceScale = dance.scale ?? 1;
+  const sway = useSharedValue(0);
 
   useEffect(() => {
-    if (run) {
+    if (!run || lively || vibe === "sad") {
+      cancelAnimation(sway);
+      sway.set(0);
+      return;
+    }
+    sway.set(withRepeat(
+      withTiming(1, {
+        duration: vibe === "love" ? 1800 : 2800,
+        easing: Easing.inOut(Easing.sin),
+      }),
+      -1,
+      true,
+    ));
+    return () => cancelAnimation(sway);
+  }, [run, lively, vibe, sway]);
+
+  const swayStyle = useAnimatedStyle(() => ({
+    transform: [
+      { rotate: `${sway.get() * (vibe === "love" ? 3 : 1.5)}deg` },
+      { scale: danceScale },
+    ],
+  }));
+
+  useEffect(() => {
+    if (run && lively) {
       ref.current?.resume();
       return;
     }
     const id = setTimeout(() => ref.current?.pause(), FADE_MS);
     return () => clearTimeout(id);
-  }, [run]);
+  }, [run, lively, index]);
 
   const style = useAnimatedStyle(() => {
     const m = mix.get();
@@ -170,20 +180,30 @@ function Dancer({
   return (
     <Animated.View style={[styles.layer, style]}>
       <Animated.View
-        key={dance.id}
+        key={vibe === "sad" ? "sad" : dance.id}
         entering={FadeIn.duration(FADE_MS)}
         exiting={FadeOut.duration(FADE_MS)}
-        style={[
-          styles.layer,
-          {
-            transform: [
-              { translateY: size * dance.lift },
-              { scale: dance.scale ?? 1 },
-            ],
-          },
-        ]}
+        style={[styles.layer, { alignItems: "center", justifyContent: "flex-end" }]}
       >
-        <Lottie ref={ref} source={dance.load()} size={size} autoPlay={run} />
+        {vibe === "sad" ? (
+          <Cat mood="sad" size={size * 0.75} color={color} active={run} />
+        ) : (
+          <Animated.View
+            style={[
+              styles.layer,
+              swayStyle,
+              { top: size * dance.lift, transformOrigin: "50% 100%" },
+            ]}
+          >
+            <Lottie
+              ref={ref}
+              source={dance.load()}
+              size={size}
+              autoPlay={run && lively}
+              progress={lively ? undefined : 0.25}
+            />
+          </Animated.View>
+        )}
       </Animated.View>
     </Animated.View>
   );

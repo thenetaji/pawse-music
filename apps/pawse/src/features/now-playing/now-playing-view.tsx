@@ -63,7 +63,7 @@ import { useSongArt } from "../../lib/song-art";
 import { useSongBest } from "../../lib/song-best";
 import { display } from "../../lib/type";
 import { useSettled } from "../../lib/use-settled";
-import { songVibe } from "../../lib/vibe";
+import { useSongEmotion } from "../cat/song-emotion";
 import type { CatMood } from "../cat/cat";
 import { WatchIcon } from "../shell/icons";
 import { SyncedVideo } from "../video/synced-video";
@@ -987,6 +987,7 @@ function useCatMood(
   sourceTitle?: string,
 ): CatMood {
   const [flash, setFlash] = useState<CatMood | null>(null);
+  const emotion = useSongEmotion(track, sourceTitle);
   const fading = usePlayerStore((s) => s.sleepFading);
   const prev = useRef({ liked, id: track?.id, status });
   // The flash timer outlives later dep changes (loading -> playing right after a skip would otherwise strand it).
@@ -1020,8 +1021,9 @@ function useCatMood(
     );
   }, [liked, track, status]);
   if (fading) return "sleep";
-  if (flash) return flash;
-  if (status === "playing") return songVibe(track, sourceTitle);
+  if (status === "playing" && emotion === "sad") return "sad";
+  if (flash && !(flash === "excited" && emotion === "groove")) return flash;
+  if (status === "playing") return emotion === "groove" ? "listening" : emotion;
   if (status === "paused" || status === "idle") return "sleep";
   return "curious";
 }

@@ -25,6 +25,7 @@ import { moodGlow } from "./glow";
 const SEND_TIMEOUT_MS = 4000;
 /** While playing, re-check this often that the island's timeline still matches the song. */
 const DRIFT_CHECK_MS = 15_000;
+const REFRESH_MS = 60_000;
 const SEEK_SETTLE_MS = 400;
 /** After a song change the player still reports the old song's position briefly; re-send once it has settled. */
 const CHANGE_SETTLE_MS = [1500, 4000];
@@ -128,12 +129,13 @@ export function startIslandController(): () => void {
   let art: { id: string; file: string | null } = { id: "", file: null };
   let startMs = 0;
   let lastKey = "";
+  let lastSentAt = 0;
   let sending = false;
   // The island already shows the tapped state; the player's own state catches up a moment later.
   let hold: { playing: boolean; timer: ReturnType<typeof setTimeout> } | null =
     null;
   let queued: ActivityState | null = null;
-  let changed = { id: "", at: 0 };
+  let changed = { id: "", at: 0, settling: false };
   let settle: ReturnType<typeof setTimeout>[] = [];
 
   const current = (): Track | undefined => {
@@ -148,14 +150,17 @@ export function startIslandController(): () => void {
     const playing = isPlaying(s.status);
     const now = Date.now();
     if (changed.id !== track.id) {
-      changed = { id: track.id, at: now };
+      changed = { id: track.id, at: now, settling: changed.id !== "" };
       for (const t of settle) clearTimeout(t);
       settle = CHANGE_SETTLE_MS.map((ms) => setTimeout(push, ms));
     }
     const read = getProgress();
     const duration = read.duration || track.durationSec || 0;
-    // Right after a change the reading can still be the old song's: a new song can't be further in than the time since.
-    const position = Math.min(read.position, (now - changed.at) / 1000 + 1);
+    // Only guard the brief handoff between songs; resumed playback and deliberate seeks use the real position.
+    const position =
+      changed.settling && now - changed.at < CHANGE_SETTLE_MS[1]
+        ? Math.min(read.position, (now - changed.at) / 1000 + 1)
+        : read.position;
     const start = now - position * 1000;
     // Ignore small drift so steady playback doesn't produce a new state every tick.
     if (Math.abs(start - startMs) > 1500) startMs = start;
@@ -230,8 +235,9 @@ export function startIslandController(): () => void {
     if (!state) return;
     if (hold && state.isPlaying !== hold.playing) return;
     const key = JSON.stringify(state);
-    if (key === lastKey) return;
+    if (key === lastKey && Date.now() - lastSentAt < REFRESH_MS) return;
     lastKey = key;
+    lastSentAt = Date.now();
     send(state);
   }
 
@@ -254,6 +260,7 @@ export function startIslandController(): () => void {
     }
     active = true;
     lastKey = JSON.stringify(state);
+    lastSentAt = Date.now();
     push();
     syncDrift();
   }
@@ -358,6 +365,8 @@ export function startIslandController(): () => void {
   });
   let seekTimer: ReturnType<typeof setTimeout> | undefined;
   const unsubSeeked = onPlayerEvent("seeked", () => {
+    changed.settling = false;
+    lastKey = "";
     clearTimeout(seekTimer);
     seekTimer = setTimeout(push, SEEK_SETTLE_MS);
   });
@@ -377,7 +386,9 @@ export function startIslandController(): () => void {
     onChange();
   });
   const appState = AppState.addEventListener("change", (st) => {
+    lastKey = "";
     if (st === "active") onChange();
+    else push();
   });
 
   // A previous process may have left an activity behind; start clean.
@@ -390,6 +401,7 @@ export function startIslandController(): () => void {
     unsubAction();
     unsubSeeked();
     clearTimeout(seekTimer);
+    if (hold) clearTimeout(hold.timer);
     if (drift) clearInterval(drift);
     for (const t of settle) clearTimeout(t);
     unsubPalette();

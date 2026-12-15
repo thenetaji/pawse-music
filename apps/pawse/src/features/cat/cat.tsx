@@ -49,6 +49,7 @@ export type CatMood =
   | "happy"
   | "curious"
   | "idle"
+  | "listening"
   | "meow"
   | "purr"
   | "yawn"
@@ -98,6 +99,8 @@ type Props = {
   beatMs?: number;
   /** Dance to the music: tempo and hop size follow the level meter. */
   live?: boolean;
+  /** Stops the rig when its parent is hidden behind another cat. */
+  active?: boolean;
   /** Looking direction for chase/curious, -1..1. */
   look?: number;
   /** Draws exactly this hat and `cups`, not the ones equipped (Mochi's wardrobe). */
@@ -118,6 +121,7 @@ export function Cat({
   color = "orange",
   beatMs = DEFAULT_BEAT_MS,
   live = false,
+  active = true,
   look,
   hat,
 }: Props) {
@@ -134,7 +138,7 @@ export function Cat({
 
   const visible = useCatVisible();
   const calm = useCatCalm();
-  const moving = visible && !calm;
+  const moving = visible && !calm && active;
   const dancing = mood === "groove" || mood === "hype";
 
   const first = profileFor(mood, beatMs, live, 0);

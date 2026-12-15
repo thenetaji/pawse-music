@@ -94,6 +94,7 @@ const WOBBLES: Partial<
   curious: { ms: 0, tilt: 0, lean: 9, dy: 0 },
   purr: { ms: 260, tilt: 2, lean: 0, dy: 0 },
   chase: { ms: 120, tilt: 4, lean: 0, dy: -3 },
+  listening: { ms: 1400, tilt: 2, lean: 0, dy: 0 },
   vibe: { ms: 900, tilt: 6, lean: 0, dy: 0 },
   love: { ms: 700, tilt: 4, lean: 0, dy: -2 },
   sad: { ms: 1150, tilt: 1, lean: -4, dy: 2 },
