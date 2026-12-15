@@ -26,6 +26,8 @@ const SEND_TIMEOUT_MS = 4000;
 /** While playing, re-check this often that the island's timeline still matches the song. */
 const DRIFT_CHECK_MS = 15_000;
 const SEEK_SETTLE_MS = 400;
+/** After a song change the player still reports the old song's position briefly; re-send once it has settled. */
+const CHANGE_SETTLE_MS = [1500, 4000];
 /** After an island play/pause tap, states that contradict it are held back this long. */
 const TOGGLE_HOLD_MS = 1200;
 /** If Pawse is closed mid-song, iOS marks the activity stale this long after the song should end. */
@@ -98,6 +100,8 @@ export function startIslandController(): () => void {
   let hold: { playing: boolean; timer: ReturnType<typeof setTimeout> } | null =
     null;
   let queued: ActivityState | null = null;
+  let changed = { id: "", at: 0 };
+  let settle: ReturnType<typeof setTimeout>[] = [];
 
   const current = (): Track | undefined => {
     const s = usePlayerStore.getState();
@@ -109,9 +113,17 @@ export function startIslandController(): () => void {
     const track = s.tracks[s.index];
     if (!track) return null;
     const playing = isPlaying(s.status);
-    const { position, duration: d } = getProgress();
-    const duration = d || track.durationSec || 0;
-    const start = Date.now() - position * 1000;
+    const now = Date.now();
+    if (changed.id !== track.id) {
+      changed = { id: track.id, at: now };
+      for (const t of settle) clearTimeout(t);
+      settle = CHANGE_SETTLE_MS.map((ms) => setTimeout(push, ms));
+    }
+    const read = getProgress();
+    const duration = read.duration || track.durationSec || 0;
+    // Right after a change the reading can still be the old song's: a new song can't be further in than the time since.
+    const position = Math.min(read.position, (now - changed.at) / 1000 + 1);
+    const start = now - position * 1000;
     // Ignore small drift so steady playback doesn't produce a new state every tick.
     if (Math.abs(start - startMs) > 1500) startMs = start;
     const vibe = songVibe(track, s.source?.title);
@@ -345,6 +357,7 @@ export function startIslandController(): () => void {
     unsubSeeked();
     clearTimeout(seekTimer);
     if (drift) clearInterval(drift);
+    for (const t of settle) clearTimeout(t);
     unsubPalette();
     unsubSettings();
     unsubLikes();
