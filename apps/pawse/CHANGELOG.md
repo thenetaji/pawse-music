@@ -4,6 +4,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- Swipe the island pet up to tuck it away, handy while a video plays: a small glowing bar stays under the island, and a tap on it brings the pet back. Tucked during a video, it comes back on its own when the video closes.
 - **Five new island styles** in Look: Paw steps (four paws that light up through the song), Vinyl (a little record whose edge fills), Glow bar, Tail clock (your pet's tail curls round as the song plays) and Countdown (the time left, big, in the song's colour).
 - The Dynamic Island keeps up when the song changes: it used to start the new song with the old one's time, then dim as if paused a minute or two later.
 - The expanded Dynamic Island fits again: the progress bar is gone (the ring at the right already shows the time left), and its row now holds previous, play or pause and next, with like and dislike at the ends when the source supports them.

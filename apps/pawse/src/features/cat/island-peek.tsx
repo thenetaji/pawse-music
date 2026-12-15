@@ -1,7 +1,8 @@
 import { player, usePlayerStore } from "@pawse/player";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   AppState,
+  type GestureResponderEvent,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,6 +13,7 @@ import {
 import Animated, {
   Easing,
   interpolate,
+  runOnJS,
   type SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -52,10 +54,20 @@ import { RivePet } from "./rive-pet";
 // iPhone draws the island over every app, so nothing can show
 // inside it; on phones without one Pawse draws its own black pill to peek from.
 
-const usePeek = create<{ run: number; reason: "song" | "like" }>(() => ({
+const usePeek = create<{
+  run: number;
+  reason: "song" | "like";
+  /** Swiped up out of the way; "video" ones come back on their own when the video closes. */
+  tucked: false | "video" | "always";
+}>(() => ({
   run: 0,
   reason: "song",
+  tucked: false,
 }));
+
+function tuck(): void {
+  usePeek.setState({ tucked: useWatch.getState().id ? "video" : "always" });
+}
 let lastAt = 0;
 // Song changes are a reason to peek now and then, not every time; a like always is.
 const SONG_GAP_MS = 4 * 60_000;
@@ -64,7 +76,7 @@ const LIKE_GAP_MS = 8_000;
 /** Makes the cat peek out of the island, unless it did a moment ago or it's turned off. */
 export function peekCat(reason: "song" | "like" = "like"): void {
   if (Platform.OS === "web" || !getSetting("catPeek", false)) return;
-  if (AppState.currentState !== "active") return;
+  if (AppState.currentState !== "active" || usePeek.getState().tucked) return;
   const now = Date.now();
   if (now - lastAt < (reason === "song" ? SONG_GAP_MS : LIKE_GAP_MS)) return;
   lastAt = now;
@@ -78,9 +90,14 @@ export function startIslandPeeks(): () => void {
     const id = s.tracks[s.index]?.id;
     if (id && id !== prev.tracks[prev.index]?.id) peekCat("song");
   });
+  const offWatch = useWatch.subscribe((s, prev) => {
+    if (prev.id && !s.id && usePeek.getState().tucked === "video")
+      usePeek.setState({ tucked: false });
+  });
   return () => {
     offLike();
     offSong();
+    offWatch();
   };
 }
 
@@ -91,6 +108,10 @@ const RUN_MS = 3600;
 const HOLD_MS = 2300;
 // A second tap this soon after the first is a double tap.
 const DOUBLE_TAP_MS = 320;
+const HOLD_PRESS_MS = 450;
+// A swipe up this far (or a quick flick) tucks the pet away; it rises this far as it goes.
+const TUCK_SWIPE = 24;
+const TUCK_LIFT = 70;
 
 // The island cat drawn in Rive (source in rive/island-cat). Its artboard is 220 x 120 with the
 // island's lower edge at y = 40.
@@ -117,6 +138,7 @@ const blinkLoop = () =>
 export function IslandPeek() {
   const run = usePeek((s) => s.run);
   const reason = usePeek((s) => s.reason);
+  const tucked = usePeek((s) => s.tucked);
   const hasTrack = usePlayerStore((s) => Boolean(s.tracks[s.index]?.id));
   const playing = usePlayerStore((s) => s.status === "playing");
   const enabled = useSetting("catPeek", false);
@@ -154,6 +176,12 @@ export function IslandPeek() {
   }, [run, canPeek]);
   if (landscapeVideo || (!perched && (!showing || !enabled || !foreground)))
     return null;
+  if (tucked)
+    return perched ? (
+      <Overlay>
+        <Nub fur={peekFur(pet, artworkAccent)} />
+      </Overlay>
+    ) : null;
   return (
     <Overlay>
       <Peek
@@ -296,6 +324,54 @@ const PAW_H = 17;
 // Paws sit just outside the face, like hands on a ledge.
 const PAW_SPREAD = HEAD_W / 2 + PAW_W / 2 - 1;
 
+// Where the pet hangs from: the island's lower edge, or the top of the screen under Android's camera.
+function useIslandEdge() {
+  const insets = useSafeAreaInsets();
+  const island = Platform.OS === "ios" && insets.top >= 51;
+  const android = Platform.OS === "android";
+  const edge = island
+    ? insets.top - ISLAND_GAP
+    : android
+      ? 0
+      : Math.max(PILL_H + 6, insets.top - 4);
+  const { width: screenW } = useWindowDimensions();
+  const [camera] = useState(() => (android ? PawseIsland.cutout() : null));
+  const shiftX = camera ? camera.x + camera.width / 2 - screenW / 2 : 0;
+  return { island, android, edge, shiftX };
+}
+
+/** What's left of a tucked-away pet: a short glowing bar under the island. A tap brings the pet back. */
+function Nub({ fur }: { fur: Fur }) {
+  const { edge, shiftX } = useIslandEdge();
+  return (
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        styles.above,
+        shiftX ? { transform: [{ translateX: shiftX }] } : null,
+      ]}
+      pointerEvents="box-none"
+    >
+      <Pressable
+        onPress={() => {
+          haptic.light();
+          usePeek.setState({ tucked: false });
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Bring the island pet back"
+        style={[styles.nubTap, { top: edge }]}
+      >
+        <View
+          style={[
+            styles.nub,
+            { backgroundColor: fur.fur[1], shadowColor: fur.fur[0] },
+          ]}
+        />
+      </Pressable>
+    </View>
+  );
+}
+
 function Peek({
   perched,
   pet,
@@ -313,7 +389,6 @@ function Peek({
   run: number;
   playing: boolean;
 }) {
-  const insets = useSafeAreaInsets();
   const fur = peekFur(pet, artworkAccent);
   const dark =
     pet === "artwork" ? artworkDark : pet === "violet" || pet === "black";
@@ -321,16 +396,7 @@ function Peek({
   const glowColor = pet === "mouse" ? "#F48BA8" : fur.fur[0];
   // A Dynamic Island iPhone has a tall top inset; older iPhones get a pill drawn for it. Android has
   // no island, so the pet climbs down from the top of the screen, centred on the camera hole.
-  const island = Platform.OS === "ios" && insets.top >= 51;
-  const android = Platform.OS === "android";
-  const edge = island
-    ? insets.top - ISLAND_GAP
-    : android
-      ? 0
-      : Math.max(PILL_H + 6, insets.top - 4);
-  const { width: screenW } = useWindowDimensions();
-  const [camera] = useState(() => (android ? PawseIsland.cutout() : null));
-  const shiftX = camera ? camera.x + camera.width / 2 - screenW / 2 : 0;
+  const { island, android, edge, shiftX } = useIslandEdge();
 
   const paws = useSharedValue(0);
   const head = useSharedValue(0);
@@ -405,6 +471,71 @@ function Peek({
     haptic.medium();
     push("/now-playing");
   };
+
+  // Swipe up: the pet follows the finger and tucks away behind the island. A swipe down near the top
+  // belongs to the system and the screens below, so the nub it leaves brings it back with a tap.
+  const lift = useSharedValue(0);
+  const touch = useRef<{
+    x: number;
+    y: number;
+    at: number;
+    moved: boolean;
+    held: boolean;
+    timer?: ReturnType<typeof setTimeout>;
+  }>({ x: 0, y: 0, at: 0, moved: false, held: false });
+  const onGrant = (e: GestureResponderEvent) => {
+    const t = touch.current;
+    clearTimeout(t.timer);
+    Object.assign(t, {
+      x: e.nativeEvent.pageX,
+      y: e.nativeEvent.pageY,
+      at: Date.now(),
+      moved: false,
+      held: false,
+    });
+    t.timer = setTimeout(() => {
+      if (t.moved) return;
+      t.held = true;
+      onHold();
+    }, HOLD_PRESS_MS);
+  };
+  const onMove = (e: GestureResponderEvent) => {
+    const t = touch.current;
+    const dx = e.nativeEvent.pageX - t.x;
+    const dy = e.nativeEvent.pageY - t.y;
+    if (!t.moved && Math.hypot(dx, dy) > 8) {
+      t.moved = true;
+      clearTimeout(t.timer);
+    }
+    if (t.moved && !t.held) lift.set(Math.min(0, dy));
+  };
+  const onRelease = (e: GestureResponderEvent) => {
+    const t = touch.current;
+    clearTimeout(t.timer);
+    if (t.held) return;
+    if (!t.moved) return onTap();
+    const dy = e.nativeEvent.pageY - t.y;
+    const flick = dy < -10 && dy / Math.max(1, Date.now() - t.at) < -0.4;
+    if (dy < -TUCK_SWIPE || flick) {
+      haptic.light();
+      lift.set(
+        withTiming(-TUCK_LIFT, { duration: 180 }, (done) => {
+          if (done) runOnJS(tuck)();
+        }),
+      );
+    } else {
+      lift.set(withSpring(0, { damping: 14, stiffness: 220 }));
+    }
+  };
+  const onCancel = () => {
+    clearTimeout(touch.current.timer);
+    lift.set(withSpring(0, { damping: 14, stiffness: 220 }));
+  };
+  useEffect(() => () => clearTimeout(touch.current.timer), []);
+  const liftStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(lift.value, [-TUCK_LIFT, 0], [0, 1], "clamp"),
+    transform: [{ translateY: lift.value }],
+  }));
   useAnimatedReaction(
     () => beatFeed.onsetAt.get(),
     (onset, previous) => {
@@ -599,11 +730,12 @@ function Peek({
         </Svg>
       </Animated.View>
       {rive ? (
-        <View
+        <Animated.View
           pointerEvents="none"
           style={[
             styles.rive,
             { top: edge - RIVE_EDGE, marginLeft: -RIVE_W / 2 },
+            liftStyle,
           ]}
         >
           <RivePet
@@ -624,14 +756,15 @@ function Peek({
             onFail={() => setRiveFailed(true)}
             onReady={() => setRiveReady(true)}
           />
-        </View>
+        </Animated.View>
       ) : null}
-      <View
+      <Animated.View
         pointerEvents="none"
         style={[
           styles.stage,
           { top: edge - TUCK, marginLeft: -width / 2 },
           riveShown && styles.hidden,
+          liftStyle,
         ]}
       >
         <View style={[styles.clip, { width }]}>
@@ -663,7 +796,7 @@ function Peek({
             <Paw fur={fur} flip mouse={pet === "mouse"} />
           </Animated.View>
         </View>
-      </View>
+      </Animated.View>
       {island || android ? null : (
         <Animated.View
           pointerEvents="none"
@@ -694,13 +827,21 @@ function Peek({
         </Text>
       </Animated.View>
       {/* Only the face below the island's edge takes touches; the rest of the overlay lets them through. */}
-      <Pressable
-        onPress={onTap}
-        onLongPress={onHold}
-        delayLongPress={450}
+      <View
+        onStartShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={onGrant}
+        onResponderMove={onMove}
+        onResponderRelease={onRelease}
+        onResponderTerminate={onCancel}
+        accessible
         accessibilityRole="button"
         accessibilityLabel={pet === "mouse" ? "Island mouse" : "Island cat"}
-        accessibilityHint="Tap to pet, double tap to play or pause, hold to open Now Playing"
+        accessibilityHint="Tap to pet, double tap to play or pause, hold to open Now Playing, swipe up to tuck it away"
+        accessibilityActions={[{ name: "activate" }, { name: "longpress" }]}
+        onAccessibilityAction={(e) =>
+          e.nativeEvent.actionName === "longpress" ? onHold() : onTap()
+        }
         style={[
           styles.tap,
           {
@@ -1008,6 +1149,24 @@ const styles = StyleSheet.create({
   },
   note: { position: "absolute", left: "50%" },
   tap: { position: "absolute", left: "50%" },
+  nubTap: {
+    position: "absolute",
+    left: "50%",
+    width: 72,
+    height: 28,
+    marginLeft: -36,
+    alignItems: "center",
+    paddingTop: 5,
+  },
+  nub: {
+    width: 30,
+    height: 5,
+    borderRadius: 3,
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 4,
+  },
   rive: { position: "absolute", left: "50%", width: RIVE_W, height: RIVE_H },
   hidden: { display: "none" },
   // Android draws raised views over flat ones whatever their order, so the pet is raised above the screens.
