@@ -243,6 +243,18 @@ function artworkFur(accent: string): Fur {
 function peekFur(pet: PeekPet, artworkAccent: string): Fur {
   return pet === "artwork" ? artworkFur(artworkAccent) : PEEK_FURS[pet];
 }
+
+/** The chosen pet for the Live Activity, which draws its own while Pawse is in the background; null when pets are off. */
+export function islandPet(
+  artworkAccent: string,
+): { pet: "cat" | "mouse"; fur: string } | null {
+  if (!getSetting("catPeek", false)) return null;
+  const pet = getSetting<PeekPet>("catPeekPet", "artwork");
+  return {
+    pet: pet === "mouse" ? "mouse" : "cat",
+    fur: peekFur(pet, artworkAccent).fur[1],
+  };
+}
 const GLOW_W = 300;
 const GLOW_H = 170;
 const PAW_W = 24;

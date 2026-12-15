@@ -24,5 +24,9 @@ struct PawseActivityAttributes: ActivityAttributes {
     var rate: Bool?
     /// "#RRGGBB": the song's colour nudged by its mood, for the keyline, ring and accents.
     var glow: String?
+    /// "cat" | "mouse": the island pet from Settings → Experimental, nil when pets are off.
+    var pet: String?
+    /// "#RRGGBB": the pet's fur.
+    var fur: String?
   }
 }

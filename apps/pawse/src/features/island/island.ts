@@ -18,6 +18,7 @@ import { useLibrary } from "../../data/library";
 import { prepareArtwork } from "../../lib/artwork";
 import { getSetting } from "../../lib/settings";
 import { songVibe } from "../../lib/vibe";
+import { islandPet } from "../cat/island-peek";
 import { readable, useNowPalette } from "../now-playing/now-palette";
 import { moodGlow } from "./glow";
 
@@ -114,6 +115,7 @@ export function startIslandController(): () => void {
     // Ignore small drift so steady playback doesn't produce a new state every tick.
     if (Math.abs(start - startMs) > 1500) startMs = start;
     const vibe = songVibe(track, s.source?.title);
+    const pet = islandPet(useNowPalette.getState().palette.accent);
     const tint = tintHex(
       getSetting<string>("accentMode", "artwork") === "fixed"
         ? getSetting("accentColor", "#8B7CFF")
@@ -136,6 +138,8 @@ export function startIslandController(): () => void {
       liked: useLibrary.getState().isLiked(track.id),
       disliked: useLibrary.getState().isDisliked(track.id),
       rate: getSetting<boolean>("islandRate", true) !== false,
+      pet: pet?.pet ?? null,
+      fur: pet ? tintHex(pet.fur) : null,
     };
   }
 

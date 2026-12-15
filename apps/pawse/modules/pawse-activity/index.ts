@@ -29,6 +29,10 @@ export interface ActivityState {
   rate: boolean;
   /** "#RRGGBB": tint nudged by the song's mood. */
   glow: string | null;
+  /** The island pet (Settings → Experimental), null when pets are off. */
+  pet: "cat" | "mouse" | null;
+  /** "#RRGGBB": the pet's fur. */
+  fur: string | null;
 }
 
 /** What Siri or a shortcut asked Pawse to do. */

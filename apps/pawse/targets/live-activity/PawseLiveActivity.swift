@@ -61,6 +61,7 @@ struct PawseLiveActivity: Widget {
                   lineWidth: 2)
             )
             .shadow(color: accent(state).opacity(0.5), radius: 8)
+            .overlay(alignment: .bottomTrailing) { PetCorner(state: state, size: 24) }
         }
         DynamicIslandExpandedRegion(.trailing) {
           TimeRing(state: state, size: 46, text: 12)
@@ -77,8 +78,13 @@ struct PawseLiveActivity: Widget {
         }
       } compactLeading: {
         // Fixed-width sides, art at the far left and the style at the far right, make the island long like Apple Music's.
-        ArtworkView(name: state.artwork, size: 26, radius: 7)
-          .frame(width: compactSide, alignment: .leading)
+        HStack(spacing: 5) {
+          ArtworkView(name: state.artwork, size: 26, radius: 7)
+          if let pet = state.pet {
+            PetHead(kind: pet, fur: state.fur, mood: PetMood(state), size: 20)
+          }
+        }
+        .frame(width: compactSide, alignment: .leading)
       } compactTrailing: {
         CompactTrailing(state: state)
           .frame(width: compactSide, alignment: .trailing)
@@ -197,6 +203,7 @@ struct LockScreenView: View {
     VStack(spacing: 8) {
       HStack(spacing: 12) {
         ArtworkView(name: state.artwork, size: 44, radius: 10)
+          .overlay(alignment: .bottomTrailing) { PetCorner(state: state, size: 22) }
         VStack(alignment: .leading, spacing: 2) {
           Text(verbatim: state.title)
             .font(.system(size: 14, weight: .semibold))

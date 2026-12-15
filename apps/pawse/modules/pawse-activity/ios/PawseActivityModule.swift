@@ -20,6 +20,8 @@ struct PawseActivityStateRecord: Record {
   @Field var disliked: Bool = false
   @Field var rate: Bool = true
   @Field var glow: String? = nil
+  @Field var pet: String? = nil
+  @Field var fur: String? = nil
 
   var staleDate: Date? {
     staleAt > 0 ? Date(timeIntervalSince1970: staleAt / 1000) : nil
@@ -39,7 +41,9 @@ struct PawseActivityStateRecord: Record {
       liked: liked,
       disliked: disliked,
       rate: rate,
-      glow: glow
+      glow: glow,
+      pet: pet,
+      fur: fur
     )
   }
 }
