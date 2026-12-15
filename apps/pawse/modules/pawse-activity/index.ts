@@ -5,7 +5,8 @@ import { Platform } from "react-native";
 export type ActivityAction =
   "toggle" | "next" | "previous" | "like" | "dislike";
 /** Classic shows a ring that fills as the song plays; time swaps it for the time left. */
-export type IslandStyle = "classic" | "time";
+export type IslandStyle =
+  "classic" | "time" | "paws" | "vinyl" | "bar" | "tail" | "count";
 
 export interface ActivityState {
   title: string;

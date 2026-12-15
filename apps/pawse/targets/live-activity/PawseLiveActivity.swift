@@ -102,19 +102,25 @@ struct PawseLiveActivity: Widget {
 /// Width of each side of the compact island; the content sits at its outer edge.
 let compactSide: CGFloat = 60
 
-/// Classic: sound bars and a ring that fills as the song plays. Time left: sound bars and the time left, ticking on its own.
-/// Any other saved style, such as the retired "wire" or "lyrics", shows Classic.
+/// The right side of the compact island, one look per saved style. Any other saved style, such as the
+/// retired "wire" or "lyrics", shows Classic.
 struct CompactTrailing: View {
   let state: PawseState
 
   var body: some View {
-    if state.style == "time" {
+    switch state.style {
+    case "time":
       HStack(spacing: 6) {
         WaveBars(state: state, height: 12)
           .frame(width: 14)
         TimeLeft(state: state, size: 13, width: 38)
       }
-    } else {
+    case "paws": PawSteps(state: state)
+    case "vinyl": Vinyl(state: state)
+    case "bar": GlowBar(state: state)
+    case "tail": TailClock(state: state)
+    case "count": TimeLeft(state: state, size: 17, width: 50, design: .rounded).glow(accent(state))
+    default:
       HStack(spacing: 8) {
         WaveBars(state: state, height: 13)
           .frame(width: 20)
@@ -122,6 +128,94 @@ struct CompactTrailing: View {
           .frame(width: 24, height: 24)
       }
     }
+  }
+}
+
+extension View {
+  func glow(_ color: Color) -> some View { shadow(color: color.opacity(0.7), radius: 4) }
+}
+
+/// Four paw prints that light up one by one; Pawse sends the step (a quarter of the song) as progress.
+struct PawSteps: View {
+  let state: PawseState
+
+  var body: some View {
+    let lit = min(4, Int(state.progress * 4) + 1)
+    HStack(spacing: 2) {
+      ForEach(0..<4, id: \.self) { i in
+        Image(systemName: "pawprint.fill")
+          .font(.system(size: 10, weight: .bold))
+          .foregroundStyle(i < lit ? accent(state) : Color.white.opacity(0.2))
+          .rotationEffect(.degrees(i.isMultiple(of: 2) ? -14 : 14))
+          .offset(y: i.isMultiple(of: 2) ? 3 : -3)
+      }
+    }
+    .glow(accent(state).opacity(state.isPlaying ? 1 : 0))
+    .opacity(state.isPlaying ? 1 : 0.55)
+  }
+}
+
+/// A small record whose edge fills as the song plays; it dims while paused.
+struct Vinyl: View {
+  let state: PawseState
+
+  var body: some View {
+    ZStack {
+      Circle().fill(Color(white: 0.1))
+      ForEach([4.0, 6.5, 9.0], id: \.self) { inset in
+        Circle().strokeBorder(Color.white.opacity(0.09), lineWidth: 0.75).padding(inset)
+      }
+      Circle().fill(accent(state)).frame(width: 9, height: 9)
+      Circle().fill(Color.black).frame(width: 2.5, height: 2.5)
+      RingProgress(state: state)
+    }
+    .frame(width: 27, height: 27)
+    .opacity(state.isPlaying ? 1 : 0.55)
+  }
+}
+
+/// The time left over a short glowing bar in the song's colour.
+struct GlowBar: View {
+  let state: PawseState
+
+  var body: some View {
+    VStack(alignment: .trailing, spacing: 2) {
+      TimeLeft(state: state, size: 11, width: 46)
+      SlimProgress(state: state)
+        .frame(width: 46, height: 4)
+        .glow(accent(state))
+    }
+  }
+}
+
+/// The pet's tail curls around its head and its tip marks how far the song is; Pawse sends the step as progress.
+struct TailClock: View {
+  let state: PawseState
+
+  var body: some View {
+    let p = CGFloat(max(0.03, min(state.progress, 1)))
+    let tail = state.pet == nil ? accent(state) : furColor(state.fur, 1)
+    ZStack {
+      Circle().stroke(Color.white.opacity(0.14), lineWidth: 2.5)
+      Circle()
+        .trim(from: 0, to: p)
+        .stroke(tail, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+        .rotationEffect(.degrees(-90))
+      Circle()
+        .fill(furColor(state.pet == nil ? nil : state.fur, 0.55))
+        .overlay(Circle().fill(tail).padding(1))
+        .frame(width: 6, height: 6)
+        .offset(y: -12)
+        .rotationEffect(.degrees(360 * Double(p)))
+      if let pet = state.pet {
+        PetHead(kind: pet, fur: state.fur, mood: PetMood(state), size: 15, accessory: false)
+      } else {
+        Image(systemName: "pawprint.fill")
+          .font(.system(size: 9, weight: .bold))
+          .foregroundStyle(accent(state))
+      }
+    }
+    .frame(width: 27, height: 27)
   }
 }
 
@@ -164,6 +258,7 @@ struct TimeLeft: View {
   var size: CGFloat = 14
   var width: CGFloat = 44
   var align: Alignment = .trailing
+  var design: Font.Design = .default
 
   var body: some View {
     Group {
@@ -175,7 +270,7 @@ struct TimeLeft: View {
         Text(verbatim: "--:--")
       }
     }
-    .font(.system(size: size, weight: .semibold).monospacedDigit())
+    .font(.system(size: size, weight: .semibold, design: design).monospacedDigit())
     .foregroundStyle(accent(state))
     .multilineTextAlignment(align == .center ? .center : .trailing)
     .lineLimit(1)

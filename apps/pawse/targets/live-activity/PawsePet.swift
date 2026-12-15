@@ -15,7 +15,7 @@ enum PetMood {
   }
 }
 
-private func furColor(_ hex: String?, _ k: Double, lift: Double = 0) -> Color {
+func furColor(_ hex: String?, _ k: Double, lift: Double = 0) -> Color {
   var c = (0.545, 0.424, 0.839)
   if let hex, hex.count == 7, hex.first == "#", let v = UInt32(hex.dropFirst(), radix: 16) {
     c = (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)

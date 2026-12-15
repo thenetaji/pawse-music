@@ -50,14 +50,39 @@ export function staleAt(
 
 const ART_PX = 300;
 
-const ISLAND_STYLES: readonly IslandStyle[] = ["classic", "time"];
+const ISLAND_STYLES: readonly IslandStyle[] = [
+  "classic",
+  "time",
+  "paws",
+  "vinyl",
+  "bar",
+  "tail",
+  "count",
+];
+
+/** Styles drawn from progress while playing, in this many steps; the 15 s re-check sends each new step. */
+const STEPS: Partial<Record<IslandStyle, number>> = { paws: 4, tail: 32 };
+
+// Playing: the step reached (only stepped styles read it). Paused: the exact place, which the timer freezes at.
+export function islandProgress(
+  style: IslandStyle,
+  playing: boolean,
+  position: number,
+  duration: number,
+): number {
+  if (!duration) return 0;
+  const p = Math.min(1, Math.max(0, position / duration));
+  if (!playing) return p;
+  const steps = STEPS[style];
+  return steps ? Math.floor(p * steps) / steps : 0;
+}
 
 type IslandPrefs = {
   island: boolean;
   style: IslandStyle;
 };
 
-// Read loosely so older saved settings work; a retired style ("wire", "cat", "lyrics", "paws") shows Classic.
+// Read loosely so older saved settings work; a retired style ("wire", "cat", "lyrics") shows Classic.
 function islandPrefs(): IslandPrefs {
   const s = (useLibrary.getState().settings ?? {}) as Record<string, unknown>;
   return {
@@ -127,6 +152,7 @@ export function startIslandController(): () => void {
     // Ignore small drift so steady playback doesn't produce a new state every tick.
     if (Math.abs(start - startMs) > 1500) startMs = start;
     const vibe = songVibe(track, s.source?.title);
+    const { style } = islandPrefs();
     const pet = islandPet(useNowPalette.getState().palette.accent);
     const tint = tintHex(
       getSetting<string>("accentMode", "artwork") === "fixed"
@@ -140,13 +166,13 @@ export function startIslandController(): () => void {
       isPlaying: playing,
       start: Math.round(startMs),
       end: Math.round(startMs + duration * 1000),
-      // The bars and ring move on their own from start/end while playing; only a pause needs a value.
-      progress: duration && !playing ? Math.min(1, position / duration) : 0,
+      // The bars and ring move on their own from start/end; the paw and tail styles step with progress.
+      progress: islandProgress(style, playing, position, duration),
       // Follows Settings → Appearance → Accent colour, like the rest of the app.
       tint,
       glow: moodGlow(tint, vibe),
       staleAt: staleAt(playing, startMs + duration * 1000),
-      style: islandPrefs().style,
+      style,
       liked: useLibrary.getState().isLiked(track.id),
       disliked: useLibrary.getState().isDisliked(track.id),
       rate: getSetting<boolean>("islandRate", true) !== false,
