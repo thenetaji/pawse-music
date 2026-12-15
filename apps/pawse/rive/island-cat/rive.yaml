@@ -1,0 +1,7 @@
+name: island-cat
+main: IslandCat
+output:
+  dir: ../../assets/rive
+logs:
+  file: build/rive.log
+  problems: build/problems.log
