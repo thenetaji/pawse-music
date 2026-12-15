@@ -74,7 +74,7 @@ struct PawseLiveActivity: Widget {
         }
         DynamicIslandExpandedRegion(.bottom) {
           PlayerBar(state: state)
-            .padding(.top, 4)
+            .padding(.top, 2)
         }
       } compactLeading: {
         // Fixed-width sides, art at the far left and the style at the far right, make the island long like Apple Music's.
@@ -251,28 +251,53 @@ struct TitleView: View {
   }
 }
 
+/// The expanded island's bottom row: like, previous, play or pause, next, dislike. The ring above
+/// already shows the time left, so there is no progress bar here and the island keeps its height.
 struct PlayerBar: View {
   let state: PawseState
 
   var body: some View {
-    VStack(spacing: 4) {
-      HStack(spacing: 8) {
-        TimeLabel(state: state, remaining: false)
-        SlimProgress(state: state)
-        TimeLabel(state: state, remaining: true)
-      }
+    HStack(spacing: 0) {
       if state.rate != false {
-        HStack(spacing: 0) {
-          RateButton(
-            intent: PawseLikeIntent(), on: state.liked == true, symbol: "heart", tint: accent(state))
-          Spacer(minLength: 0)
-          RateButton(
-            intent: PawseDislikeIntent(), on: state.disliked == true, symbol: "hand.thumbsdown",
-            tint: accent(state))
-        }
+        RateButton(
+          intent: PawseLikeIntent(), on: state.liked == true, symbol: "heart", tint: accent(state))
+        Spacer(minLength: 0)
+      }
+      HStack(spacing: 18) {
+        ControlButton(intent: PawsePreviousIntent(), symbol: "backward.fill", size: 17)
+        ControlButton(
+          intent: PawseToggleIntent(), symbol: state.isPlaying ? "pause.fill" : "play.fill",
+          size: 22)
+        ControlButton(intent: PawseNextIntent(), symbol: "forward.fill", size: 17)
+      }
+      .frame(maxWidth: state.rate != false ? nil : .infinity)
+      if state.rate != false {
+        Spacer(minLength: 0)
+        RateButton(
+          intent: PawseDislikeIntent(), on: state.disliked == true, symbol: "hand.thumbsdown",
+          tint: accent(state))
       }
     }
+    .frame(height: 30)
     .foregroundStyle(.white)
+  }
+}
+
+struct ControlButton<I: LiveActivityIntent>: View {
+  let intent: I
+  let symbol: String
+  let size: CGFloat
+
+  var body: some View {
+    Button(intent: intent) {
+      Image(systemName: symbol)
+        .font(.system(size: size, weight: .semibold))
+        .foregroundStyle(.white)
+        .contentTransition(.symbolEffect(.replace))
+        .frame(width: 40, height: 30)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
   }
 }
 
@@ -293,39 +318,6 @@ struct RateButton<I: LiveActivityIntent>: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-  }
-}
-
-// Timer text runs on its own like the bar; pauseTime freezes it while paused.
-struct TimeLabel: View {
-  let state: PawseState
-  let remaining: Bool
-
-  var body: some View {
-    Group {
-      if state.end > state.start {
-        timer
-      } else {
-        Text(verbatim: remaining ? "" : "0:00")
-      }
-    }
-    .font(.system(size: 12, weight: .medium).monospacedDigit())
-    .foregroundStyle(PawseTheme.secondary)
-    .lineLimit(1)
-    .minimumScaleFactor(0.7)
-    .multilineTextAlignment(remaining ? .trailing : .leading)
-    .frame(width: 48, alignment: remaining ? .trailing : .leading)
-  }
-
-  private var timer: Text {
-    let range = state.start...state.end
-    let length = state.end.timeIntervalSince(state.start)
-    let pause: Date? = state.isPlaying ? nil : state.start.addingTimeInterval(length * state.progress)
-    if remaining {
-      let left = Text(timerInterval: range, pauseTime: pause, countsDown: true, showsHours: false)
-      return Text(verbatim: "-") + left
-    }
-    return Text(timerInterval: range, pauseTime: pause, countsDown: false, showsHours: false)
   }
 }
 

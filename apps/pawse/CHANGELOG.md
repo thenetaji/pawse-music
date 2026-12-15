@@ -4,6 +4,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- The expanded Dynamic Island fits again: the progress bar is gone (the ring at the right already shows the time left), and its row now holds previous, play or pause and next, with like and dislike at the ends when the source supports them.
 - Picking a song while a video plays no longer leaves both stuck: the video pauses as soon as the song is chosen, and the song plays.
 - The screen stays on while a video plays, full screen or in the mini player.
 - Android's tab bar lights the active tab's icon with a soft glow instead of a box behind it.

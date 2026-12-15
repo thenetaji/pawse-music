@@ -51,6 +51,8 @@ struct PetHead: View {
   let fur: String?
   let mood: PetMood
   let size: CGFloat
+  /// The heart or z beside the head; off where it would run into text.
+  var accessory = true
 
   private var mouse: Bool { kind == "mouse" }
 
@@ -77,13 +79,13 @@ struct PetHead: View {
         }
       }
       .fill(earPink)
-      if mood == .happy {
+      if accessory && mood == .happy {
         Image(systemName: "heart.fill")
           .font(.system(size: size * 0.3, weight: .bold))
           .foregroundStyle(earPink)
           .offset(x: size * 0.42, y: -size * 0.36)
           .transition(.scale.combined(with: .opacity))
-      } else if mood == .sleep {
+      } else if accessory && mood == .sleep {
         Text(verbatim: "z")
           .font(.system(size: size * 0.3, weight: .heavy, design: .rounded))
           .foregroundStyle(.white.opacity(0.7))
@@ -183,8 +185,8 @@ struct PetCorner: View {
 
   var body: some View {
     if let pet = state.pet {
-      PetHead(kind: pet, fur: state.fur, mood: PetMood(state), size: size)
-        .offset(x: size * 0.4, y: size * 0.3)
+      PetHead(kind: pet, fur: state.fur, mood: PetMood(state), size: size, accessory: false)
+        .offset(x: size * 0.25, y: size * 0.3)
     }
   }
 }
