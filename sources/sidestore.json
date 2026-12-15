@@ -11,6 +11,15 @@
       "iconURL": "https://raw.githubusercontent.com/thenetaji/pawse-music/main/apps/pawse/assets/images/icon.png",
       "versions": [
         {
+          "version": "1.18.1",
+          "buildVersion": "11801",
+          "date": "2026-12-15",
+          "downloadURL": "https://github.com/thenetaji/pawse-music/releases/download/v1.18.1/Pawse.ipa",
+          "size": 28565635,
+          "minOSVersion": "16.4",
+          "localizedDescription": "• Swipe the island pet up to tuck it away, handy while a video plays: a small glowing bar stays under the island, and a tap on it brings the pet back. Tucked during a video, it comes back on its own when the video closes.\n• Five new island styles in Look: Paw steps (four paws that light up through the song), Vinyl (a little record whose edge fills), Glow bar, Tail clock (your pet's tail curls round as the song plays) and Countdown (the time left, big, in the song's colour).\n• The Dynamic Island keeps up when the song changes: it used to start the new song with the old one's time, then dim as if paused a minute or two later.\n• The expanded Dynamic Island fits again: the progress bar is gone (the ring at the right already shows the time left), and its row now holds previous, play or pause and next, with like and dislike at the ends when the source supports them.\n• Picking a song while a video plays no longer leaves both stuck: the video pauses as soon as the song is chosen, and the song plays.\n• The screen stays on while a video plays, full screen or in the mini player.\n• Android's tab bar lights the active tab's icon with a soft glow instead of a box behind it.\n• On Android the island pet no longer brings an iPhone-style black pill: it climbs down from the top of the screen around the camera.\n• The island pet now shows on Android and on phones with Reduce motion on (it stays still there instead of hiding). With the pet on, Experimental can also put it in the Dynamic Island or around the camera while music plays outside Pawse; on Android the camera pill steps aside while Pawse is open.\n• Settings → Experimental now shows on every phone, Android included, since the island pet lives there; it used to appear only with Apple Intelligence.\n• The island cat, now animated in Rive. It sways and kneads the rim while music plays, peeks its eyes out before dropping in, twitches its ears and double-blinks when idle, breathes slowly with z's drifting up while paused, sends three hearts when you like a song and blushes when you tap it, in every cat colour. The mouse keeps its own look.\n• The drawn island cat (web, and a fallback) gets sleepy eyes while paused, and its eyes glow on Android too."
+        },
+        {
           "version": "1.18.0",
           "buildVersion": "11800",
           "date": "2026-12-15",
