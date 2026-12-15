@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,11 +18,11 @@ import { RIPPLE } from "../components/ui";
 import { useLibrary } from "../data/library";
 import { useAccent } from "../features/now-playing/now-palette";
 import {
-  type Group,
   GROUPS,
+  type Group,
   type GroupId,
-  openGroup,
   groupTitle,
+  openGroup,
   useSummaries,
 } from "../features/settings/groups";
 import { searchSettings } from "../features/settings/search";
@@ -50,8 +51,9 @@ export default function Settings() {
   const summaries = useSummaries();
   const ai = useAiStatus();
   const hasAi = !!ai && ai !== "unavailable";
+  // Experimental holds the island pet on every phone, and Apple Intelligence where it exists.
   const shown = (g: Group) =>
-    (g.id !== "experimental" || hasAi) &&
+    (g.id !== "experimental" || hasAi || Platform.OS !== "web") &&
     (g.id !== "alarm" || summaries.alarm !== undefined);
   const searching = query.trim().length > 0;
   const hits = searching ? searchSettings(query, catName, hasAi) : [];

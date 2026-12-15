@@ -1,3 +1,4 @@
+import type { Href } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
 import AlarmClockIcon from "lucide-react-native/icons/alarm-clock";
 import ArchiveRestoreIcon from "lucide-react-native/icons/archive-restore";
@@ -10,14 +11,12 @@ import LibraryIcon from "lucide-react-native/icons/library";
 import LockIcon from "lucide-react-native/icons/lock";
 import Music2Icon from "lucide-react-native/icons/music-2";
 import VideoIcon from "lucide-react-native/icons/video";
-import type { Href } from "expo-router";
-
-import { useScrobbleAccounts } from "../../data/scrobbler";
 import { useLibrary } from "../../data/library";
-import { currentVersion } from "../../lib/updates";
-import { autoDownloadMode } from "../../lib/settings";
-import { count } from "../../lib/plural";
+import { useScrobbleAccounts } from "../../data/scrobbler";
 import { push } from "../../lib/nav";
+import { count } from "../../lib/plural";
+import { autoDownloadMode } from "../../lib/settings";
+import { currentVersion } from "../../lib/updates";
 import { useAlarmSummary } from "../alarm/alarm-settings";
 
 export type GroupId =
@@ -173,7 +172,10 @@ export function useSummaries(): Partial<Record<GroupId, string>> {
     privacy: privacy.length ? privacy.join(" · ") : "Incognito off",
     accounts: connected.length ? connected.join(" · ") : "Not signed in",
     alarm: alarm ?? undefined,
-    experimental: ai ? `${ai} on` : "All off",
+    experimental:
+      [ai && `${ai} on`, get<boolean>("catPeek", false) && "Island pet on"]
+        .filter(Boolean)
+        .join(" · ") || "All off",
     about: `Version ${currentVersion()}`,
   };
 }

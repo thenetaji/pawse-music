@@ -4,6 +4,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- Settings → Experimental now shows on every phone, Android included, since the island pet lives there; it used to appear only with Apple Intelligence.
 - **The island cat, now animated in Rive.** Springier peeks, ears that wiggle when you like a song, a heart that floats up beside the island, sleepy eyes while paused and a nod on the beat, in every cat colour. The mouse keeps its own look.
 - The drawn island cat (web, and a fallback) gets sleepy eyes while paused, and its eyes glow on Android too.
 
