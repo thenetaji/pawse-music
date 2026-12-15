@@ -34,6 +34,7 @@ type Events = {
 declare class PawseIslandNative extends NativeModule<Events> {
   hasOverlayPermission(): boolean;
   manufacturer(): string;
+  cutout?(): Cutout | null;
   requestOverlayPermission(): Promise<boolean>;
   show(state: PillState): Promise<void>;
   update(state: PillState): Promise<void>;
@@ -60,6 +61,8 @@ const AGGRESSIVE = [
   "iqoo",
   "realme",
 ];
+
+export type Cutout = { x: number; y: number; width: number; height: number };
 
 const clean = (s: PillState): PillState => ({
   ...s,
@@ -118,6 +121,15 @@ export const PawseIsland = {
       return native?.manufacturer() ?? "";
     } catch {
       return "";
+    }
+  },
+
+  /** The top camera cutout in dp; null without one, and on builds before 1.19 that lack the call. */
+  cutout(): Cutout | null {
+    try {
+      return native?.cutout?.() ?? null;
+    } catch {
+      return null;
     }
   },
 

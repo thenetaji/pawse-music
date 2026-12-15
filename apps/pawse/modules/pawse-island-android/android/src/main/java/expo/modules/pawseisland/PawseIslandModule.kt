@@ -41,6 +41,20 @@ class PawseIslandModule : Module() {
     Function<Boolean>("hasOverlayPermission") { IslandPill.canDraw(context) }
 
     Function<String>("manufacturer") { Build.MANUFACTURER.orEmpty().lowercase(Locale.ROOT) }
+    // The camera cutout at the top of the screen in dp, so the in-app pet can sit on it; null without one.
+    Function("cutout") {
+      val activity = appContext.currentActivity ?: return@Function null
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return@Function null
+      val rect = activity.window.decorView.rootWindowInsets?.displayCutout?.boundingRects
+        ?.firstOrNull { it.top == 0 } ?: return@Function null
+      val d = activity.resources.displayMetrics.density
+      mapOf(
+        "x" to rect.left / d,
+        "y" to rect.top / d,
+        "width" to rect.width() / d,
+        "height" to rect.height() / d,
+      )
+    }
 
     AsyncFunction<Boolean>("requestOverlayPermission") {
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&

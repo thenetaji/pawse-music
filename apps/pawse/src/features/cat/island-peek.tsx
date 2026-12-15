@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, {
@@ -36,6 +37,7 @@ import Svg, {
 } from "react-native-svg";
 import { create } from "zustand";
 
+import { PawseIsland } from "../../../modules/pawse-island-android";
 import { onLike } from "../../data/library";
 import { haptic } from "../../lib/haptics";
 import { push } from "../../lib/nav";
@@ -317,11 +319,18 @@ function Peek({
     pet === "artwork" ? artworkDark : pet === "violet" || pet === "black";
   const faceTop = pet === "mouse" ? 13 : FACE_TOP;
   const glowColor = pet === "mouse" ? "#F48BA8" : fur.fur[0];
-  // A Dynamic Island iPhone has a tall top inset; anything else gets a pill drawn for it.
+  // A Dynamic Island iPhone has a tall top inset; older iPhones get a pill drawn for it. Android has
+  // no island, so the pet climbs down from the top of the screen, centred on the camera hole.
   const island = Platform.OS === "ios" && insets.top >= 51;
+  const android = Platform.OS === "android";
   const edge = island
     ? insets.top - ISLAND_GAP
-    : Math.max(PILL_H + 6, insets.top - 4);
+    : android
+      ? 0
+      : Math.max(PILL_H + 6, insets.top - 4);
+  const { width: screenW } = useWindowDimensions();
+  const [camera] = useState(() => (android ? PawseIsland.cutout() : null));
+  const shiftX = camera ? camera.x + camera.width / 2 - screenW / 2 : 0;
 
   const paws = useSharedValue(0);
   const head = useSharedValue(0);
@@ -556,7 +565,11 @@ function Peek({
   const width = island ? ISLAND_W : PILL_W;
   return (
     <View
-      style={[StyleSheet.absoluteFill, styles.above]}
+      style={[
+        StyleSheet.absoluteFill,
+        styles.above,
+        shiftX ? { transform: [{ translateX: shiftX }] } : null,
+      ]}
       pointerEvents="box-none"
     >
       {/* A soft halo follows the selected pet or current artwork palette. */}
@@ -651,7 +664,7 @@ function Peek({
           </Animated.View>
         </View>
       </View>
-      {island ? null : (
+      {island || android ? null : (
         <Animated.View
           pointerEvents="none"
           style={[
