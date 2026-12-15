@@ -5,9 +5,11 @@ import Animated, {
   Easing,
   interpolate,
   type SharedValue,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
   withSpring,
   withTiming,
@@ -28,13 +30,19 @@ import { create } from "zustand";
 
 import { onLike } from "../../data/library";
 import { getSetting, useSetting } from "../../lib/settings";
-import type { FUR } from "./cat";
+import { readable, useNowPalette } from "../now-playing/now-palette";
+import { useWatch } from "../watch/store";
+import { beatFeed, useBeatFeed } from "./beat-feed";
+import type { CatColor, FUR } from "./cat";
 
-// The cat lives behind the Dynamic Island: its paws grip the rim, its face drops out under it, it looks
-// around with a grin, a note floats off, and it ducks back in. iPhone draws the island over every app, so
-// nothing can show inside it; on phones without one Pawse draws its own black pill to peek from.
+// The pet lives behind the Dynamic Island while a track is selected: its paws grip the rim and it looks around.
+// iPhone draws the island over every app, so nothing can show
+// inside it; on phones without one Pawse draws its own black pill to peek from.
 
-const usePeek = create<{ run: number }>(() => ({ run: 0 }));
+const usePeek = create<{ run: number; reason: "song" | "like" }>(() => ({
+  run: 0,
+  reason: "song",
+}));
 let lastAt = 0;
 // Song changes are a reason to peek now and then, not every time; a like always is.
 const SONG_GAP_MS = 4 * 60_000;
@@ -48,7 +56,7 @@ export function peekCat(reason: "song" | "like" = "like"): void {
   const now = Date.now();
   if (now - lastAt < (reason === "song" ? SONG_GAP_MS : LIKE_GAP_MS)) return;
   lastAt = now;
-  usePeek.setState((s) => ({ run: s.run + 1 }));
+  usePeek.setState((s) => ({ run: s.run + 1, reason }));
 }
 
 /** Peeks on a like, and now and then as a new song starts. */
@@ -56,8 +64,7 @@ export function startIslandPeeks(): () => void {
   const offLike = onLike((_t, on) => on && peekCat("like"));
   const offSong = usePlayerStore.subscribe((s, prev) => {
     const id = s.tracks[s.index]?.id;
-    if (id && id !== prev.tracks[prev.index]?.id && s.status === "playing")
-      peekCat("song");
+    if (id && id !== prev.tracks[prev.index]?.id) peekCat("song");
   });
   return () => {
     offLike();
@@ -73,17 +80,58 @@ const HOLD_MS = 2300;
 
 export function IslandPeek() {
   const run = usePeek((s) => s.run);
+  const reason = usePeek((s) => s.reason);
+  const hasTrack = usePlayerStore((s) => Boolean(s.tracks[s.index]?.id));
+  const playing = usePlayerStore((s) => s.status === "playing");
+  const enabled = useSetting("catPeek", false);
+  const reduceMotion = useSetting("reduceMotion", false);
+  const pet = useSetting<PeekPet>("catPeekPet", "artwork");
+  const artworkAccent = useNowPalette((s) => s.palette.accent);
+  const artworkDark = useNowPalette((s) => s.palette.dark);
+  const landscapeVideo = useWatch((s) =>
+    Boolean(s.id && s.mode === "full" && s.fullscreen),
+  );
+  const [foreground, setForeground] = useState(
+    AppState.currentState === "active",
+  );
   const [showing, setShowing] = useState(0);
+  // Keep the pet anchored to its track so pause/resume and skip transitions
+  // never make it duck in and out.
+  const perched =
+    enabled && foreground && hasTrack && !reduceMotion && !landscapeVideo;
+  useBeatFeed(perched && playing);
+
   useEffect(() => {
-    if (!run) return;
+    const sub = AppState.addEventListener("change", (state) =>
+      setForeground(state === "active"),
+    );
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!run || !enabled || !foreground || reduceMotion || landscapeVideo)
+      return;
     setShowing(run);
     const t = setTimeout(() => setShowing(0), RUN_MS);
     return () => clearTimeout(t);
-  }, [run]);
-  if (!showing) return null;
+  }, [run, enabled, foreground, reduceMotion, landscapeVideo]);
+  if (
+    landscapeVideo ||
+    (!perched && (!showing || !enabled || !foreground || reduceMotion))
+  )
+    return null;
   return (
     <Overlay>
-      <Peek key={showing} />
+      <Peek
+        key={perched ? "listening" : showing}
+        perched={perched}
+        pet={pet}
+        artworkAccent={artworkAccent}
+        artworkDark={artworkDark}
+        reason={reason}
+        run={run}
+        playing={playing}
+      />
     </Overlay>
   );
 }
@@ -101,11 +149,100 @@ const HEAD_H = 66;
 const FACE_TOP = 26;
 type Fur = (typeof FUR)[keyof typeof FUR];
 // Its own colours, not the Now Playing cat's: a dusky violet creature of the dark, like Georgie.
-const SHADE: Fur = {
+const VIOLET: Fur = {
   fur: ["#8C6CD6", "#5B3FA6", "#2A1858"],
   stripe: "#1C0F3D",
   muzzle: ["#A58BE6", "#6F55B8"],
 };
+type PeekPet = CatColor | "violet" | "artwork" | "mouse";
+export const PEEK_PETS: [PeekPet, string][] = [
+  ["artwork", "Cat · match artwork"],
+  ["violet", "Violet cat"],
+  ["orange", "Mochi · orange"],
+  ["black", "Midnight cat"],
+  ["white", "Snow cat"],
+  ["grey", "Silver cat"],
+  ["mouse", "Little mouse"],
+];
+const PEEK_FURS: Record<Exclude<PeekPet, "artwork">, Fur> = {
+  violet: VIOLET,
+  orange: {
+    fur: ["#FFC27A", "#F49A3C", "#D9772A"],
+    stripe: "#C9661E",
+    muzzle: ["#FFF6EA", "#FBE3C8"],
+  },
+  black: {
+    fur: ["#5A5A66", "#2E2E36", "#1C1C22"],
+    stripe: "#141418",
+    muzzle: ["#6E6E7A", "#4A4A54"],
+  },
+  white: {
+    fur: ["#FFFFFF", "#F1EEE9", "#D9D4CC"],
+    stripe: "#CFC8BD",
+    muzzle: ["#FFFFFF", "#F4EFE8"],
+  },
+  grey: {
+    fur: ["#C9CDD6", "#9AA0AD", "#7B8190"],
+    stripe: "#6A7080",
+    muzzle: ["#F2F3F6", "#DADDE4"],
+  },
+  mouse: {
+    fur: ["#FFF2E8", "#D7C8C0", "#A9948C"],
+    stripe: "#8E7772",
+    muzzle: ["#FFF8F4", "#F4DED7"],
+  },
+};
+
+function colorParts(color: string): [number, number, number] {
+  const parts = color.match(/\d+(?:\.\d+)?/g);
+  if (parts?.length && parts.length >= 3)
+    return parts.slice(0, 3).map(Number) as [number, number, number];
+  if (color.startsWith("#") && color.length === 7) {
+    const value = Number.parseInt(color.slice(1), 16);
+    return [value >> 16, (value >> 8) & 255, value & 255];
+  }
+  return [139, 124, 255];
+}
+
+function rgb([r, g, b]: [number, number, number]): string {
+  return `rgb(${r},${g},${b})`;
+}
+
+function blend(
+  from: [number, number, number],
+  to: [number, number, number],
+  amount: number,
+): string {
+  return rgb(
+    from.map((value, i) =>
+      Math.round(value * (1 - amount) + to[i] * amount),
+    ) as [number, number, number],
+  );
+}
+
+function shade(color: [number, number, number], amount: number): string {
+  return rgb(
+    color.map((value) => Math.round(value * amount)) as [
+      number,
+      number,
+      number,
+    ],
+  );
+}
+
+function artworkFur(accent: string): Fur {
+  const base = colorParts(readable(accent));
+  const white: [number, number, number] = [255, 255, 255];
+  return {
+    fur: [blend(base, white, 0.62), rgb(base), shade(base, 0.52)],
+    stripe: shade(base, 0.38),
+    muzzle: [blend(base, white, 0.86), blend(base, white, 0.72)],
+  };
+}
+
+function peekFur(pet: PeekPet, artworkAccent: string): Fur {
+  return pet === "artwork" ? artworkFur(artworkAccent) : PEEK_FURS[pet];
+}
 const GLOW_W = 300;
 const GLOW_H = 170;
 const PAW_W = 24;
@@ -113,9 +250,29 @@ const PAW_H = 17;
 // Paws sit just outside the face, like hands on a ledge.
 const PAW_SPREAD = HEAD_W / 2 + PAW_W / 2 - 1;
 
-function Peek() {
+function Peek({
+  perched,
+  pet,
+  artworkAccent,
+  artworkDark,
+  reason,
+  run,
+  playing,
+}: {
+  perched: boolean;
+  pet: PeekPet;
+  artworkAccent: string;
+  artworkDark: boolean;
+  reason: "song" | "like";
+  run: number;
+  playing: boolean;
+}) {
   const insets = useSafeAreaInsets();
-  const fur = SHADE;
+  const fur = peekFur(pet, artworkAccent);
+  const dark =
+    pet === "artwork" ? artworkDark : pet === "violet" || pet === "black";
+  const faceTop = pet === "mouse" ? 13 : FACE_TOP;
+  const glowColor = pet === "mouse" ? "#F48BA8" : fur.fur[0];
   // A Dynamic Island iPhone has a tall top inset; anything else gets a pill drawn for it.
   const island = Platform.OS === "ios" && insets.top >= 51;
   const edge = island
@@ -128,8 +285,77 @@ function Peek() {
   const blink = useSharedValue(1);
   const note = useSharedValue(0);
   const pill = useSharedValue(0);
+  const bob = useSharedValue(0);
+  const beatMotion = useSharedValue(0);
+  useAnimatedReaction(
+    () => beatFeed.onsetAt.get(),
+    (onset, previous) => {
+      if (!perched || !playing || onset <= 0 || onset === previous) return;
+      beatMotion.set(
+        withSequence(
+          withSpring(1, { damping: 16, stiffness: 360 }),
+          withTiming(0, { duration: 180, easing: Easing.out(Easing.quad) }),
+        ),
+      );
+    },
+    [perched, playing],
+  );
   useEffect(() => {
     const out = Easing.out(Easing.back(1.6));
+    if (perched) {
+      pill.set(withTiming(1, { duration: 160 }));
+      paws.set(withDelay(120, withTiming(1, { duration: 240, easing: out })));
+      head.set(withDelay(300, withSpring(1, { damping: 9, stiffness: 170 })));
+      bob.set(
+        withDelay(
+          900,
+          withRepeat(
+            withSequence(
+              withTiming(-1.5, {
+                duration: 900,
+                easing: Easing.inOut(Easing.sin),
+              }),
+              withTiming(0, {
+                duration: 900,
+                easing: Easing.inOut(Easing.sin),
+              }),
+            ),
+            -1,
+          ),
+        ),
+      );
+      look.set(
+        withDelay(
+          800,
+          withRepeat(
+            withSequence(
+              withTiming(-1, { duration: 260 }),
+              withDelay(500, withTiming(-1, { duration: 1 })),
+              withTiming(1, { duration: 420 }),
+              withDelay(500, withTiming(1, { duration: 1 })),
+              withTiming(0, { duration: 240 }),
+            ),
+            -1,
+          ),
+        ),
+      );
+      blink.set(
+        withDelay(
+          2150,
+          withRepeat(
+            withSequence(
+              withTiming(0.08, { duration: 70 }),
+              withTiming(1, { duration: 110 }),
+              withDelay(2400, withTiming(1, { duration: 1 })),
+            ),
+            -1,
+          ),
+        ),
+      );
+      note.set(0);
+      return;
+    }
+    bob.set(0);
     pill.set(
       withSequence(
         withTiming(1, { duration: 160 }),
@@ -179,24 +405,41 @@ function Peek() {
         withTiming(1, { duration: 1700, easing: Easing.out(Easing.quad) }),
       ),
     );
-  }, [paws, head, look, blink, note, pill]);
+  }, [paws, head, look, blink, note, pill, bob, perched, run]);
+
+  useEffect(() => {
+    if (!perched || !run) return;
+    note.set(
+      withSequence(
+        withTiming(1, { duration: 180, easing: Easing.out(Easing.quad) }),
+        withDelay(900, withTiming(0, { duration: 500 })),
+      ),
+    );
+  }, [perched, reason, run, note]);
 
   const headStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        translateY: interpolate(
-          head.value,
-          [0, 1],
-          [-HEAD_H - 4, TUCK - FACE_TOP],
-        ),
+        translateY:
+          interpolate(head.value, [0, 1], [-HEAD_H - 4, TUCK - faceTop]) +
+          bob.value -
+          beatMotion.value * (1.5 + beatFeed.amp.get() * 3),
       },
       // A little stretch as it drops, like it's pulling itself down.
-      { scaleY: interpolate(head.value, [0, 0.6, 1], [1.08, 1.02, 1]) },
+      {
+        scaleY:
+          interpolate(head.value, [0, 0.6, 1], [1.08, 1.02, 1]) +
+          beatMotion.value * (0.02 + beatFeed.amp.get() * 0.025),
+      },
     ],
   }));
   const pawStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateY: interpolate(paws.value, [0, 1], [-PAW_H - 2, 0]) },
+      {
+        translateY:
+          interpolate(paws.value, [0, 1], [-PAW_H - 2, 0]) -
+          beatMotion.value * (0.6 + beatFeed.amp.get() * 1.4),
+      },
     ],
   }));
   const pillStyle = useAnimatedStyle(() => ({ opacity: pill.value }));
@@ -213,7 +456,7 @@ function Peek() {
   const width = island ? ISLAND_W : PILL_W;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {/* Purple light spilling out of the island while the cat is out. */}
+      {/* A soft halo follows the selected pet or current artwork palette. */}
       <Animated.View
         style={[
           styles.glow,
@@ -224,9 +467,9 @@ function Peek() {
         <Svg width={GLOW_W} height={GLOW_H}>
           <Defs>
             <RadialGradient id="peekGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#B26BFF" stopOpacity={0.55} />
-              <Stop offset="0.45" stopColor="#7A3DDB" stopOpacity={0.25} />
-              <Stop offset="1" stopColor="#3A1680" stopOpacity={0} />
+              <Stop offset="0" stopColor={glowColor} stopOpacity={0.55} />
+              <Stop offset="0.45" stopColor={glowColor} stopOpacity={0.25} />
+              <Stop offset="1" stopColor={glowColor} stopOpacity={0} />
             </RadialGradient>
           </Defs>
           <Ellipse
@@ -245,7 +488,11 @@ function Peek() {
           <Animated.View
             style={[styles.head, { left: (width - HEAD_W) / 2 }, headStyle]}
           >
-            <Face fur={fur} look={look} blink={blink} dark />
+            {pet === "mouse" ? (
+              <MouseFace fur={fur} look={look} blink={blink} />
+            ) : (
+              <Face fur={fur} look={look} blink={blink} dark={dark} />
+            )}
           </Animated.View>
           <Animated.View
             style={[
@@ -254,7 +501,7 @@ function Peek() {
               pawStyle,
             ]}
           >
-            <Paw fur={fur} />
+            <Paw fur={fur} mouse={pet === "mouse"} />
           </Animated.View>
           <Animated.View
             style={[
@@ -263,7 +510,7 @@ function Peek() {
               pawStyle,
             ]}
           >
-            <Paw fur={fur} flip />
+            <Paw fur={fur} flip mouse={pet === "mouse"} />
           </Animated.View>
         </View>
       </View>
@@ -283,7 +530,9 @@ function Peek() {
           noteStyle,
         ]}
       >
-        <Text style={styles.noteText}>♪</Text>
+        <Text style={[styles.noteText, pet === "mouse" && styles.mouseNote]}>
+          {reason === "like" ? (pet === "mouse" ? "🧀" : "♥") : "♪"}
+        </Text>
       </Animated.View>
     </View>
   );
@@ -376,6 +625,86 @@ function Face({
   );
 }
 
+/** A round-eared mouse with a soft muzzle and big round pupils, visibly different from the cat. */
+function MouseFace({
+  fur,
+  look,
+  blink,
+}: {
+  fur: Fur;
+  look: SharedValue<number>;
+  blink: SharedValue<number>;
+}) {
+  const [light, mid, deep] = fur.fur;
+  return (
+    <View style={{ width: HEAD_W, height: HEAD_H }}>
+      <Svg width={HEAD_W} height={HEAD_H} viewBox={`0 0 ${HEAD_W} ${HEAD_H}`}>
+        <Defs>
+          <RadialGradient id="mouseFur" cx="45%" cy="35%" r="70%">
+            <Stop offset="0" stopColor={light} />
+            <Stop offset="0.62" stopColor={mid} />
+            <Stop offset="1" stopColor={deep} />
+          </RadialGradient>
+        </Defs>
+        <Ellipse cx={17} cy={23} rx={14} ry={17} fill={mid} />
+        <Ellipse cx={63} cy={23} rx={14} ry={17} fill={mid} />
+        <Ellipse cx={17} cy={23} rx={8} ry={11} fill="#F59AB0" />
+        <Ellipse cx={63} cy={23} rx={8} ry={11} fill="#F59AB0" />
+        <Ellipse
+          cx={40}
+          cy={40}
+          rx={33}
+          ry={26}
+          fill="url(#mouseFur)"
+          stroke={deep}
+          strokeWidth={0.8}
+        />
+        <Ellipse cx={22} cy={49} rx={5} ry={3} fill="#FF7FA0" opacity={0.32} />
+        <Ellipse cx={58} cy={49} rx={5} ry={3} fill="#FF7FA0" opacity={0.32} />
+        <Ellipse cx={33} cy={47} rx={9} ry={6.5} fill={fur.muzzle[1]} />
+        <Ellipse cx={47} cy={47} rx={9} ry={6.5} fill={fur.muzzle[1]} />
+        <Path
+          d="M36 42 Q40 39 44 42 Q43 47 40 47 Q37 47 36 42 Z"
+          fill="#E97791"
+        />
+        <Path
+          d="M40 47 Q40 51 36.5 52 M40 47 Q40 51 43.5 52 M36.5 52 Q40 56 43.5 52"
+          fill="none"
+          stroke="#765B58"
+          strokeWidth={1.2}
+          strokeLinecap="round"
+        />
+        <Path d="M36 51 H39 V58 Q36 59 36 56 Z" fill="#fff" />
+        <Path d="M41 51 H44 V56 Q44 59 41 58 Z" fill="#fff" />
+        <G stroke="rgba(70,48,48,0.55)" strokeWidth={0.8} strokeLinecap="round">
+          <Line x1={25} y1={47} x2={5} y2={43} />
+          <Line x1={25} y1={50} x2={5} y2={52} />
+          <Line x1={55} y1={47} x2={75} y2={43} />
+          <Line x1={55} y1={50} x2={75} y2={52} />
+        </G>
+      </Svg>
+      <Eye
+        x={29}
+        look={look}
+        blink={blink}
+        lid={mid}
+        tilt={0}
+        dark={false}
+        round
+      />
+      <Eye
+        x={51}
+        look={look}
+        blink={blink}
+        lid={mid}
+        tilt={0}
+        dark={false}
+        round
+      />
+    </View>
+  );
+}
+
 function Eye({
   x,
   look,
@@ -383,6 +712,7 @@ function Eye({
   lid,
   tilt,
   dark,
+  round = false,
 }: {
   x: number;
   look: SharedValue<number>;
@@ -390,6 +720,7 @@ function Eye({
   lid: string;
   tilt: number;
   dark: boolean;
+  round?: boolean;
 }) {
   const open = useAnimatedStyle(() => ({
     transform: [{ scaleY: blink.value }],
@@ -413,7 +744,7 @@ function Eye({
         open,
       ]}
     >
-      <Animated.View style={[styles.pupil, pupil]}>
+      <Animated.View style={[styles.pupil, round && styles.roundPupil, pupil]}>
         <View style={styles.glint} />
       </Animated.View>
       {/* A slanted upper lid: the half-closed, up-to-something look. */}
@@ -427,7 +758,15 @@ function Eye({
   );
 }
 
-function Paw({ fur, flip }: { fur: Fur; flip?: boolean }) {
+function Paw({
+  fur,
+  flip,
+  mouse,
+}: {
+  fur: Fur;
+  flip?: boolean;
+  mouse?: boolean;
+}) {
   const [, mid, deep] = fur.fur;
   return (
     <Svg
@@ -451,6 +790,9 @@ function Paw({ fur, flip }: { fur: Fur; flip?: boolean }) {
         <Line x1={8.4} y1={11} x2={8.4} y2={14.2} />
         <Line x1={15.6} y1={11} x2={15.6} y2={14.2} />
       </G>
+      {mouse ? (
+        <Ellipse cx={12} cy={10} rx={3.5} ry={2.2} fill="#F59AB0" />
+      ) : null}
       {/* Darker where the paw goes back into the dark, like the face. */}
       <Path d="M1.5 0 H22.5 V9 H1.5 Z" fill="url(#pawShade)" />
       <Path
@@ -488,6 +830,7 @@ const styles = StyleSheet.create({
     textShadowColor: "rgba(255,40,140,0.8)",
     textShadowRadius: 8,
   },
+  mouseNote: { fontSize: 20, textShadowColor: "transparent" },
   eye: {
     position: "absolute",
     top: 34 - EYE_H / 2,
@@ -504,6 +847,7 @@ const styles = StyleSheet.create({
     borderRadius: 2.1,
     backgroundColor: "#1A1420",
   },
+  roundPupil: { width: 8, height: 8, borderRadius: 4 },
   glint: {
     position: "absolute",
     top: 1.5,

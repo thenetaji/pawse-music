@@ -1,5 +1,3 @@
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import { LinearGradient } from "expo-linear-gradient";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import {
   Keyboard,
@@ -155,32 +153,15 @@ const RED = "#FF5A6A";
 const drawIcon = (icon: SheetIcon, color: string) =>
   typeof icon === "function" ? icon(color) : icon;
 
-// iOS 26's own Liquid Glass where there is one; a live blur cost a frame or more every time the sheet opened,
-// so elsewhere the panel is a solid dark gradient with a lit top edge.
-const liquid = Platform.OS === "ios" && isLiquidGlassAvailable();
-function Glass({ style, children }: { style: object; children: ReactNode }) {
-  if (liquid)
-    return (
-      <GlassView
-        glassEffectStyle="regular"
-        colorScheme="dark"
-        tintColor="rgba(18,17,24,0.45)"
-        style={[style, styles.clear]}
-      >
-        {children}
-      </GlassView>
-    );
-  return (
-    <View style={[style, styles.solid]}>
-      <LinearGradient
-        colors={["#2A2932", "#18171E"]}
-        locations={[0, 0.6]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      {children}
-    </View>
-  );
+// An opaque system-dark surface keeps text clear without a live blur or gradient layer.
+function SheetSurface({
+  style,
+  children,
+}: {
+  style: object;
+  children: ReactNode;
+}) {
+  return <View style={[style, styles.surface]}>{children}</View>;
 }
 
 // Below this many rows the sheet draws in one go; a long list draws its rows a frame after the panel appears.
@@ -220,7 +201,7 @@ function QuickTile({ q: base, accent }: { q: QuickAction; accent: string }) {
   );
 }
 
-// One app-wide action sheet: a dark glass panel over a dimmed screen.
+// One app-wide action sheet: an opaque rounded panel over a dimmed screen.
 export function ActionSheetHost() {
   const sheet = useSheet((s) => s.sheet);
   const insets = useSafeAreaInsets();
@@ -297,7 +278,7 @@ export function ActionSheetHost() {
                 style={[styles.stack, { paddingBottom: insets.bottom + 8 }]}
               >
                 <ScrollTopProvider value={pull.scrollY}>
-                  <Glass style={styles.panel}>
+                  <SheetSurface style={styles.panel}>
                     <View style={styles.handle}>
                       <GrabHandle />
                     </View>
@@ -457,7 +438,7 @@ export function ActionSheetHost() {
                         );
                       })}
                     </SheetScrollView>
-                  </Glass>
+                  </SheetSurface>
                 </ScrollTopProvider>
               </Animated.View>
             </Animated.View>
@@ -504,8 +485,7 @@ const styles = StyleSheet.create({
     borderWidth: HAIR,
     borderColor: "rgba(255,255,255,0.14)",
   },
-  solid: { backgroundColor: "#18171E" },
-  clear: { backgroundColor: "transparent" },
+  surface: { backgroundColor: "#1C1C1E" },
   top: { paddingBottom: 12 },
   topSep: {
     borderBottomWidth: HAIR,
@@ -542,9 +522,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 7,
     paddingHorizontal: 4,
-    backgroundColor: "rgba(255,255,255,0.07)",
+    backgroundColor: "#2C2C31",
   },
-  tilePressed: { backgroundColor: "rgba(255,255,255,0.14)" },
+  tilePressed: { backgroundColor: "#3A3A40" },
   tileWash: { opacity: 0.16 },
   tileLabel: { fontSize: 12, fontWeight: "600" },
   row: { height: 54, alignItems: "center", justifyContent: "center" },

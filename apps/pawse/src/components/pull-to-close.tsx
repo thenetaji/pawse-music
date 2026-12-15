@@ -12,7 +12,6 @@ import {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
@@ -40,12 +39,17 @@ export function usePullToClose(onClose: () => void) {
     const away = (v = 0) => {
       "worklet";
       dy.set(
-        withTiming(tall.get(), { duration: v > 1500 ? 160 : 220 }, (done) => {
-          if (done) scheduleOnRN(onClose);
-        }),
+        withSpring(
+          tall.get(),
+          { damping: 30, stiffness: 300, velocity: v, overshootClamping: true },
+          (done) => {
+            if (done) scheduleOnRN(onClose);
+          },
+        ),
       );
     };
     const pan = Gesture.Pan()
+      .maxPointers(1)
       .manualActivation(true)
       .onTouchesDown((e) => {
         const t = e.allTouches[0];
@@ -56,7 +60,8 @@ export function usePullToClose(onClose: () => void) {
         const t = e.allTouches[0];
         const x = t.absoluteX - startX.get();
         const y = t.absoluteY - startY.get();
-        if (Math.abs(x) > 20 || y < -SLOP) manager.fail();
+        if (y < -SLOP || Math.abs(x) > Math.max(24, Math.max(0, y) * 1.25))
+          manager.fail();
         else if (y > SLOP && scrollY.get() <= 0) manager.activate();
       })
       .onStart((e) => base.set(e.translationY))
@@ -64,7 +69,14 @@ export function usePullToClose(onClose: () => void) {
       .onEnd((e) => {
         if (dy.get() > CLOSE_DISTANCE || e.velocityY > CLOSE_VELOCITY)
           away(e.velocityY);
-        else dy.set(withSpring(0, { damping: 24, stiffness: 260 }));
+        else
+          dy.set(
+            withSpring(0, {
+              damping: 24,
+              stiffness: 260,
+              velocity: Math.max(0, e.velocityY),
+            }),
+          );
       });
     return { away, pan };
   }, [dy, tall, scrollY, startX, startY, base, onClose]);

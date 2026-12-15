@@ -4,7 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
-- **A cat in the Dynamic Island (Experimental).** Turn it on in Settings → Experimental: a cheeky purple cat grips the edge of the island, peeks out with glowing eyes and a grin, and ducks back when you like a song, and now and then as a new one starts. Phones without an island get a small black pill for it.
+- **Pets on the Dynamic Island (Experimental).** The cat stays perched through pauses and song skips while a track is selected, nods to detected bass hits while music plays, and hides during landscape video playback. Choose a cat tinted to match each cover, one of five fixed cat colours, or a new round-eared mouse that brings cheese for a like. Phones without an island get a small black pill for pets.
+- **Action sheets are solid and easier to read.** They no longer blur or show through the screen beneath them, and swipe-to-dismiss follows your release speed.
 - **A living Now Playing background.** The cover's colours now flow slowly into each other, drawn on the phone's graphics chip; they slow down while paused. Slower phones keep the drifting colours.
 - **Full screen stays put.** A new video no longer swings to landscape and back: turning the phone for full screen works again only once you've held it upright. Coming back from the home screen or picture in picture keeps full screen, and on iPhone the video comes back out of picture in picture, like YouTube.
 - **A fuller landscape player.** Previous, play and next sit in the middle of the screen, spaced like YouTube's. A row under the bar has Like, Comments (they open beside the video), Save, Speed and Lock, which ignores touches until you tap Tap to unlock. The Most replayed hill shows over the bar.

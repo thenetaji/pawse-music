@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
-import { Foot, Link, Section, Toggle } from "../components/settings-rows";
+import { Foot, Link, Pick, Section, Toggle } from "../components/settings-rows";
 import { Screen } from "../components/ui";
-import { peekCat } from "../features/cat/island-peek";
+import { PEEK_PETS, peekCat } from "../features/cat/island-peek";
 import { useAiStatus } from "../lib/ai/model";
 import { useSetting } from "../lib/settings";
 
@@ -22,13 +22,24 @@ export default function Experimental() {
               def={false}
             />
             {peeks ? (
-              <Link label="Show me" onPress={() => peekCat("like")} />
+              <>
+                <Pick
+                  k="catPeekPet"
+                  label="Island pet"
+                  def="artwork"
+                  options={PEEK_PETS}
+                />
+                <Link label="Show me" onPress={() => peekCat("like")} />
+              </>
             ) : null}
           </Section>
           <Foot>
-            A cheeky cat grips the edge of the Dynamic Island, peeks out, grins
-            and ducks back: when you like a song, and now and then as a new one
-            starts. Phones without an island get a small black pill for it.
+            With a track selected and Pawse open, your pet stays on the island
+            through pauses and song skips. The artwork option tints the cat to
+            match the current cover; the mouse has its own round ears, whiskers,
+            and cheese reaction. Likes get a heart or cheese; occasional new
+            songs get a note. Phones without an island get a small black pill
+            for it.
           </Foot>
         </>
       ) : null}
