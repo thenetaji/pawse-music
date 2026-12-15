@@ -4,6 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- The screen stays on while a video plays, full screen or in the mini player.
+- Android's tab bar lights the active tab's icon with a soft glow instead of a box behind it.
 - On Android the island pet no longer brings an iPhone-style black pill: it climbs down from the top of the screen around the camera.
 - The island pet now shows on Android and on phones with Reduce motion on (it stays still there instead of hiding). With the pet on, Experimental can also put it in the Dynamic Island or around the camera while music plays outside Pawse; on Android the camera pill steps aside while Pawse is open.
 - Settings → Experimental now shows on every phone, Android included, since the island pet lives there; it used to appear only with Apple Intelligence.

@@ -27,6 +27,7 @@ import { startListSpotRecorder } from "../features/playback/list-spot-recorder";
 import { startNowPlayingGuard } from "../features/playback/now-playing-guard";
 import { startResumeController } from "../features/playback/resume-after-interruption";
 import { startShakeShuffle } from "../features/playback/shake-shuffle";
+import { startWatchKeepAwake } from "../features/watch/keep-awake";
 import { WatchHost } from "../features/watch/watch-host";
 import { maybeShowWhatsNew } from "../features/whats-new/whats-new";
 import { startSharingRatings } from "../lib/contribute";
@@ -86,6 +87,7 @@ export default function RootLayout() {
         startShakeShuffle(),
         startSortKeeper(),
         startIslandPeeks(),
+        startWatchKeepAwake(),
       );
     }, LATER_MS);
     // Offline, Home may never load; the launch line still gets written.

@@ -11,10 +11,11 @@ import {
 import { type ComponentType, forwardRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 
 import { haptic } from "../../lib/haptics";
-import { useSetting } from "../../lib/settings";
 import { emitTabReselect, type Tab } from "../../lib/nav";
+import { useSetting } from "../../lib/settings";
 import { display } from "../../lib/type";
 import { MiniPlayer } from "../now-playing/mini-player";
 import { useAccent } from "../now-playing/now-palette";
@@ -122,22 +123,38 @@ const Item = forwardRef<View, ItemProps>(function Item(
       android_ripple={{
         color: "rgba(255,255,255,0.08)",
         borderless: true,
-        radius: 36,
+        radius: 24,
       }}
       style={styles.item}
     >
-      <View
-        style={[
-          styles.pill,
-          isFocused && { backgroundColor: withAlpha(accent, 0.2) },
-        ]}
-      >
+      {/* The active tab: no box behind it, just its icon lit in the accent with a soft glow. */}
+      <View style={styles.pill}>
+        {isFocused ? (
+          <Svg width={GLOW} height={GLOW} style={styles.glow}>
+            <Defs>
+              <RadialGradient id={`tabGlow-${tab}`} cx="50%" cy="50%" r="50%">
+                <Stop offset="0" stopColor={accent} stopOpacity={0.45} />
+                <Stop offset="0.55" stopColor={accent} stopOpacity={0.14} />
+                <Stop offset="1" stopColor={accent} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Ellipse
+              cx={GLOW / 2}
+              cy={GLOW / 2}
+              rx={GLOW / 2}
+              ry={GLOW / 2}
+              fill={`url(#tabGlow-${tab})`}
+            />
+          </Svg>
+        ) : null}
         <Icon size={22} color={isFocused ? accent : "rgba(255,255,255,0.5)"} />
       </View>
       <Text style={[styles.label, isFocused && styles.labelOn]}>{label}</Text>
     </Pressable>
   );
 });
+
+const GLOW = 52;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#000" },
@@ -164,10 +181,10 @@ const styles = StyleSheet.create({
   pill: {
     width: 58,
     height: 30,
-    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
   },
+  glow: { position: "absolute", left: (58 - GLOW) / 2, top: (30 - GLOW) / 2 },
   label: {
     color: "rgba(255,255,255,0.5)",
     fontSize: 11.5,
