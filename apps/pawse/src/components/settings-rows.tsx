@@ -7,6 +7,7 @@ import { setSetting, useSetting } from "../lib/settings";
 import { display } from "../lib/type";
 import { showSheet } from "./action-sheet";
 import { ChevronRight, InfoGlyph } from "./glyphs";
+import { NativePick } from "./native-pick";
 import { Switch } from "./switch";
 import { RIPPLE } from "./ui";
 
@@ -128,24 +129,9 @@ export function Pick<T extends string | number>({
   // A value no longer offered (an option that was removed) reads as the default.
   const value = options.some(([v]) => v === saved) ? saved : def;
   const shown = options.find(([v]) => v === value)?.[1] ?? "";
-  return (
-    <Pressable
-      onPress={() =>
-        showSheet({
-          title: label,
-          actions: options.map(([v, l]) => ({
-            label: l,
-            checked: v === value,
-            onPress: () => (write ? write(v) : setSetting(k, v)),
-          })),
-        })
-      }
-      android_ripple={RIPPLE}
-      style={({ pressed }) => [
-        styles.row,
-        pressed && !RIPPLE && styles.pressed,
-      ]}
-    >
+  const pick = (v: T) => (write ? write(v) : setSetting(k, v));
+  const body = (
+    <>
       {hint ? (
         <View style={styles.pickColumn}>
           <Text style={styles.label}>{label}</Text>
@@ -158,6 +144,34 @@ export function Pick<T extends string | number>({
         {shown}
       </Text>
       <ChevronRight size={16} color={CHEV} />
+    </>
+  );
+  if (NativePick)
+    return (
+      <View style={styles.row}>
+        {body}
+        <NativePick value={value} options={options} onPick={pick} />
+      </View>
+    );
+  return (
+    <Pressable
+      onPress={() =>
+        showSheet({
+          title: label,
+          actions: options.map(([v, l]) => ({
+            label: l,
+            checked: v === value,
+            onPress: () => pick(v),
+          })),
+        })
+      }
+      android_ripple={RIPPLE}
+      style={({ pressed }) => [
+        styles.row,
+        pressed && !RIPPLE && styles.pressed,
+      ]}
+    >
+      {body}
     </Pressable>
   );
 }

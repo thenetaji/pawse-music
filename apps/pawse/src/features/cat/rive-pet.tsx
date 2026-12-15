@@ -27,7 +27,13 @@ export type RivePetProps = {
  * A pet drawn by a Rive file. The file's default view model drives it: `playing` (boolean), and the
  * triggers `love` (a like) and `beat` (a bass hit). Missing properties are skipped, so any file works.
  */
-export function RivePet({ source, playing, love, style, onFail }: RivePetProps) {
+export function RivePet({
+  source,
+  playing,
+  love,
+  style,
+  onFail,
+}: RivePetProps) {
   const { riveFile, error } = useRiveFile(source);
   const { instance } = useViewModelInstance(riveFile ?? null);
   const { setValue: setPlaying } = useRiveBoolean("playing", instance);
