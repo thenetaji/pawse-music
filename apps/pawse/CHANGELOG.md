@@ -4,6 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- The island cat gets sleepy, half-shut eyes while music is paused, and its eyes glow on Android too.
+
 ## [1.18.0] - 2026-12-15
 
 - **Pets on the Dynamic Island (Experimental).** The cat stays perched through pauses and song skips while a track is selected, nods to detected bass hits while music plays, and hides during landscape video playback. Choose a cat tinted to match each cover, one of five fixed cat colours, or a new round-eared mouse that brings cheese for a like. Phones without an island get a small black pill for pets.

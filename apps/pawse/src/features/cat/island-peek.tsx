@@ -14,6 +14,7 @@ import Animated, {
   type SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -317,6 +318,12 @@ function Peek({
   const head = useSharedValue(0);
   const look = useSharedValue(0);
   const blink = useSharedValue(1);
+  // Half-shut, sleepy eyes while the music is paused; they open again when it plays.
+  const sleep = useSharedValue(1);
+  useEffect(() => {
+    sleep.set(withTiming(perched && !playing ? 0.35 : 1, { duration: 450 }));
+  }, [sleep, perched, playing]);
+  const eyes = useDerivedValue(() => blink.value * sleep.value);
   const note = useSharedValue(0);
   const pill = useSharedValue(0);
   const bob = useSharedValue(0);
@@ -560,9 +567,9 @@ function Peek({
             style={[styles.head, { left: (width - HEAD_W) / 2 }, headStyle]}
           >
             {pet === "mouse" ? (
-              <MouseFace fur={fur} look={look} blink={blink} />
+              <MouseFace fur={fur} look={look} blink={eyes} />
             ) : (
-              <Face fur={fur} look={look} blink={blink} dark={dark} />
+              <Face fur={fur} look={look} blink={eyes} dark={dark} />
             )}
           </Animated.View>
           <Animated.View
@@ -661,6 +668,10 @@ function Face({
             <Stop offset="0.6" stopColor={mid} />
             <Stop offset="1" stopColor={deep} />
           </RadialGradient>
+          <RadialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor="#E6F59A" stopOpacity={0.55} />
+            <Stop offset="1" stopColor="#E6F59A" stopOpacity={0} />
+          </RadialGradient>
           <LinearGradient id="peekShade" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="#05030A" stopOpacity={0.92} />
             <Stop offset="0.55" stopColor="#05030A" stopOpacity={0.55} />
@@ -715,6 +726,9 @@ function Face({
           <Line x1={56} y1={46} x2={75} y2={42.5} />
           <Line x1={56} y1={49} x2={74} y2={51} />
         </G>
+        {/* The eyes' glow, drawn here so it shows on Android, where views have no shadow. */}
+        <Ellipse cx={27} cy={34} rx={15} ry={13} fill="url(#eyeGlow)" />
+        <Ellipse cx={53} cy={34} rx={15} ry={13} fill="url(#eyeGlow)" />
       </Svg>
       <Eye x={27} look={look} blink={blink} lid={mid} tilt={18} dark={dark} />
       <Eye x={53} look={look} blink={blink} lid={mid} tilt={-18} dark={dark} />
