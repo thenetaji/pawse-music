@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import { PawseIsland } from "../../modules/pawse-island-android";
 import { Foot, Link, Pick, Section, Toggle } from "../components/settings-rows";
 import { Screen } from "../components/ui";
 import { PEEK_PETS, peekCat } from "../features/cat/island-peek";
@@ -29,6 +30,25 @@ export default function Experimental() {
                   def="artwork"
                   options={PEEK_PETS}
                 />
+                {Platform.OS === "android" ? (
+                  <Toggle
+                    k="androidPill"
+                    label="Around the camera outside Pawse"
+                    hint="While music plays, in other apps and on the home screen"
+                    def={false}
+                    onChange={(v) => {
+                      if (v && !PawseIsland.hasOverlayPermission())
+                        PawseIsland.requestOverlayPermission();
+                    }}
+                  />
+                ) : (
+                  <Toggle
+                    k="pawseIsland"
+                    label="In the Dynamic Island outside Pawse"
+                    hint="While music plays, next to the artwork"
+                    def={false}
+                  />
+                )}
                 <Link label="Show me" onPress={() => peekCat("like")} />
               </>
             ) : null}
@@ -39,7 +59,8 @@ export default function Experimental() {
             match the current cover; the mouse has its own round ears, whiskers,
             and cheese reaction. Likes get a heart or cheese; occasional new
             songs get a note. Phones without an island get a small black pill
-            for it.
+            for it. Outside Pawse, the pet moves into the island while music
+            plays.
           </Foot>
         </>
       ) : null}

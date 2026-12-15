@@ -95,8 +95,15 @@ export function startAndroidPill(): () => void {
     const state: PillState | null = track
       ? compose(track, live && isPlaying(s.status))
       : last && { ...last, isPlaying: false, mood: "sleep" };
+    // With the island pet on, Pawse shows its own peeking pet while open; the pill is for outside.
+    const inAppPet =
+      AppState.currentState === "active" &&
+      getSetting<boolean>("catPeek", false);
     const want =
-      live && pillPrefs().enabled && PawseIsland.hasOverlayPermission();
+      live &&
+      !inAppPet &&
+      pillPrefs().enabled &&
+      PawseIsland.hasOverlayPermission();
 
     if (!want && shown) {
       shown = false;
@@ -151,10 +158,8 @@ export function startAndroidPill(): () => void {
     const s = usePlayerStore.getState();
     if (s.tracks[s.index]?.id === id) sync();
   });
-  // Back from Settings: the overlay permission may have just been granted.
-  const appState = AppState.addEventListener("change", (st) => {
-    if (st === "active") sync();
-  });
+  // Back from Settings the overlay permission may have been granted; leaving Pawse hands over to the pill.
+  const appState = AppState.addEventListener("change", () => sync());
 
   sync();
 

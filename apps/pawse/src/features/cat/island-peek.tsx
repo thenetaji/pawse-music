@@ -62,7 +62,6 @@ const LIKE_GAP_MS = 8_000;
 /** Makes the cat peek out of the island, unless it did a moment ago or it's turned off. */
 export function peekCat(reason: "song" | "like" = "like"): void {
   if (Platform.OS === "web" || !getSetting("catPeek", false)) return;
-  if (getSetting("reduceMotion", false)) return;
   if (AppState.currentState !== "active") return;
   const now = Date.now();
   if (now - lastAt < (reason === "song" ? SONG_GAP_MS : LIKE_GAP_MS)) return;
@@ -119,6 +118,7 @@ export function IslandPeek() {
   const hasTrack = usePlayerStore((s) => Boolean(s.tracks[s.index]?.id));
   const playing = usePlayerStore((s) => s.status === "playing");
   const enabled = useSetting("catPeek", false);
+  // Reduce motion stills the pet (no nodding to the beat) but never hides it: it was turned on here.
   const reduceMotion = useSetting("reduceMotion", false);
   const pet = useSetting<PeekPet>("catPeekPet", "artwork");
   const artworkAccent = useNowPalette((s) => s.palette.accent);
@@ -133,9 +133,8 @@ export function IslandPeek() {
   const [doneRun, setDoneRun] = useState(0);
   // Keep the pet anchored to its track so pause/resume and skip transitions
   // never make it duck in and out.
-  const perched =
-    enabled && foreground && hasTrack && !reduceMotion && !landscapeVideo;
-  useBeatFeed(perched && playing);
+  const perched = enabled && foreground && hasTrack && !landscapeVideo;
+  useBeatFeed(perched && playing && !reduceMotion);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) =>
@@ -144,17 +143,14 @@ export function IslandPeek() {
     return () => sub.remove();
   }, []);
 
-  const canPeek = enabled && foreground && !reduceMotion && !landscapeVideo;
+  const canPeek = enabled && foreground && !landscapeVideo;
   const showing = canPeek && run !== doneRun ? run : 0;
   useEffect(() => {
     if (!run || !canPeek) return;
     const t = setTimeout(() => setDoneRun(run), RUN_MS);
     return () => clearTimeout(t);
   }, [run, canPeek]);
-  if (
-    landscapeVideo ||
-    (!perched && (!showing || !enabled || !foreground || reduceMotion))
-  )
+  if (landscapeVideo || (!perched && (!showing || !enabled || !foreground)))
     return null;
   return (
     <Overlay>
@@ -350,6 +346,9 @@ function Peek({
   // The Rive cat for cats on phones; the mouse, the web and a file that fails keep the drawn one.
   const [riveFailed, setRiveFailed] = useState(false);
   const rive = Platform.OS !== "web" && pet !== "mouse" && !riveFailed;
+  // The drawn cat stays until the Rive one has loaded, so a slow or silent load never leaves no cat.
+  const [riveReady, setRiveReady] = useState(false);
+  const riveShown = rive && riveReady;
   // A passing peek ducks back in after a moment; a perched pet stays out.
   const [ducked, setDucked] = useState(false);
   useEffect(() => {
@@ -556,7 +555,10 @@ function Peek({
 
   const width = island ? ISLAND_W : PILL_W;
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View
+      style={[StyleSheet.absoluteFill, styles.above]}
+      pointerEvents="box-none"
+    >
       {/* A soft halo follows the selected pet or current artwork palette. */}
       <Animated.View
         pointerEvents="none"
@@ -607,6 +609,7 @@ function Peek({
             }}
             style={StyleSheet.absoluteFill}
             onFail={() => setRiveFailed(true)}
+            onReady={() => setRiveReady(true)}
           />
         </View>
       ) : null}
@@ -615,7 +618,7 @@ function Peek({
         style={[
           styles.stage,
           { top: edge - TUCK, marginLeft: -width / 2 },
-          rive && styles.hidden,
+          riveShown && styles.hidden,
         ]}
       >
         <View style={[styles.clip, { width }]}>
@@ -664,7 +667,7 @@ function Peek({
           styles.note,
           { top: edge - 22, marginLeft: width / 2 - 14 },
           noteStyle,
-          rive && styles.hidden,
+          riveShown && styles.hidden,
         ]}
       >
         <Text style={[styles.noteText, pet === "mouse" && styles.mouseNote]}>
@@ -994,6 +997,8 @@ const styles = StyleSheet.create({
   tap: { position: "absolute", left: "50%" },
   rive: { position: "absolute", left: "50%", width: RIVE_W, height: RIVE_H },
   hidden: { display: "none" },
+  // Android draws raised views over flat ones whatever their order, so the pet is raised above the screens.
+  above: { zIndex: 1000, elevation: 1000 },
   noteText: {
     color: "#FF4FA3",
     fontSize: 22,

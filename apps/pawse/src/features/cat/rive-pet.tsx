@@ -30,6 +30,8 @@ export type RivePetProps = {
   style?: StyleProp<ViewStyle>;
   /** Called when the file fails, so the caller can fall back to the drawn cat. */
   onFail?: () => void;
+  /** Called once the file and its data are loaded, so the caller can hide its stand-in. */
+  onReady?: () => void;
 };
 
 /**
@@ -45,6 +47,7 @@ export function RivePet({
   colors,
   style,
   onFail,
+  onReady,
 }: RivePetProps) {
   const { riveFile, error } = useRiveFile(source);
   const { instance } = useViewModelInstance(riveFile ?? null);
@@ -57,6 +60,9 @@ export function RivePet({
   useEffect(() => {
     if (error) onFail?.();
   }, [error, onFail]);
+  useEffect(() => {
+    if (riveFile && instance) onReady?.();
+  }, [riveFile, instance, onReady]);
   useEffect(() => setPlaying(playing), [playing, setPlaying]);
   useEffect(() => setShown(shown), [shown, setShown]);
   useEffect(() => {
