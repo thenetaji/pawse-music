@@ -13,7 +13,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 - On Android the island pet no longer brings an iPhone-style black pill: it climbs down from the top of the screen around the camera.
 - The island pet now shows on Android and on phones with Reduce motion on (it stays still there instead of hiding). With the pet on, Experimental can also put it in the Dynamic Island or around the camera while music plays outside Pawse; on Android the camera pill steps aside while Pawse is open.
 - Settings → Experimental now shows on every phone, Android included, since the island pet lives there; it used to appear only with Apple Intelligence.
-- **The island cat, now animated in Rive.** Springier peeks, ears that wiggle when you like a song, a heart that floats up beside the island, sleepy eyes while paused and a nod on the beat, in every cat colour. The mouse keeps its own look.
+- **The island cat, now animated in Rive.** It sways and kneads the rim while music plays, peeks its eyes out before dropping in, twitches its ears and double-blinks when idle, breathes slowly with z's drifting up while paused, sends three hearts when you like a song and blushes when you tap it, in every cat colour. The mouse keeps its own look.
 - The drawn island cat (web, and a fallback) gets sleepy eyes while paused, and its eyes glow on Android too.
 
 ## [1.18.0] - 2026-12-15
