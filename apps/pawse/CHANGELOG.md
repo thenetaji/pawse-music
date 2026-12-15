@@ -4,7 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
-- The island cat gets sleepy, half-shut eyes while music is paused, and its eyes glow on Android too.
+- **The island cat, now animated in Rive.** Springier peeks, ears that wiggle when you like a song, a heart that floats up beside the island, sleepy eyes while paused and a nod on the beat, in every cat colour. The mouse keeps its own look.
+- The drawn island cat (web, and a fallback) gets sleepy eyes while paused, and its eyes glow on Android too.
 
 ## [1.18.0] - 2026-12-15
 

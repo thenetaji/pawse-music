@@ -44,6 +44,7 @@ import { readable, useNowPalette } from "../now-playing/now-palette";
 import { useWatch } from "../watch/store";
 import { beatFeed, useBeatFeed } from "./beat-feed";
 import type { CatColor, FUR } from "./cat";
+import { RivePet } from "./rive-pet";
 
 // The pet lives behind the Dynamic Island while a track is selected: its paws grip the rim and it looks around.
 // iPhone draws the island over every app, so nothing can show
@@ -89,6 +90,18 @@ const RUN_MS = 3600;
 const HOLD_MS = 2300;
 // A second tap this soon after the first is a double tap.
 const DOUBLE_TAP_MS = 320;
+
+// The island cat drawn in Rive (source in rive/island-cat). Its artboard is 220 x 120 with the
+// island's lower edge at y = 40.
+const RIVE_CAT = require("../../../assets/rive/island-cat.riv");
+const RIVE_W = 220;
+const RIVE_H = 120;
+const RIVE_EDGE = 40;
+
+const hex = (c: string) =>
+  `#${colorParts(c)
+    .map((n) => Math.round(n).toString(16).padStart(2, "0"))
+    .join("")}`;
 
 const blinkLoop = () =>
   withRepeat(
@@ -333,6 +346,17 @@ function Peek({
   const [tappedRun, setTappedRun] = useState(-1);
   const [lastTap, setLastTap] = useState(0);
   const tapped = tappedRun === run;
+  const [pets, setPets] = useState(0);
+  // The Rive cat for cats on phones; the mouse, the web and a file that fails keep the drawn one.
+  const [riveFailed, setRiveFailed] = useState(false);
+  const rive = Platform.OS !== "web" && pet !== "mouse" && !riveFailed;
+  // A passing peek ducks back in after a moment; a perched pet stays out.
+  const [ducked, setDucked] = useState(false);
+  useEffect(() => {
+    if (perched) return;
+    const t = setTimeout(() => setDucked(true), HOLD_MS + 300);
+    return () => clearTimeout(t);
+  }, [perched]);
 
   // Tap: it squishes under your finger and squints happily, with a heart. Double tap: play or pause.
   // Hold: open Now Playing.
@@ -341,6 +365,7 @@ function Peek({
     const double = now - lastTap < DOUBLE_TAP_MS;
     setLastTap(double ? 0 : now);
     setTappedRun(run);
+    setPets((n) => n + 1);
     if (double) {
       haptic.medium();
       player.toggle();
@@ -558,9 +583,40 @@ function Peek({
           />
         </Svg>
       </Animated.View>
+      {rive ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.rive,
+            { top: edge - RIVE_EDGE, marginLeft: -RIVE_W / 2 },
+          ]}
+        >
+          <RivePet
+            source={RIVE_CAT}
+            playing={playing}
+            shown={perched || !ducked}
+            love={reason === "like" ? run : 0}
+            pet={pets}
+            colors={{
+              furLight: hex(fur.fur[0]),
+              fur: hex(fur.fur[1]),
+              furDark: hex(fur.fur[2]),
+              stripe: hex(fur.stripe),
+              muzzle: hex(fur.muzzle[1]),
+              whisker: dark ? "#FFFFFF8C" : "#28140A59",
+            }}
+            style={StyleSheet.absoluteFill}
+            onFail={() => setRiveFailed(true)}
+          />
+        </View>
+      ) : null}
       <View
         pointerEvents="none"
-        style={[styles.stage, { top: edge - TUCK, marginLeft: -width / 2 }]}
+        style={[
+          styles.stage,
+          { top: edge - TUCK, marginLeft: -width / 2 },
+          rive && styles.hidden,
+        ]}
       >
         <View style={[styles.clip, { width }]}>
           <Animated.View
@@ -608,6 +664,7 @@ function Peek({
           styles.note,
           { top: edge - 22, marginLeft: width / 2 - 14 },
           noteStyle,
+          rive && styles.hidden,
         ]}
       >
         <Text style={[styles.noteText, pet === "mouse" && styles.mouseNote]}>
@@ -935,6 +992,8 @@ const styles = StyleSheet.create({
   },
   note: { position: "absolute", left: "50%" },
   tap: { position: "absolute", left: "50%" },
+  rive: { position: "absolute", left: "50%", width: RIVE_W, height: RIVE_H },
+  hidden: { display: "none" },
   noteText: {
     color: "#FF4FA3",
     fontSize: 22,
