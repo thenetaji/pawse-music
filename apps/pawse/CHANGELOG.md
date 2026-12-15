@@ -4,6 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-15
+
 - **Pets on the Dynamic Island (Experimental).** The cat stays perched through pauses and song skips while a track is selected, nods to detected bass hits while music plays, and hides during landscape video playback. Choose a cat tinted to match each cover, one of five fixed cat colours, or a new round-eared mouse that brings cheese for a like. Phones without an island get a small black pill for pets.
 - **Pet the island cat.** Tap it and it squishes and squints with a heart; double tap to play or pause; hold to open Now Playing.
 - **Your pet in the Live Activity.** With an island pet chosen, it also sits by the artwork in the Dynamic Island and on the Lock Screen while Pawse is in the background, in its own colours: asleep when paused, happy on a song you like. Needs the new app build, not just an in-app update.
