@@ -65,7 +65,7 @@ struct PawseLiveActivity: Widget {
             .frame(height: expandedRow)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          TimeRing(state: state, size: 54, text: 14)
+          StyleBadge(state: state, size: 54)
             .frame(height: expandedRow)
         }
         DynamicIslandExpandedRegion(.center) {
@@ -88,8 +88,9 @@ struct PawseLiveActivity: Widget {
         CompactTrailing(state: state)
           .frame(width: compactSide, alignment: .trailing)
       } minimal: {
-        // iOS's own Now Playing island sits next to this bubble while music plays, so it never repeats the artwork.
-        TimeRing(state: state, size: 26, text: 8)
+        // While music plays iOS shows its own Now Playing bubble beside this one, so this small
+        // circle is what most people see: it follows the chosen style too.
+        StyleBadge(state: state, size: 26)
       }
       .contentMargins(.horizontal, 20, for: .expanded)
       .contentMargins(.bottom, 12, for: .expanded)
@@ -104,8 +105,8 @@ let expandedRow: CGFloat = 62
 /// Width of each side of the compact island; the content sits at its outer edge.
 let compactSide: CGFloat = 60
 
-/// The right side of the compact island, one look per saved style. Any other saved style, such as the
-/// retired "wire" or "lyrics", shows Classic.
+/// The right side of the compact island. Styles: classic (sound bars and a ring), time (sound bars
+/// and the time left), vinyl and tail; any other saved style shows Classic.
 struct CompactTrailing: View {
   let state: PawseState
 
@@ -117,11 +118,8 @@ struct CompactTrailing: View {
           .frame(width: 14)
         TimeLeft(state: state, size: 13, width: 38)
       }
-    case "paws": PawSteps(state: state)
-    case "vinyl": Vinyl(state: state)
-    case "bar": GlowBar(state: state)
-    case "tail": TailClock(state: state)
-    case "count": TimeLeft(state: state, size: 17, width: 50, design: .rounded).glow(accent(state))
+    case "vinyl": Vinyl(state: state, size: 27)
+    case "tail": TailClock(state: state, size: 27)
     default:
       HStack(spacing: 8) {
         WaveBars(state: state, height: 13)
@@ -133,91 +131,80 @@ struct CompactTrailing: View {
   }
 }
 
-extension View {
-  func glow(_ color: Color) -> some View { shadow(color: color.opacity(0.7), radius: 4) }
-}
-
-/// Four paw prints that light up one by one; Pawse sends the step (a quarter of the song) as progress.
-struct PawSteps: View {
+/// The style in one round badge: the small bubble beside iOS's own and the expanded island's right side.
+/// Only Time left shows digits.
+struct StyleBadge: View {
   let state: PawseState
+  let size: CGFloat
 
   var body: some View {
-    let lit = min(4, Int(state.progress * 4) + 1)
-    HStack(spacing: 2) {
-      ForEach(0..<4, id: \.self) { i in
-        Image(systemName: "pawprint.fill")
-          .font(.system(size: 10, weight: .bold))
-          .foregroundStyle(i < lit ? accent(state) : Color.white.opacity(0.2))
-          .rotationEffect(.degrees(i.isMultiple(of: 2) ? -14 : 14))
-          .offset(y: i.isMultiple(of: 2) ? 3 : -3)
+    switch state.style {
+    case "time": TimeRing(state: state, size: size, text: size * 0.27)
+    case "vinyl": Vinyl(state: state, size: size)
+    case "tail": TailClock(state: state, size: size)
+    default:
+      ZStack {
+        RingProgress(state: state)
+        WaveBars(state: state, height: size * 0.36)
+          .frame(width: size * 0.46)
       }
+      .frame(width: size, height: size)
     }
-    .glow(accent(state).opacity(state.isPlaying ? 1 : 0))
-    .opacity(state.isPlaying ? 1 : 0.55)
   }
 }
 
-/// A small record whose edge fills as the song plays; it dims while paused.
+/// A small record with the song's artwork as its label; the edge fills as the song plays, and it dims when paused.
 struct Vinyl: View {
   let state: PawseState
+  let size: CGFloat
 
   var body: some View {
     ZStack {
       Circle().fill(Color(white: 0.1))
-      ForEach([4.0, 6.5, 9.0], id: \.self) { inset in
-        Circle().strokeBorder(Color.white.opacity(0.09), lineWidth: 0.75).padding(inset)
+      ForEach([0.12, 0.2, 0.28], id: \.self) { inset in
+        Circle()
+          .strokeBorder(Color.white.opacity(0.09), lineWidth: max(0.5, size * 0.025))
+          .padding(size * inset)
       }
-      Circle().fill(accent(state)).frame(width: 9, height: 9)
-      Circle().fill(Color.black).frame(width: 2.5, height: 2.5)
+      ArtworkView(name: state.artwork, size: size * 0.42, radius: size * 0.21)
+        .overlay(Circle().fill(Color.black).frame(width: size * 0.08, height: size * 0.08))
       RingProgress(state: state)
     }
-    .frame(width: 27, height: 27)
+    .frame(width: size, height: size)
     .opacity(state.isPlaying ? 1 : 0.55)
-  }
-}
-
-/// The time left over a short glowing bar in the song's colour.
-struct GlowBar: View {
-  let state: PawseState
-
-  var body: some View {
-    VStack(alignment: .trailing, spacing: 2) {
-      TimeLeft(state: state, size: 11, width: 46)
-      SlimProgress(state: state)
-        .frame(width: 46, height: 4)
-        .glow(accent(state))
-    }
   }
 }
 
 /// The pet's tail curls around its head and its tip marks how far the song is; Pawse sends the step as progress.
 struct TailClock: View {
   let state: PawseState
+  let size: CGFloat
 
   var body: some View {
     let p = CGFloat(max(0.03, min(state.progress, 1)))
+    let line = size * 0.09
     let tail = state.pet == nil ? accent(state) : furColor(state.fur, 1)
     ZStack {
-      Circle().stroke(Color.white.opacity(0.14), lineWidth: 2.5)
+      Circle().stroke(Color.white.opacity(0.14), lineWidth: line)
       Circle()
         .trim(from: 0, to: p)
-        .stroke(tail, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+        .stroke(tail, style: StrokeStyle(lineWidth: line, lineCap: .round))
         .rotationEffect(.degrees(-90))
       Circle()
-        .fill(furColor(state.pet == nil ? nil : state.fur, 0.55))
-        .overlay(Circle().fill(tail).padding(1))
-        .frame(width: 6, height: 6)
-        .offset(y: -12)
+        .fill(tail)
+        .frame(width: line * 2.4, height: line * 2.4)
+        .offset(y: -(size - line) / 2)
         .rotationEffect(.degrees(360 * Double(p)))
       if let pet = state.pet {
-        PetHead(kind: pet, fur: state.fur, mood: PetMood(state), size: 15, accessory: false)
+        PetHead(kind: pet, fur: state.fur, mood: PetMood(state), size: size * 0.56, accessory: false)
       } else {
         Image(systemName: "pawprint.fill")
-          .font(.system(size: 9, weight: .bold))
+          .font(.system(size: size * 0.34, weight: .bold))
           .foregroundStyle(accent(state))
       }
     }
-    .frame(width: 27, height: 27)
+    .padding(line / 2)
+    .frame(width: size, height: size)
   }
 }
 

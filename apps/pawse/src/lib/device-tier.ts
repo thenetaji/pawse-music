@@ -24,5 +24,4 @@ export const lowEnd: boolean =
 export const motionDefaults = {
   reduceMotion: lowEnd,
   catWire: !lowEnd,
-  catEpisodes: (lowEnd ? "off" : "rare") as "off" | "rare" | "often",
 };

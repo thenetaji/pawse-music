@@ -53,15 +53,24 @@ const ART_PX = 300;
 const ISLAND_STYLES: readonly IslandStyle[] = [
   "classic",
   "time",
-  "paws",
   "vinyl",
-  "bar",
   "tail",
-  "count",
 ];
+// Styles that were folded into others; anything else unknown shows Classic.
+const RENAMED: Record<string, IslandStyle> = {
+  paws: "tail",
+  bar: "time",
+  count: "time",
+};
+
+/** The saved island style, read loosely so older and retired values still land on one that exists. */
+export function islandStyle(saved: unknown): IslandStyle {
+  if (typeof saved !== "string") return "classic";
+  return ISLAND_STYLES.find((v) => v === saved) ?? RENAMED[saved] ?? "classic";
+}
 
 /** Styles drawn from progress while playing, in this many steps; the 15 s re-check sends each new step. */
-const STEPS: Partial<Record<IslandStyle, number>> = { paws: 4, tail: 32 };
+const STEPS: Partial<Record<IslandStyle, number>> = { tail: 32 };
 
 // Playing: the step reached (only stepped styles read it). Paused: the exact place, which the timer freezes at.
 export function islandProgress(
@@ -82,12 +91,11 @@ type IslandPrefs = {
   style: IslandStyle;
 };
 
-// Read loosely so older saved settings work; a retired style ("wire", "cat", "lyrics") shows Classic.
 function islandPrefs(): IslandPrefs {
   const s = (useLibrary.getState().settings ?? {}) as Record<string, unknown>;
   return {
     island: s.pawseIsland === true,
-    style: ISLAND_STYLES.find((v) => v === s.islandStyle) ?? "classic",
+    style: islandStyle(s.islandStyle),
   };
 }
 

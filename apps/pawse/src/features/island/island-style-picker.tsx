@@ -3,25 +3,19 @@ import { styles as rows } from "../../components/settings-rows";
 import { haptic } from "../../lib/haptics";
 import { setSetting, useSetting } from "../../lib/settings";
 import { useAccent } from "../now-playing/now-palette";
+import { islandStyle } from "./island";
 
 export const ISLAND_STYLE_OPTIONS = [
   ["classic", "Classic", "Sound bars and a ring that fills as the song plays"],
-  ["time", "Time left", "Sound bars and the time left, counting down"],
-  ["paws", "Paw steps", "Four paw prints that light up through the song"],
-  ["vinyl", "Vinyl", "A small record whose edge fills as it plays"],
-  ["bar", "Glow bar", "The time left over a short glowing bar"],
-  ["tail", "Tail clock", "Your pet's tail curls around it as the song plays"],
-  ["count", "Countdown", "Just the time left, big and in the song's colour"],
+  ["time", "Time left", "The time left, counting down"],
+  ["vinyl", "Vinyl", "A little record with the cover as its label"],
+  ["tail", "Tail clock", "Your pet's tail curls round as the song plays"],
 ] as const;
 
 type Id = (typeof ISLAND_STYLE_OPTIONS)[number][0];
 
 export function IslandStylePicker() {
-  const saved = useSetting<string>("islandStyle", "classic");
-  // Styles that were retired show Classic.
-  const value: Id = ISLAND_STYLE_OPTIONS.some(([id]) => id === saved)
-    ? (saved as Id)
-    : "classic";
+  const value: Id = islandStyle(useSetting<string>("islandStyle", "classic"));
   const accent = useAccent();
   return (
     <>
@@ -73,36 +67,12 @@ function Trailing({ id, accent }: { id: Id; accent: string }) {
           <Text style={[s.small, color]}>2:14</Text>
         </>
       );
-    case "paws":
-      return (
-        <View style={s.paws}>
-          {[0, 1, 2, 3].map((i) => (
-            <View
-              key={i}
-              style={[
-                s.paw,
-                { marginTop: i % 2 ? 0 : 5 },
-                { backgroundColor: i < 2 ? accent : "rgba(255,255,255,0.2)" },
-              ]}
-            />
-          ))}
-        </View>
-      );
     case "vinyl":
       return (
         <View
           style={[s.disc, { borderTopColor: accent, borderRightColor: accent }]}
         >
           <View style={[s.label, { backgroundColor: accent }]} />
-        </View>
-      );
-    case "bar":
-      return (
-        <View style={s.barBox}>
-          <Text style={[s.tiny, color]}>2:14</Text>
-          <View style={s.track}>
-            <View style={[s.fill, { backgroundColor: accent }]} />
-          </View>
         </View>
       );
     case "tail":
@@ -120,8 +90,6 @@ function Trailing({ id, accent }: { id: Id; accent: string }) {
           <View style={[s.head, { backgroundColor: accent }]} />
         </View>
       );
-    case "count":
-      return <Text style={[s.big, color]}>2:14</Text>;
     default:
       return (
         <>
@@ -184,10 +152,6 @@ const s = StyleSheet.create({
   bar: { width: 2, borderRadius: 1 },
   ring: { width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
   small: { fontSize: 9, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  tiny: { fontSize: 7, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  big: { fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  paws: { flexDirection: "row", gap: 2, height: 14 },
-  paw: { width: 5, height: 5, borderRadius: 2.5 },
   disc: {
     width: 18,
     height: 18,
@@ -199,14 +163,6 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   label: { width: 6, height: 6, borderRadius: 3 },
-  barBox: { alignItems: "flex-end", gap: 2 },
-  track: {
-    width: 26,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: "rgba(255,255,255,0.2)",
-  },
-  fill: { width: "55%", height: 3, borderRadius: 2 },
   tail: {
     width: 18,
     height: 18,

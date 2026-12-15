@@ -131,7 +131,6 @@ function toSettings(v: unknown): Partial<Settings> {
   pick("lyricsSize", ["s", "m", "l"]);
   pick("accentMode", ["artwork", "fixed"]);
   pick("npBackground", ["field", "blur", "black"]);
-  pick("catEpisodes", ["off", "rare", "often"]);
   pick("catColor", ["orange", "black", "white", "grey"]);
   if ("seedArtists" in out)
     out.seedArtists = list(out.seedArtists).filter(

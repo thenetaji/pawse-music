@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import {
   AppState,
   type GestureResponderEvent,
+  InteractionManager,
   Platform,
   Pressable,
   StyleSheet,
@@ -59,10 +60,13 @@ const usePeek = create<{
   reason: "song" | "like";
   /** Swiped up out of the way; "video" ones come back on their own when the video closes. */
   tucked: false | "video" | "always";
+  /** False until the app has opened and settled, so the pet never draws over a black, loading screen. */
+  ready: boolean;
 }>(() => ({
   run: 0,
   reason: "song",
   tucked: false,
+  ready: false,
 }));
 
 function tuck(): void {
@@ -83,8 +87,11 @@ export function peekCat(reason: "song" | "like" = "like"): void {
   usePeek.setState((s) => ({ run: s.run + 1, reason }));
 }
 
-/** Peeks on a like, and now and then as a new song starts. */
+/** Peeks on a like, and now and then as a new song starts. Called once the first screen has settled. */
 export function startIslandPeeks(): () => void {
+  const settle = InteractionManager.runAfterInteractions(() =>
+    usePeek.setState({ ready: true }),
+  );
   const offLike = onLike((_t, on) => on && peekCat("like"));
   const offSong = usePlayerStore.subscribe((s, prev) => {
     const id = s.tracks[s.index]?.id;
@@ -95,6 +102,7 @@ export function startIslandPeeks(): () => void {
       usePeek.setState({ tucked: false });
   });
   return () => {
+    settle.cancel();
     offLike();
     offSong();
     offWatch();
@@ -139,6 +147,7 @@ export function IslandPeek() {
   const run = usePeek((s) => s.run);
   const reason = usePeek((s) => s.reason);
   const tucked = usePeek((s) => s.tucked);
+  const ready = usePeek((s) => s.ready);
   const hasTrack = usePlayerStore((s) => Boolean(s.tracks[s.index]?.id));
   const playing = usePlayerStore((s) => s.status === "playing");
   const enabled = useSetting("catPeek", false);
@@ -158,7 +167,7 @@ export function IslandPeek() {
   // Keep the pet anchored to its track so pause/resume and skip transitions
   // never make it duck in and out.
   const perched = enabled && foreground && hasTrack && !landscapeVideo;
-  useBeatFeed(perched && playing && !reduceMotion);
+  useBeatFeed(ready && perched && playing && !reduceMotion);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) =>
@@ -174,7 +183,11 @@ export function IslandPeek() {
     const t = setTimeout(() => setDoneRun(run), RUN_MS);
     return () => clearTimeout(t);
   }, [run, canPeek]);
-  if (landscapeVideo || (!perched && (!showing || !enabled || !foreground)))
+  if (
+    !ready ||
+    landscapeVideo ||
+    (!perched && (!showing || !enabled || !foreground))
+  )
     return null;
   if (tucked)
     return perched ? (

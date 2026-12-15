@@ -105,7 +105,6 @@ export type Settings = {
   catName: string;
   catWire: boolean;
   pawseIsland: boolean;
-  catEpisodes: "off" | "rare" | "often";
   catColor: CatColor;
   catKind: "mochi" | "lottie" | "kitten";
   mochiHat: string;
@@ -208,7 +207,6 @@ export const DEFAULT_SETTINGS: Settings = {
   catName: "Mochi",
   catWire: true,
   pawseIsland: false,
-  catEpisodes: "rare",
   catColor: "orange",
   catKind: "lottie",
   mochiHat: "none",
@@ -551,8 +549,7 @@ export function migrateAudioFormat(
   saved?: Partial<Settings>,
 ): Settings {
   const old = saved as
-    | (Partial<Settings> & { bestSource?: boolean })
-    | undefined;
+    (Partial<Settings> & { bestSource?: boolean }) | undefined;
   const { bestSource: _, ...rest } = s as Settings & { bestSource?: boolean };
   if (!old || old.audioFormat) return rest;
   return { ...rest, audioFormat: old.bestSource === false ? "opus" : "best" };

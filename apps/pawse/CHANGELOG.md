@@ -4,6 +4,11 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.2] - 2026-12-15
+
+- **Island styles, fewer and clearer.** Four now: Classic (sound bars in a filling ring), Time left (the only one with the countdown), Vinyl (a little record with the song's cover as its label) and Tail clock (your pet's tail curls round as the song plays). The style now shows in the small bubble next to iOS's own player and on the right of the expanded island too; before, both always showed the timer. Paw steps moved to Tail clock, Glow bar and Countdown to Time left.
+- Pawse opens smoother: the island cat waits until the first screen has loaded and settled, then drops in, instead of appearing over a black screen.
+- Mouse visits on the Now Playing progress bar are gone. The island's Little mouse pet stays.
 - Settings → Look is shorter: the "Like and dislike on the island" switch (the island has no buttons now; the Lock Screen keeps like and dislike) and the "Mouse visits" picker are gone.
 - The expanded Dynamic Island is one clean row: bigger artwork, the song and artist, and the time-left ring, all centred with even space. The buttons below are gone (iOS's own Now Playing has them), so nothing spills under the island.
 ## [1.18.1] - 2026-12-15

@@ -468,14 +468,13 @@ export const useLibrary = create<Library>()(
   ),
 );
 
-/** Slow phones start with still cats, no cat on the progress bar and no mouse; set once, so a later choice stays. */
+/** Slow phones start with still cats and no cat on the progress bar; set once, so a later choice stays. */
 function lightMotionOnce(s: Settings): Settings {
   if (!lowEnd || s.lightMotion) return s;
   return {
     ...s,
     reduceMotion: true,
     catWire: false,
-    catEpisodes: "off",
     lightMotion: true,
   };
 }
