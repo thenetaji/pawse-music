@@ -1,6 +1,13 @@
-import { usePlayerStore } from "@pawse/player";
+import { player, usePlayerStore } from "@pawse/player";
 import { Fragment, useEffect, useState } from "react";
-import { AppState, Platform, StyleSheet, Text, View } from "react-native";
+import {
+  AppState,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -29,6 +36,8 @@ import Svg, {
 import { create } from "zustand";
 
 import { onLike } from "../../data/library";
+import { haptic } from "../../lib/haptics";
+import { push } from "../../lib/nav";
 import { getSetting, useSetting } from "../../lib/settings";
 import { readable, useNowPalette } from "../now-playing/now-palette";
 import { useWatch } from "../watch/store";
@@ -77,6 +86,18 @@ const Overlay = Platform.OS === "ios" ? FullWindowOverlay : Fragment;
 
 const RUN_MS = 3600;
 const HOLD_MS = 2300;
+// A second tap this soon after the first is a double tap.
+const DOUBLE_TAP_MS = 320;
+
+const blinkLoop = () =>
+  withRepeat(
+    withSequence(
+      withTiming(0.08, { duration: 70 }),
+      withTiming(1, { duration: 110 }),
+      withDelay(2400, withTiming(1, { duration: 1 })),
+    ),
+    -1,
+  );
 
 export function IslandPeek() {
   const run = usePeek((s) => s.run);
@@ -300,6 +321,50 @@ function Peek({
   const pill = useSharedValue(0);
   const bob = useSharedValue(0);
   const beatMotion = useSharedValue(0);
+  const petted = useSharedValue(0);
+  // The run a tap last petted on, so the heart shows for taps and the usual note for songs.
+  const [tappedRun, setTappedRun] = useState(-1);
+  const [lastTap, setLastTap] = useState(0);
+  const tapped = tappedRun === run;
+
+  // Tap: it squishes under your finger and squints happily, with a heart. Double tap: play or pause.
+  // Hold: open Now Playing.
+  const onTap = () => {
+    const now = Date.now();
+    const double = now - lastTap < DOUBLE_TAP_MS;
+    setLastTap(double ? 0 : now);
+    setTappedRun(run);
+    if (double) {
+      haptic.medium();
+      player.toggle();
+    } else {
+      haptic.light();
+    }
+    petted.set(
+      withSequence(
+        withTiming(1, { duration: 90 }),
+        withSpring(0, { damping: 7, stiffness: 260 }),
+      ),
+    );
+    blink.set(
+      withSequence(
+        withTiming(0.08, { duration: 60 }),
+        withDelay(450, withTiming(1, { duration: 140 })),
+        withDelay(1600, perched ? blinkLoop() : withTiming(1, { duration: 1 })),
+      ),
+    );
+    note.set(
+      withSequence(
+        withTiming(0, { duration: 1 }),
+        withTiming(1, { duration: 900, easing: Easing.out(Easing.quad) }),
+        withTiming(0, { duration: 1 }),
+      ),
+    );
+  };
+  const onHold = () => {
+    haptic.medium();
+    push("/now-playing");
+  };
   useAnimatedReaction(
     () => beatFeed.onsetAt.get(),
     (onset, previous) => {
@@ -352,19 +417,7 @@ function Peek({
           ),
         ),
       );
-      blink.set(
-        withDelay(
-          2150,
-          withRepeat(
-            withSequence(
-              withTiming(0.08, { duration: 70 }),
-              withTiming(1, { duration: 110 }),
-              withDelay(2400, withTiming(1, { duration: 1 })),
-            ),
-            -1,
-          ),
-        ),
-      );
+      blink.set(withDelay(2150, blinkLoop()));
       note.set(0);
       return;
     }
@@ -436,13 +489,16 @@ function Peek({
         translateY:
           interpolate(head.value, [0, 1], [-HEAD_H - 4, TUCK - faceTop]) +
           bob.value -
-          beatMotion.value * (1.5 + beatFeed.amp.get() * 3),
+          beatMotion.value * (1.5 + beatFeed.amp.get() * 3) +
+          petted.value * 3,
       },
+      { scaleX: 1 + petted.value * 0.06 },
       // A little stretch as it drops, like it's pulling itself down.
       {
         scaleY:
           interpolate(head.value, [0, 0.6, 1], [1.08, 1.02, 1]) +
-          beatMotion.value * (0.02 + beatFeed.amp.get() * 0.025),
+          beatMotion.value * (0.02 + beatFeed.amp.get() * 0.025) -
+          petted.value * 0.08,
       },
     ],
   }));
@@ -468,9 +524,10 @@ function Peek({
 
   const width = island ? ISLAND_W : PILL_W;
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {/* A soft halo follows the selected pet or current artwork palette. */}
       <Animated.View
+        pointerEvents="none"
         style={[
           styles.glow,
           { top: edge - GLOW_H / 2 + 8, marginLeft: -GLOW_W / 2 },
@@ -495,6 +552,7 @@ function Peek({
         </Svg>
       </Animated.View>
       <View
+        pointerEvents="none"
         style={[styles.stage, { top: edge - TUCK, marginLeft: -width / 2 }]}
       >
         <View style={[styles.clip, { width }]}>
@@ -529,6 +587,7 @@ function Peek({
       </View>
       {island ? null : (
         <Animated.View
+          pointerEvents="none"
           style={[
             styles.pill,
             { top: edge - PILL_H, marginLeft: -PILL_W / 2 },
@@ -537,6 +596,7 @@ function Peek({
         />
       )}
       <Animated.View
+        pointerEvents="none"
         style={[
           styles.note,
           { top: edge - 22, marginLeft: width / 2 - 14 },
@@ -544,9 +604,33 @@ function Peek({
         ]}
       >
         <Text style={[styles.noteText, pet === "mouse" && styles.mouseNote]}>
-          {reason === "like" ? (pet === "mouse" ? "🧀" : "♥") : "♪"}
+          {tapped
+            ? "♥"
+            : reason === "like"
+              ? pet === "mouse"
+                ? "🧀"
+                : "♥"
+              : "♪"}
         </Text>
       </Animated.View>
+      {/* Only the face below the island's edge takes touches; the rest of the overlay lets them through. */}
+      <Pressable
+        onPress={onTap}
+        onLongPress={onHold}
+        delayLongPress={450}
+        accessibilityRole="button"
+        accessibilityLabel={pet === "mouse" ? "Island mouse" : "Island cat"}
+        accessibilityHint="Tap to pet, double tap to play or pause, hold to open Now Playing"
+        style={[
+          styles.tap,
+          {
+            top: edge - 4,
+            height: HEAD_H - faceTop + 8,
+            width: HEAD_W + PAW_W * 2,
+            marginLeft: -(HEAD_W + PAW_W * 2) / 2,
+          },
+        ]}
+      />
     </View>
   );
 }
@@ -836,6 +920,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#000",
   },
   note: { position: "absolute", left: "50%" },
+  tap: { position: "absolute", left: "50%" },
   noteText: {
     color: "#FF4FA3",
     fontSize: 22,
