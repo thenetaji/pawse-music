@@ -4,6 +4,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- The expanded Dynamic Island is one clean row: bigger artwork, the song and artist, and the time-left ring, all centred with even space. The buttons below are gone (iOS's own Now Playing has them), so nothing spills under the island.
 ## [1.18.1] - 2026-12-15
 
 - Swipe the island pet up to tuck it away, handy while a video plays: a small glowing bar stays under the island, and a tap on it brings the pet back. Tucked during a video, it comes back on its own when the video closes.

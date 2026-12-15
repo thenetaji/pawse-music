@@ -49,11 +49,11 @@ struct PawseLiveActivity: Widget {
       let state = activity.shown
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          // The art sits in a ring of the song's colour, glowing like the in-app player: 48 pt in all.
-          ArtworkView(name: state.artwork, size: 42, radius: 12)
+          // The art sits in a ring of the song's colour, glowing like the in-app player: 62 pt in all.
+          ArtworkView(name: state.artwork, size: 56, radius: 14)
             .padding(3)
             .overlay(
-              RoundedRectangle(cornerRadius: 15, style: .continuous)
+              RoundedRectangle(cornerRadius: 17, style: .continuous)
                 .strokeBorder(
                   LinearGradient(
                     colors: [accent(state), accent(state).opacity(0.25)],
@@ -61,20 +61,19 @@ struct PawseLiveActivity: Widget {
                   lineWidth: 2)
             )
             .shadow(color: accent(state).opacity(0.5), radius: 8)
-            .overlay(alignment: .bottomTrailing) { PetCorner(state: state, size: 24) }
+            .overlay(alignment: .bottomTrailing) { PetCorner(state: state, size: 26) }
+            .frame(height: expandedRow)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          TimeRing(state: state, size: 46, text: 12)
+          TimeRing(state: state, size: 54, text: 14)
+            .frame(height: expandedRow)
         }
         DynamicIslandExpandedRegion(.center) {
-          // The top row is at most 52 pt, which keeps the whole island well under Apple's 160 pt.
-          TitleView(state: state)
-            .padding(.leading, 4)
-            .frame(minHeight: 48, maxHeight: 52)
-        }
-        DynamicIslandExpandedRegion(.bottom) {
-          PlayerBar(state: state)
-            .padding(.top, 2)
+          // One row, art, title and time left, all centred on the same line; no buttons below, so
+          // nothing can spill under the island. iOS's own Now Playing has the controls.
+          TitleView(state: state, size: 18)
+            .padding(.leading, 6)
+            .frame(height: expandedRow)
         }
       } compactLeading: {
         // Fixed-width sides, art at the far left and the style at the far right, make the island long like Apple Music's.
@@ -93,11 +92,14 @@ struct PawseLiveActivity: Widget {
         TimeRing(state: state, size: 26, text: 8)
       }
       .contentMargins(.horizontal, 20, for: .expanded)
-      .contentMargins(.bottom, 6, for: .expanded)
+      .contentMargins(.bottom, 12, for: .expanded)
       .keylineTint(accent(state))
     }
   }
 }
+
+/// Height of the expanded island's single row: the framed artwork's size.
+let expandedRow: CGFloat = 62
 
 /// Width of each side of the compact island; the content sits at its outer edge.
 let compactSide: CGFloat = 60
@@ -330,69 +332,20 @@ struct LockScreenView: View {
 
 struct TitleView: View {
   let state: PawseState
+  var size: CGFloat = 16
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: 3) {
       Text(state.title)
-        .font(.system(size: 16, weight: .semibold))
+        .font(.system(size: size, weight: .semibold))
         .foregroundStyle(.white)
         .lineLimit(1)
       Text(state.artist)
-        .font(.system(size: 13))
+        .font(.system(size: size - 3))
         .foregroundStyle(PawseTheme.secondary)
         .lineLimit(1)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-  }
-}
-
-/// The expanded island's bottom row: like, previous, play or pause, next, dislike. The ring above
-/// already shows the time left, so there is no progress bar here and the island keeps its height.
-struct PlayerBar: View {
-  let state: PawseState
-
-  var body: some View {
-    HStack(spacing: 0) {
-      if state.rate != false {
-        RateButton(
-          intent: PawseLikeIntent(), on: state.liked == true, symbol: "heart", tint: accent(state))
-        Spacer(minLength: 0)
-      }
-      HStack(spacing: 18) {
-        ControlButton(intent: PawsePreviousIntent(), symbol: "backward.fill", size: 17)
-        ControlButton(
-          intent: PawseToggleIntent(), symbol: state.isPlaying ? "pause.fill" : "play.fill",
-          size: 22)
-        ControlButton(intent: PawseNextIntent(), symbol: "forward.fill", size: 17)
-      }
-      .frame(maxWidth: state.rate != false ? nil : .infinity)
-      if state.rate != false {
-        Spacer(minLength: 0)
-        RateButton(
-          intent: PawseDislikeIntent(), on: state.disliked == true, symbol: "hand.thumbsdown",
-          tint: accent(state))
-      }
-    }
-    .frame(height: 30)
-    .foregroundStyle(.white)
-  }
-}
-
-struct ControlButton<I: LiveActivityIntent>: View {
-  let intent: I
-  let symbol: String
-  let size: CGFloat
-
-  var body: some View {
-    Button(intent: intent) {
-      Image(systemName: symbol)
-        .font(.system(size: size, weight: .semibold))
-        .foregroundStyle(.white)
-        .contentTransition(.symbolEffect(.replace))
-        .frame(width: 40, height: 30)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
   }
 }
 
