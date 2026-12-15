@@ -4,6 +4,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- Settings → Look is shorter: the "Like and dislike on the island" switch (the island has no buttons now; the Lock Screen keeps like and dislike) and the "Mouse visits" picker are gone.
 - The expanded Dynamic Island is one clean row: bigger artwork, the song and artist, and the time-left ring, all centred with even space. The buttons below are gone (iOS's own Now Playing has them), so nothing spills under the island.
 ## [1.18.1] - 2026-12-15
 

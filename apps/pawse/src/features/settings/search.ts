@@ -238,18 +238,11 @@ function index(cat: string): Entry[] {
       label: "Pawse in the Dynamic Island",
       words: "island live activity",
     },
-    { group: "look", label: "Mouse visits", words: "cat mochi" },
     { group: "look", label: `${cat}'s wardrobe`, words: "cat mochi hat cups" },
     {
       group: "look",
       label: "Island style",
       words: "dynamic island live activity layout",
-      when: Platform.OS === "ios",
-    },
-    {
-      group: "look",
-      label: "Like and dislike on the island",
-      words: "dynamic island",
       when: Platform.OS === "ios",
     },
     {

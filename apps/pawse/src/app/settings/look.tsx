@@ -150,16 +150,6 @@ export default function LookSettings() {
           tip="Pawse now shows in the Dynamic Island while music plays"
           def={false}
         />
-        <Pick
-          k="catEpisodes"
-          label="Mouse visits"
-          def={motionDefaults.catEpisodes}
-          options={[
-            ["off", "Off"],
-            ["rare", "Now and then"],
-            ["often", "Often"],
-          ]}
-        />
         {kind === "mochi" ? (
           <Link
             label={`${catName}'s wardrobe`}
@@ -170,7 +160,6 @@ export default function LookSettings() {
       {Platform.OS === "ios" && pawseIsland ? (
         <Section title="Dynamic Island">
           <IslandStylePicker />
-          <Toggle k="islandRate" label="Like and dislike on the island" def />
         </Section>
       ) : null}
       {Platform.OS === "ios" && pawseIsland ? (

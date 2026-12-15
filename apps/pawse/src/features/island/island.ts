@@ -175,7 +175,7 @@ export function startIslandController(): () => void {
       style,
       liked: useLibrary.getState().isLiked(track.id),
       disliked: useLibrary.getState().isDisliked(track.id),
-      rate: getSetting<boolean>("islandRate", true) !== false,
+      rate: true,
       pet: pet?.pet ?? null,
       fur: pet ? tintHex(pet.fur) : null,
     };
