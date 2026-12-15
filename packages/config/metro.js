@@ -9,8 +9,8 @@ const { withUniwindConfig } = require("uniwind/metro");
 function createMetroConfig(projectRoot, uniwind) {
   const config = getDefaultConfig(projectRoot);
 
-  // expo-sqlite on web ships a wasm binary; drizzle migrations are .sql files.
-  config.resolver.assetExts.push("wasm");
+  // expo-sqlite on web ships a wasm binary; Rive animations are .riv; drizzle migrations are .sql files.
+  config.resolver.assetExts.push("wasm", "riv");
   config.resolver.sourceExts.push("sql");
 
   // @rntp/player's web build may import shaka-player for DASH/HLS; Pawse plays plain files, so it stays out.
