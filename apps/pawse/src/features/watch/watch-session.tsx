@@ -546,13 +546,15 @@ export function WatchSession({ id }: { id: string }) {
     const st = usePlayerStore.getState().status;
     if (st === "playing" || st === "buffering" || st === "loading")
       music.pause();
+    const busy = (st: string) =>
+      st === "playing" || st === "buffering" || st === "loading";
     return usePlayerStore.subscribe((s, prev) => {
-      if (s.status !== "playing" || prev.status === "playing") return;
+      const picked = s.index !== prev.index || s.tracks !== prev.tracks;
+      // Hand over as soon as music is asked for, not once it plays: on Android the video still holds
+      // the audio while a song loads, and the two stalled each other.
+      if (!busy(s.status) || (busy(prev.status) && !picked)) return;
       // The same song coming back by itself while the video plays is the system resuming it: the video wins.
-      const resumed =
-        prev.status === "paused" &&
-        s.index === prev.index &&
-        s.tracks === prev.tracks;
+      const resumed = prev.status === "paused" && !picked;
       if (resumed && useWatch.getState().playing) {
         music.pause();
         return;

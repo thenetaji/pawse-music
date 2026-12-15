@@ -4,6 +4,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- Picking a song while a video plays no longer leaves both stuck: the video pauses as soon as the song is chosen, and the song plays.
 - The screen stays on while a video plays, full screen or in the mini player.
 - Android's tab bar lights the active tab's icon with a soft glow instead of a box behind it.
 - On Android the island pet no longer brings an iPhone-style black pill: it climbs down from the top of the screen around the camera.
