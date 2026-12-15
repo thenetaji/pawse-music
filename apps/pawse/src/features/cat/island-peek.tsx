@@ -94,7 +94,8 @@ export function IslandPeek() {
   const [foreground, setForeground] = useState(
     AppState.currentState === "active",
   );
-  const [showing, setShowing] = useState(0);
+  // The run whose peek has finished; a newer run shows until its own time is up.
+  const [doneRun, setDoneRun] = useState(0);
   // Keep the pet anchored to its track so pause/resume and skip transitions
   // never make it duck in and out.
   const perched =
@@ -108,13 +109,13 @@ export function IslandPeek() {
     return () => sub.remove();
   }, []);
 
+  const canPeek = enabled && foreground && !reduceMotion && !landscapeVideo;
+  const showing = canPeek && run !== doneRun ? run : 0;
   useEffect(() => {
-    if (!run || !enabled || !foreground || reduceMotion || landscapeVideo)
-      return;
-    setShowing(run);
-    const t = setTimeout(() => setShowing(0), RUN_MS);
+    if (!run || !canPeek) return;
+    const t = setTimeout(() => setDoneRun(run), RUN_MS);
     return () => clearTimeout(t);
-  }, [run, enabled, foreground, reduceMotion, landscapeVideo]);
+  }, [run, canPeek]);
   if (
     landscapeVideo ||
     (!perched && (!showing || !enabled || !foreground || reduceMotion))

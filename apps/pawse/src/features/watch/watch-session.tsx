@@ -605,9 +605,11 @@ export function WatchSession({ id }: { id: string }) {
   const byTurn = useWatch((s) => s.turned);
   // Locked full screen ignores touches, for watching lying down; leaving full screen unlocks it.
   const [locked, setLocked] = useState(false);
-  useEffect(() => {
+  const [lockFs, setLockFs] = useState(fs);
+  if (fs !== lockFs) {
+    setLockFs(fs);
     if (!fs) setLocked(false);
-  }, [fs]);
+  }
   const enterFs = (turned: boolean) => {
     setWatchFill(false);
     setWatchFullscreen(true, turned);

@@ -478,15 +478,16 @@ export function VideoControls(p: ControlsProps) {
   const { onZoom, fullscreen } = p;
   // Where a sideways drag on the picture began and where it is now, in seconds.
   const [slideFrom, setSlideFrom] = useState<number>();
-  const slideStart = useRef(0);
-  const slideTo = useRef(0);
+  // Shared values, not refs: the compiler forbids handing refs to a gesture built during render.
+  const slideStart = useSharedValue(0);
+  const slideTo = useSharedValue(0);
   const slide = useMemo<Slide | undefined>(() => {
     if (!dur || !stageW) return undefined;
     return {
       begin: () => {
         const from = getTime();
-        slideStart.current = from;
-        slideTo.current = from;
+        slideStart.set(from);
+        slideTo.set(from);
         setSlideFrom(from);
         setShown(true);
         scrubbing.set(true);
@@ -495,24 +496,34 @@ export function VideoControls(p: ControlsProps) {
       move: (dx) => {
         const sec = Math.max(
           0,
-          Math.min(dur, slideStart.current + (dx / stageW) * slideSpan(dur)),
+          Math.min(dur, slideStart.get() + (dx / stageW) * slideSpan(dur)),
         );
-        slideTo.current = sec;
+        slideTo.set(sec);
         scrubAt.set(sec / dur);
         setScrub(Math.floor(sec));
       },
       end: (ok) => {
         scrubbing.set(false);
         if (ok) {
-          played.set(slideTo.current / dur);
-          onSeek(slideTo.current);
+          played.set(slideTo.get() / dur);
+          onSeek(slideTo.get());
         }
         setSlideFrom(undefined);
         setScrub(undefined);
         setPoke((n) => n + 1);
       },
     };
-  }, [dur, stageW, getTime, onSeek, scrubbing, scrubAt, played]);
+  }, [
+    dur,
+    stageW,
+    getTime,
+    onSeek,
+    scrubbing,
+    scrubAt,
+    played,
+    slideStart,
+    slideTo,
+  ]);
   const stage = useMemo(
     () =>
       stageGesture({
