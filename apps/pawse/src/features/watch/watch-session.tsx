@@ -86,7 +86,6 @@ import {
   useVideoRating,
   videoTrack,
 } from "../../data/watched";
-import { useAiFeature } from "../../lib/ai/model";
 import { useVideoFilter } from "../../lib/block";
 import { useBranding, useHighlight, videoSkips } from "../../lib/community";
 import { logEvent } from "../../lib/diagnostics";
@@ -129,7 +128,7 @@ import {
   VideoSurface,
 } from "../video/watch-player";
 import { SummaryPanel } from "./ai-summary";
-import { useAiChapters, useCaptionPrefetch, useSponsorSpots } from "./ai-watch";
+import { useAiChapters, useSponsorSpots } from "./ai-watch";
 import { setCaptions, useCaptions } from "./captions";
 import { communityMenu, skipToast, useCrowdDetail } from "./community";
 import { type MenuPage, PlayerMenu } from "./player-menu";
@@ -354,7 +353,6 @@ export function WatchSession({ id }: { id: string }) {
   const crowd = useCrowdDetail(id, detail.data);
   const d = useAiChapters(
     id,
-    src?.stream.captions,
     src?.stream.durationSec ?? crowd?.video.durationSec,
     crowd,
   );
@@ -364,9 +362,9 @@ export function WatchSession({ id }: { id: string }) {
   const highlight =
     crowdHighlight ?? (heatBest !== undefined ? { at: heatBest } : undefined);
   const sponsorSpots = useSponsorSpots(id, src?.stream.captions);
-  const canSummarize =
-    useAiFeature("aiSummary") && !!src?.stream.captions?.length;
-  useCaptionPrefetch(id, src?.stream.captions, canSummarize);
+  // YouTube's own summary answers signed-in accounts only.
+  const summaryOn = useSetting("aiSummary", true);
+  const canSummarize = summaryOn && signedIn;
   const comments = useComments(id, focus.comments ? d?.comments : undefined);
   // Your like and subscription, changed here before YouTube's copy of the page catches up.
   const [mine, setMine] = useState<{ rating?: Rating }>({});
@@ -1300,10 +1298,9 @@ export function WatchSession({ id }: { id: string }) {
         onClose={() => setPanel(null)}
         onSeek={(sec) => video.seek(sec, true)}
       />
-    ) : panel === "summary" && src?.stream.captions ? (
+    ) : panel === "summary" ? (
       <SummaryPanel
         id={id}
-        tracks={src.stream.captions}
         onSeek={(sec) => video.seek(sec, true)}
         onClose={() => setPanel(null)}
       />

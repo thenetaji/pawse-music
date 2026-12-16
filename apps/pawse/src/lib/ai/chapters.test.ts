@@ -1,25 +1,29 @@
-import { makeChapters, mergeChapters, parseChapters } from "./chapters";
+import { chaptersFromAnswer, mergeChapters } from "./chapters";
 
-test("chapters are read from a fenced reply", () => {
-  const reply =
-    '```json\n[{"at":"5:10","title":"Setting up."},{"at":"7:00","title":"\\"Costs\\""}]\n```';
-  expect(parseChapters(reply, 300, 600)).toEqual([
-    { startSec: 310, title: "Setting up" },
-    { startSec: 420, title: "Costs" },
+test("chapters are read from the times YouTube links in its answer", () => {
+  const text =
+    "Here are the chapters:\n*   0:00 - **Intro**\n*   (5:10) Setting up the rig.\n*   8:00: Costs\n*   12:30 – Wrap up";
+  const link = (stamp: string, sec: number) => ({
+    start: text.indexOf(stamp),
+    length: stamp.length,
+    sec,
+  });
+  const answer = {
+    text,
+    links: [
+      link("0:00", 0),
+      link("5:10", 310),
+      link("8:00", 480),
+      link("12:30", 750),
+    ],
+    suggestions: [],
+  };
+  expect(chaptersFromAnswer(answer, 1500)).toEqual([
+    { startSec: 0, title: "Intro" },
+    { startSec: 310, title: "Setting up the rig" },
+    { startSec: 480, title: "Costs" },
+    { startSec: 750, title: "Wrap up" },
   ]);
-});
-
-test("chapters outside the window or without a title are dropped", () => {
-  const reply =
-    '[{"at":"1:00","title":"Early"},{"at":"5:10"},{"at":"nonsense","title":"X"},{"at":370,"title":"Number"}]';
-  expect(parseChapters(reply, 300, 600)).toEqual([
-    { startSec: 370, title: "Number" },
-  ]);
-});
-
-test("a reply that is not JSON gives no chapters", () => {
-  expect(parseChapters("Sure! Here are some chapters", 0, 600)).toEqual([]);
-  expect(parseChapters("[{broken", 0, 600)).toEqual([]);
 });
 
 test("merged chapters start at zero and are spaced out", () => {
@@ -52,23 +56,4 @@ test("fewer than three chapters are not shown", () => {
       1500,
     ),
   ).toEqual([]);
-});
-
-test("chapters are made window by window", async () => {
-  const cues = Array.from({ length: 400 }, (_, i) => ({
-    start: i * 5,
-    end: i * 5 + 4,
-    text: "some talking here ".repeat(8),
-  }));
-  const asked: string[] = [];
-  const out = await makeChapters(cues, 2000, async (prompt) => {
-    asked.push(prompt);
-    const first = /^\[(\d+):(\d+)\]/.exec(prompt)!;
-    return JSON.stringify([
-      { at: `${first[1]}:${first[2]}`, title: `Part ${asked.length}` },
-    ]);
-  });
-  expect(asked.length).toBeGreaterThan(2);
-  expect(out[0].startSec).toBe(0);
-  expect(out.length).toBeGreaterThanOrEqual(3);
 });

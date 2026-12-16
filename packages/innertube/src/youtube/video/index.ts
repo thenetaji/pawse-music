@@ -1,3 +1,4 @@
+export { askParams, parseAnswer, type VideoAnswer } from "./ask";
 export { fetchCaptions, parseJson3 } from "./captions";
 export {
   CHANNEL_SEARCH_PARAMS,

@@ -92,6 +92,18 @@ function VideoSettings() {
               def
             />
             <Toggle
+              k="aiSummary"
+              label="Summary and Ask this video"
+              hint="YouTube's AI summary, when you're signed in"
+              def
+            />
+            <Toggle
+              k="aiChapters"
+              label="Auto chapters"
+              hint="YouTube's AI adds chapters to long videos that have none, when you're signed in"
+              def
+            />
+            <Toggle
               k="showDislikes"
               label="Show dislikes"
               tip="Dislikes now show next to the like button on videos"

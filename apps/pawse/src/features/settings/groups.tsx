@@ -130,9 +130,7 @@ export function useSummaries(): Partial<Record<GroupId, string>> {
     lastfm ? "Last.fm" : null,
     listenbrainz ? "ListenBrainz" : null,
   ].filter(Boolean);
-  const ai = ["aiSummary", "aiChapters", "aiSponsors", "aiDj"].filter((k) =>
-    get(k, false),
-  ).length;
+  const ai = ["aiSponsors", "aiDj"].filter((k) => get(k, false)).length;
   const privacy = [
     get("incognito", false) && "Incognito on",
     get("pauseHistory", false) && "History paused",

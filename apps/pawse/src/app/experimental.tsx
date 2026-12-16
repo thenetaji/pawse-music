@@ -69,21 +69,12 @@ export default function Experimental() {
           {videos ? (
             <>
               <Section title="Videos">
-                <Toggle
-                  k="aiSummary"
-                  label="Summary and Ask this video"
-                  def={false}
-                />
-                <Toggle k="aiChapters" label="Auto chapters" def={false} />
                 <Toggle k="aiSponsors" label="Spot sponsors" def={false} />
               </Section>
               <Foot>
-                Summary and Ask this video read a video’s captions with {MODEL}{" "}
-                on your phone and answer with times you can tap. Auto chapters
-                adds chapters, marked AI, to videos over 20 minutes that have
-                none; it runs on your phone while you watch. Spot sponsors looks
-                for sponsor reads on your phone when SponsorBlock has none, and
-                asks before it skips; it never skips by itself.
+                Spot sponsors looks for sponsor reads on your phone when
+                SponsorBlock has none, and asks before it skips; it never skips
+                by itself.
               </Foot>
             </>
           ) : null}
@@ -97,8 +88,8 @@ export default function Experimental() {
           {status !== "ready" ? (
             <Foot>
               {status === "downloadable"
-                ? `${MODEL} downloads once, the first time you use a feature. Auto chapters and Spot sponsors wait until it has.`
-                : `${MODEL} is still getting ready. Auto chapters and Spot sponsors start when it is.`}
+                ? `${MODEL} downloads once, the first time you use a feature. Spot sponsors waits until it has.`
+                : `${MODEL} is still getting ready. Spot sponsors starts when it is.`}
             </Foot>
           ) : null}
         </>

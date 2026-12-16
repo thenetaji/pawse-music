@@ -4,7 +4,7 @@ import { type AiStatus, PawseAI } from "../../../modules/pawse-ai";
 import { languageName } from "../locale";
 import { useSetting } from "../settings";
 
-export type AiFeature = "aiSummary" | "aiDj" | "aiChapters" | "aiSponsors";
+export type AiFeature = "aiDj" | "aiSponsors";
 
 let known: Promise<AiStatus> | undefined;
 export const aiStatus = (fresh = false): Promise<AiStatus> =>

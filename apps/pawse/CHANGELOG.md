@@ -4,6 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- **Summary uses YouTube's own AI.** Signed in to YouTube, a video's Summary comes from YouTube, with times you can tap and suggested questions; Ask this video asks YouTube too. It's under Settings → Videos, on by default, and no longer needs Apple Intelligence.
+- **Auto chapters come from YouTube.** Long videos without chapters from the creator or the community get chapters from YouTube's AI, marked AI. Also under Settings → Videos, on by default, signed in only.
 - The island and Lock Screen activity use the real playback position after resuming or seeking, and refresh when Pawse enters or leaves the foreground.
 - The cat uses cached song mood tags as well as titles and playlists. Sad songs get a quiet expression; unknown and calm songs get gentle motion. A song’s mood can update when cached metadata arrives.
 - The island pet waits for the screen to settle before appearing. Switching apps keeps its animation loaded and pauses it in the background, so returning doesn’t reload the pet or replay its full entrance.

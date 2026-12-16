@@ -138,6 +138,12 @@ function index(cat: string): Entry[] {
     { group: "videos", label: "YouTube videos", words: "music only shorts" },
     {
       group: "videos",
+      label: "Summary and Ask this video",
+      words: "ai summarize summarise",
+    },
+    { group: "videos", label: "Auto chapters", words: "ai youtube" },
+    {
+      group: "videos",
       label: "Video quality",
       words: "resolution 1080p 4k",
       when: videos,
@@ -362,16 +368,6 @@ function index(cat: string): Entry[] {
       when: alarmSupported(),
     },
 
-    {
-      group: "experimental",
-      label: "Summary and Ask this video",
-      words: "ai apple intelligence",
-    },
-    {
-      group: "experimental",
-      label: "Auto chapters",
-      words: "ai apple intelligence",
-    },
     {
       group: "experimental",
       label: "Spot sponsors",

@@ -42,6 +42,7 @@ import {
   parseVideoFeed,
   parseVideoSearch,
 } from "./parse";
+import { askParams, parseAnswer, type VideoAnswer } from "./ask";
 import { resolveVideoStream } from "./stream";
 
 export const WEB_ORIGIN = "https://www.youtube.com";
@@ -610,6 +611,17 @@ export class YouTubeVideo {
     return parseVideoDetail(
       await this.call("next", { videoId: id, racyCheckOk: true }),
       id,
+    );
+  }
+
+  /** YouTube's own AI answer about a video, the one behind its Ask button. Signed in only; null otherwise. */
+  async ask(videoId: string, question: string): Promise<VideoAnswer | null> {
+    if (!hasSapisid(this.cookies?.())) return null;
+    return parseAnswer(
+      await this.call("get_panel", {
+        panelId: "PAyouchat",
+        params: askParams(videoId, question),
+      }),
     );
   }
 

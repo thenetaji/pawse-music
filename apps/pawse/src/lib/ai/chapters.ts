@@ -1,42 +1,12 @@
-import type { CaptionCue } from "@pawse/music-core";
+import type { VideoAnswer } from "@pawse/innertube";
 
-import { chunkCues, groupCues, parseStamp, stamped } from "./chunks";
+import { parseStamp } from "./chunks";
 
 export type Chapter = { startSec: number; title: string };
 export type Respond = (
   prompt: string,
   context: string,
 ) => Promise<string | null>;
-
-export const AUTO_CHAPTERS_MIN_SEC = 20 * 60;
-const WINDOW_TOKENS = 1400;
-const MAX_WINDOWS = 24;
-const MIN_GAP_SEC = 120;
-const MIN_CHAPTERS = 3;
-
-export const CHAPTER_CONTEXT =
-  `You split a video transcript into chapters. Each line starts with a [m:ss] timestamp. ` +
-  `Reply with only a JSON array of 1 or 2 objects like {"at":"m:ss","title":"Topic"}, one for each new topic that starts in the text. ` +
-  `"at" is a timestamp copied from the text. A title is at most 6 words, in the language of the text.`;
-
-function jsonOf(reply: string, open: string, close: string): unknown {
-  const from = reply.indexOf(open);
-  const to = reply.lastIndexOf(close);
-  if (from < 0 || to <= from) return undefined;
-  try {
-    return JSON.parse(reply.slice(from, to + 1));
-  } catch {
-    return undefined;
-  }
-}
-
-const cleanTitle = (title: unknown) =>
-  String(title ?? "")
-    .replace(/["“”]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[.:;,]+$/, "")
-    .slice(0, 60);
 
 export const secOf = (at: unknown): number | undefined => {
   if (typeof at === "number") return Number.isFinite(at) ? at : undefined;
@@ -46,22 +16,46 @@ export const secOf = (at: unknown): number | undefined => {
   );
 };
 
-export function parseChapters(
-  reply: string,
-  from: number,
-  to: number,
+export const AUTO_CHAPTERS_MIN_SEC = 20 * 60;
+const MIN_GAP_SEC = 120;
+const MIN_CHAPTERS = 3;
+
+export const CHAPTER_QUESTION =
+  "List this video's chapters in order, one per line: the start time, then a title of at most 6 words.";
+
+const titleOf = (line: string) =>
+  line
+    .replace(/\*+/g, "")
+    .replace(/[([]\s*[-–,\s]*[)\]]/g, "")
+    .replace(/^[\s•\-–:.\d)]*(?=\D)/, "")
+    .replace(/["“”]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[-–:]\s*/, "")
+    .replace(/[\s.:;,\-–]+$/, "")
+    .slice(0, 60);
+
+/** One chapter per line of YouTube's answer that links to a time. */
+export function chaptersFromAnswer(
+  answer: VideoAnswer,
+  durationSec: number,
 ): Chapter[] {
-  const raw = jsonOf(reply, "[", "]");
-  const list = Array.isArray(raw) ? raw : [];
-  const out: Chapter[] = [];
-  for (const item of list) {
-    const startSec = secOf((item as { at?: unknown })?.at);
-    const title = cleanTitle((item as { title?: unknown })?.title);
-    if (startSec === undefined || !title) continue;
-    if (startSec < from - 5 || startSec > to + 5) continue;
-    out.push({ startSec: Math.max(0, Math.round(startSec)), title });
+  const found: Chapter[] = [];
+  let at = 0;
+  for (const line of answer.text.split("\n")) {
+    const end = at + line.length;
+    const links = answer.links.filter((l) => l.start >= at && l.start < end);
+    if (links.length) {
+      let rest = line;
+      for (const l of [...links].reverse())
+        rest =
+          rest.slice(0, l.start - at) + rest.slice(l.start - at + l.length);
+      const title = titleOf(rest);
+      if (title) found.push({ startSec: links[0].sec, title });
+    }
+    at = end + 1;
   }
-  return out;
+  return mergeChapters(found, durationSec);
 }
 
 export function mergeChapters(
@@ -87,23 +81,4 @@ export function mergeChapters(
     );
   if (kept.length < MIN_CHAPTERS) return [];
   return [{ ...kept[0], startSec: 0 }, ...kept.slice(1)];
-}
-
-export async function makeChapters(
-  cues: CaptionCue[],
-  durationSec: number,
-  respond: Respond,
-): Promise<Chapter[]> {
-  let windows = chunkCues(groupCues(cues, 12), WINDOW_TOKENS, stamped);
-  if (windows.length > MAX_WINDOWS)
-    windows = Array.from(
-      { length: MAX_WINDOWS },
-      (_, i) => windows[Math.floor((i * windows.length) / MAX_WINDOWS)],
-    );
-  const found: Chapter[] = [];
-  for (const w of windows) {
-    const reply = await respond(w.text, CHAPTER_CONTEXT);
-    if (reply) found.push(...parseChapters(reply, w.start, w.end));
-  }
-  return mergeChapters(found, durationSec);
 }

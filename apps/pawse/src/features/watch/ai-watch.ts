@@ -5,8 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { kv } from "../../data/storage";
 import {
   AUTO_CHAPTERS_MIN_SEC,
+  CHAPTER_QUESTION,
   type Chapter,
-  makeChapters,
+  chaptersFromAnswer,
 } from "../../lib/ai/chapters";
 import {
   modelLanguage,
@@ -17,6 +18,9 @@ import { findSponsors, type SponsorSpot } from "../../lib/ai/sponsors";
 import { sponsorsKnown } from "../../lib/community";
 import { useLanguage } from "../../lib/locale";
 import { appFetch } from "../../lib/net";
+import { useLibrary } from "../../data/library";
+import { ytv } from "../../lib/engine";
+import { useSetting } from "../../lib/settings";
 import { pick } from "./captions";
 
 const KEPT_TRANSCRIPTS = 3;
@@ -47,20 +51,6 @@ export function loadTranscript(
   return cues;
 }
 
-/** Fetches the captions as the page opens, so Summary and Ask find them ready. */
-export function useCaptionPrefetch(
-  id: string,
-  tracks: CaptionTrack[] | undefined,
-  on: boolean,
-) {
-  const language = useLanguage();
-  useEffect(() => {
-    if (on && tracks?.length) void loadTranscript(id, tracks, language);
-    // The track list is a new array each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, on, !!tracks?.length, language]);
-}
-
 async function remembered<T>(key: string, make: () => Promise<T | undefined>) {
   const saved = await kv.get(key);
   if (saved)
@@ -74,19 +64,19 @@ async function remembered<T>(key: string, make: () => Promise<T | undefined>) {
   return made;
 }
 
+/** Chapters from YouTube's AI for a long video that has none; signed in only. */
 export function useAiChapters(
   id: string,
-  tracks: CaptionTrack[] | undefined,
   durationSec: number | undefined,
   detail: VideoDetail | undefined,
 ): VideoDetail | undefined {
-  const language = useLanguage();
-  const on = useAiFeature("aiChapters", true);
+  const on = useSetting("aiChapters", true);
+  const signedIn = useLibrary((s) => !!s.settings.cookies);
   const wanted =
     on &&
+    signedIn &&
     !!detail &&
     !detail.chapters.length &&
-    !!tracks?.length &&
     (durationSec ?? 0) >= AUTO_CHAPTERS_MIN_SEC;
   const [made, setMade] = useState<{ id: string; chapters: Chapter[] }>();
 
@@ -95,14 +85,9 @@ export function useAiChapters(
     let live = true;
     // Community chapters arrive a moment after the page; wait so they get the first say.
     const timer = setTimeout(() => {
-      void remembered<Chapter[]>(`ai-chapters:${id}`, async () => {
-        const cues = await loadTranscript(id, tracks!, language);
-        if (!cues.length) return undefined;
-        const chapters = await makeChapters(
-          cues,
-          durationSec!,
-          respondInBackground,
-        );
+      void remembered<Chapter[]>(`yt-chapters:${id}`, async () => {
+        const answer = await ytv.ask(id, CHAPTER_QUESTION).catch(() => null);
+        const chapters = answer ? chaptersFromAnswer(answer, durationSec!) : [];
         return chapters.length ? chapters : undefined;
       }).then((chapters) => live && chapters && setMade({ id, chapters }));
     }, START_DELAY_MS);
@@ -110,7 +95,7 @@ export function useAiChapters(
       live = false;
       clearTimeout(timer);
     };
-    // The video and whether it needs chapters decide this; the track list is a new array each render.
+    // The video and whether it needs chapters decide this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, wanted]);
 
