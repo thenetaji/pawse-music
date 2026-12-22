@@ -210,7 +210,7 @@ export default function HistoryPage() {
                   ...item.video,
                   durationSec: item.video.dur || undefined,
                 }}
-                thumb={132}
+                thumb={160}
               />
             </SwipeRow>
           ) : (

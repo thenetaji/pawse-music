@@ -147,6 +147,8 @@ type ScreenProps = {
   rows?: ScreenRows;
   /** No big title and no bar on scroll: the page brings its own top (Watch). */
   bare?: boolean;
+  /** The page draws its own title further down: Back and `right` share one row, and the bar on scroll stays. */
+  inline?: boolean;
 };
 
 // Large title that collapses into a blurred bar as you scroll; the tab bar hides itself on iOS 26.
@@ -162,6 +164,7 @@ export function Screen({
   bottomInset = 150,
   tab,
   bare,
+  inline,
   rows,
 }: ScreenProps) {
   const desk = useDesktopSearch((s) => s.active);
@@ -253,24 +256,33 @@ export function Screen({
     />
   ) : undefined;
   const padding = { paddingBottom: insets.bottom + bottomInset };
+  const backButton =
+    back && !desk ? (
+      <Pressable
+        hitSlop={12}
+        onPress={() => router.back()}
+        style={({ pressed }) => [
+          styles.back,
+          ANDROID && pressed && styles.backPressed,
+        ]}
+      >
+        <ChevronLeft size={20} weight={2.6} />
+      </Pressable>
+    ) : null;
   const top = (
     <>
       {/* Absolutely placed at the top of the content, so it scrolls with the page. */}
       {background}
       <View style={{ height: insets.top + 8 }} />
-      {back && !desk ? (
-        <Pressable
-          hitSlop={12}
-          onPress={() => router.back()}
-          style={({ pressed }) => [
-            styles.back,
-            ANDROID && pressed && styles.backPressed,
-          ]}
-        >
-          <ChevronLeft size={20} weight={2.6} />
-        </Pressable>
-      ) : null}
-      {bare ? null : (
+      {inline ? (
+        <View style={styles.inlineRow}>
+          {backButton ?? <View />}
+          {right}
+        </View>
+      ) : (
+        backButton
+      )}
+      {bare || inline ? null : (
         <View style={styles.titleRow}>
           <Animated.Text style={[styles.h1, big]} numberOfLines={1}>
             {title}
@@ -499,11 +511,14 @@ export function Chip({
   on,
   accent,
   onPress,
+  square,
 }: {
   label: string;
   on?: boolean;
   accent: string;
   onPress: () => void;
+  /** YouTube's filter buttons: slightly rounded and filled, not a pill. */
+  square?: boolean;
 }) {
   return (
     <PressScale
@@ -511,6 +526,7 @@ export function Chip({
       hitSlop={ANDROID ? { top: 7, bottom: 7 } : undefined}
       style={[
         styles.chip,
+        square && styles.chipSquare,
         on ? { backgroundColor: accent, borderColor: accent } : {},
       ]}
     >
@@ -533,6 +549,12 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.12)",
   },
   backPressed: { backgroundColor: "rgba(255,255,255,0.2)" },
+  inlineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingRight: 16,
+  },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -604,6 +626,11 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.14)",
   },
   stateBtnText: { color: "#fff", fontSize: 15, ...display("700") },
+  chipSquare: {
+    borderRadius: 8,
+    borderColor: "transparent",
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
   chip: {
     height: 34,
     paddingHorizontal: 14,

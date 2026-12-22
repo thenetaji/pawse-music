@@ -23,13 +23,14 @@ import {
   View,
 } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import Svg, { Circle, Path } from "react-native-svg";
+import Link2 from "lucide-react-native/icons/link-2";
 
 import { showSheet } from "../../components/action-sheet";
 import {
   CloseGlyph,
   HideGlyph,
   PinGlyph,
+  SearchGlyph,
   ShareGlyph,
 } from "../../components/glyphs";
 import {
@@ -40,23 +41,39 @@ import {
   SectionTitle,
   SkeletonShelves,
 } from "../../components/ui";
-import { VideoPlaylistRow, VideoTiles } from "../../components/video-card";
+import {
+  VideoPlaylistRow,
+  VideoRow,
+  VideoTiles,
+} from "../../components/video-card";
 import { markChannelSeen, useSubscribed } from "../../data/channels";
 import { isPinned, togglePin } from "../../data/pins";
 import { blockChannel, useVideoFilter } from "../../lib/block";
 import { ytv } from "../../lib/engine";
 import { useFocus } from "../../lib/focus";
 import { haptic } from "../../lib/haptics";
+import { count } from "../../lib/plural";
 import { rowEnter } from "../../lib/row-enter";
 import { toggleSubscription } from "../../lib/subscribe";
 import { display } from "../../lib/type";
+import { useAppWindow } from "../../lib/upright";
 import { useResource } from "../../lib/use-resource";
+import { videoColumns } from "../../lib/video-columns";
 import { VideoStrip } from "../home/home-blocks";
 import { MoreGlyph } from "../now-playing/icons";
 import { useAccent } from "../now-playing/now-palette";
 import { TopGlow } from "./top-glow";
 
 type Item = VideoItem | VideoPlaylistItem;
+const THUMB = 176;
+const NO_ROWS: Item[] = [];
+const itemKey = (i: Item) => `${i.type}:${i.id}`;
+const renderItem = (i: Item) =>
+  i.type === "video" ? (
+    <VideoRow video={i} thumb={THUMB} hideChannel />
+  ) : (
+    <VideoPlaylistRow list={i} />
+  );
 type Shown = Pick<
   ChannelTabPage,
   "items" | "sections" | "sorts" | "continuation"
@@ -147,11 +164,16 @@ export default function ChannelPage() {
   }, [id, newest]);
 
   const avatar = p ? bestThumbnail(p.channel.avatar, 240) : undefined;
-  const banner = p?.banner?.length ? bestThumbnail(p.banner, 1060) : undefined;
+  const banner = p?.banner?.length ? bestThumbnail(p.banner, 2120) : undefined;
   const subscribed = useSubscribed(id, p?.subscribed);
   const focus = useFocus();
   const accent = useAccent();
   const keep = useVideoFilter();
+  const phone = videoColumns(useAppWindow().width) === 1;
+  const about = useResource(p?.about ? `channel-about:${id}` : null, () =>
+    ytv.channelAbout(p?.about ?? ""),
+  );
+  const links = about.data?.links ?? [];
   const me = p && {
     id: p.channel.id,
     name: p.channel.name,
@@ -204,7 +226,7 @@ export default function ChannelPage() {
       Linking.openURL(url).catch(() => Share.share({ message: url }));
     // The About panel is slow at times, so the sheet opens without it after 2.5 s.
     void Promise.race([
-      p.about ? ytv.channelAbout(p.about) : undefined,
+      about.data ?? (p.about ? ytv.channelAbout(p.about) : undefined),
       new Promise<undefined>((r) => setTimeout(r, 2500)),
     ])
       .catch(() => undefined)
@@ -280,13 +302,22 @@ export default function ChannelPage() {
         entering={rowEnter(FadeInDown.duration(360).delay(Math.min(n, 6) * 50))}
       >
         {Array.isArray(b) ? (
-          <VideoTiles videos={b} hideChannel />
+          phone ? (
+            b.map((v) => (
+              <VideoRow key={v.id} video={v} thumb={THUMB} hideChannel />
+            ))
+          ) : (
+            <VideoTiles videos={b} hideChannel />
+          )
         ) : (
           <VideoPlaylistRow list={b} />
         )}
       </Animated.View>
     ));
   };
+
+  // Long lists hand their rows to the page, so only the ones near the screen stay drawn.
+  const flat = phone && !!shown && !sections;
 
   return (
     <Screen
@@ -297,27 +328,54 @@ export default function ChannelPage() {
       onRefresh={() =>
         Promise.all([page.reload(), view !== page ? view.reload() : undefined])
       }
+      inline
       right={
         p ? (
-          <PressScale
-            onPress={showMore}
-            hitSlop={10}
-            accessibilityLabel="More"
-            style={styles.more}
-          >
-            <MoreGlyph size={20} />
-          </PressScale>
+          <View style={styles.tools}>
+            {p.search ? (
+              <PressScale
+                onPress={() => (searching ? closeSearch() : setSearching(true))}
+                hitSlop={6}
+                accessibilityLabel="Search this channel"
+                style={styles.more}
+              >
+                <SearchGlyph size={21} />
+              </PressScale>
+            ) : null}
+            <PressScale
+              onPress={showMore}
+              hitSlop={6}
+              accessibilityLabel="More"
+              style={styles.more}
+            >
+              <MoreGlyph size={20} />
+            </PressScale>
+          </View>
         ) : undefined
       }
+      rows={{
+        data: flat ? list : NO_ROWS,
+        keyOf: itemKey,
+        render: renderItem,
+        footer: busy ? <SkeletonShelves count={1} /> : null,
+      }}
     >
       {p ? (
         <>
           {banner ? (
-            <Image source={banner} style={styles.banner} contentFit="cover" />
+            <Image
+              source={banner}
+              // The middle of the banner, the part YouTube asks channels to design for phones.
+              style={[styles.banner, phone && styles.bannerPhone]}
+              contentFit="cover"
+            />
           ) : null}
           <View style={styles.head}>
             {avatar ? <Image source={avatar} style={styles.avatar} /> : null}
             <View style={{ flex: 1 }}>
+              <Text style={styles.name} numberOfLines={2}>
+                {p.channel.name}
+              </Text>
               {p.handle ? (
                 <Text style={styles.handle} numberOfLines={1}>
                   {p.handle}
@@ -332,56 +390,48 @@ export default function ChannelPage() {
                 </Text>
               ) : null}
             </View>
+          </View>
+          {p.description ? (
+            <Pressable onPress={showAbout} style={styles.about}>
+              <Text style={styles.aboutText} numberOfLines={1}>
+                {p.description.replace(/\s+/g, " ")}
+              </Text>
+              <Text style={styles.aboutMore}>more</Text>
+            </Pressable>
+          ) : null}
+          {links.length ? (
+            <Pressable onPress={showAbout} style={styles.about}>
+              <Link2 size={17} color="#fff" strokeWidth={2} />
+              <Text style={styles.link} numberOfLines={1}>
+                {links[0].url
+                  .replace(/^https?:\/\/(www\.)?/, "")
+                  .replace(/\/$/, "")}
+                {links.length > 1
+                  ? ` and ${count(links.length - 1, "more link")}`
+                  : ""}
+              </Text>
+            </Pressable>
+          ) : null}
+          <View style={styles.buttons}>
             <PressScale
               onPress={() => {
                 haptic.light();
                 if (me) toggleSubscription(me, subscribed);
               }}
               accessibilityLabel={subscribed ? "Unsubscribe" : "Subscribe"}
-              style={[
-                styles.subBtn,
-                subscribed ? styles.subOn : { backgroundColor: accent },
-              ]}
+              style={[styles.subBtn, subscribed && styles.subOn]}
             >
               <Text style={[styles.subText, subscribed && styles.subTextOn]}>
                 {subscribed ? "Subscribed" : "Subscribe"}
               </Text>
             </PressScale>
           </View>
-          {p.description ? (
-            <Pressable onPress={showAbout} style={styles.about}>
-              <Text style={styles.aboutText} numberOfLines={2}>
-                {p.description}
-              </Text>
-              <Text style={styles.aboutMore}>More about this channel</Text>
-            </Pressable>
-          ) : null}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.tabs}
             contentContainerStyle={styles.chips}
           >
-            {p.search ? (
-              <PressScale
-                onPress={() => (searching ? closeSearch() : setSearching(true))}
-                accessibilityLabel="Search this channel"
-                style={[styles.searchBtn, searching && { borderColor: accent }]}
-              >
-                <Svg
-                  width={16}
-                  height={16}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#fff"
-                  strokeWidth={2.6}
-                  strokeLinecap="round"
-                >
-                  <Circle cx="11" cy="11" r="7" />
-                  <Path d="M20 20l-3.5-3.5" />
-                </Svg>
-              </PressScale>
-            ) : null}
             {tabs.map((t) => {
               const on = !query && t.kind === kind;
               return (
@@ -436,7 +486,8 @@ export default function ChannelPage() {
                   key={s.title}
                   label={s.title}
                   on={sortOn(s)}
-                  accent={accent}
+                  accent="#fff"
+                  square
                   onPress={() => {
                     if (sortOn(s)) return;
                     haptic.tick();
@@ -465,7 +516,9 @@ export default function ChannelPage() {
             )
           ) : shown ? (
             list.length ? (
-              rows(list)
+              flat ? null : (
+                rows(list)
+              )
             ) : busy ? null : (
               <CatState
                 kind="empty"
@@ -482,7 +535,6 @@ export default function ChannelPage() {
           ) : (
             <SkeletonShelves />
           )}
-          {busy ? <SkeletonShelves count={1} /> : null}
         </>
       ) : page.error ? (
         <CatState
@@ -536,15 +588,25 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: "#111",
   },
-  handle: { color: "#fff", fontSize: 15, ...display("700") },
-  about: { marginHorizontal: 16, marginBottom: 14 },
-  aboutText: { color: "rgba(255,255,255,0.7)", fontSize: 14, lineHeight: 19 },
-  aboutMore: {
-    color: "rgba(255,255,255,0.5)",
-    fontSize: 13,
-    marginTop: 4,
-    ...display("700"),
+  bannerPhone: { aspectRatio: 3.65, marginTop: 8 },
+  name: {
+    color: "#fff",
+    fontSize: 25,
+    lineHeight: 29,
+    letterSpacing: -0.4,
+    ...display("800"),
   },
+  handle: { color: "#fff", fontSize: 14.5, marginTop: 4, ...display("700") },
+  about: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginHorizontal: 16,
+    marginBottom: 10,
+  },
+  link: { flexShrink: 1, color: "#fff", fontSize: 14.5, fontWeight: "600" },
+  aboutText: { flex: 1, color: "rgba(255,255,255,0.65)", fontSize: 14 },
+  aboutMore: { color: "#fff", fontSize: 14, fontWeight: "600" },
   // YouTube's channel tabs: plain words, the open one white and underlined, over a hairline.
   tabs: {
     flexGrow: 0,
@@ -552,7 +614,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "rgba(255,255,255,0.2)",
   },
   chips: { gap: 22, paddingHorizontal: 16, alignItems: "center" },
-  tab: { paddingTop: 10 },
+  tab: { paddingTop: 6 },
   tabText: {
     color: "rgba(255,255,255,0.6)",
     fontSize: 16,
@@ -562,15 +624,6 @@ const styles = StyleSheet.create({
   tabLine: { height: 3, marginTop: 10, borderRadius: 1.5 },
   tabLineOn: { backgroundColor: "#fff" },
   sorts: { gap: 8, paddingHorizontal: 16, paddingTop: 12 },
-  searchBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
   field: {
     flexDirection: "row",
     alignItems: "center",
@@ -603,23 +656,26 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 14,
   },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: "#222" },
-  subs: { color: "rgba(255,255,255,0.65)", fontSize: 14, ...display("700") },
+  avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: "#222" },
+  subs: { color: "rgba(255,255,255,0.65)", fontSize: 14, marginTop: 3 },
+  tools: { flexDirection: "row", alignItems: "center", gap: 6 },
   more: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.1)",
   },
+  buttons: { flexDirection: "row", gap: 8, margin: 16, marginTop: 4 },
   subBtn: {
-    height: 36,
-    paddingHorizontal: 18,
-    borderRadius: 18,
+    flex: 1,
+    maxWidth: 440,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "#fff",
   },
   subOn: { backgroundColor: "rgba(255,255,255,0.14)" },
-  subText: { color: "#fff", fontSize: 14, ...display("800") },
-  subTextOn: { color: "rgba(255,255,255,0.85)" },
+  subText: { color: "#000", fontSize: 15, ...display("700") },
+  subTextOn: { color: "#fff" },
 });

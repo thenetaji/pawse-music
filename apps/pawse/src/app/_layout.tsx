@@ -2,8 +2,8 @@ import "../global.css";
 
 import { router, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -60,6 +60,8 @@ const modal = {
 
 export default function RootLayout() {
   const reduce = useSetting("reduceMotion", motionDefaults.reduceMotion);
+  // Phones draw the paw first and the app one frame later, so it shows before the slow part, not after it.
+  const [started, setStarted] = useState(Platform.OS === "web");
   useEffect(() => {
     void startEngine();
     const stopIsland = startIslandController();
@@ -99,7 +101,7 @@ export default function RootLayout() {
       mark("library");
       maybeShowWhatsNew();
       if (!getSetting("onboarded", false))
-        setTimeout(() => router.push("/onboarding"), 50);
+        setTimeout(() => router.push("/onboarding"), 300);
       else void checkOnLaunch();
     };
     if (useLibrary.persist.hasHydrated()) onboard();
@@ -128,81 +130,89 @@ export default function RootLayout() {
         />
         <NowPaletteSync />
         <View style={{ flex: 1 }}>
-          <UprightInsets>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: "#000" },
-              }}
-            >
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen
-                name="now-playing"
-                options={{ ...modal, gestureEnabled: true }}
-              />
-              <Stack.Screen name="queue" options={modal} />
-              {/* Links only: it hands the video to the watch overlay and steps aside. */}
-              <Stack.Screen
-                name="video/[id]"
-                options={{
-                  presentation: "transparentModal",
-                  animation: "none",
-                }}
-              />
-              <Stack.Screen name="settings" options={modal} />
-              <Stack.Screen name="settings/playback" options={modal} />
-              <Stack.Screen name="settings/lyrics" options={modal} />
-              <Stack.Screen name="settings/videos" options={modal} />
-              <Stack.Screen name="settings/look" options={modal} />
-              <Stack.Screen name="settings/library" options={modal} />
-              <Stack.Screen name="settings/backup" options={modal} />
-              <Stack.Screen name="settings/privacy" options={modal} />
-              <Stack.Screen name="settings/accounts" options={modal} />
-              <Stack.Screen name="about" options={modal} />
-              <Stack.Screen name="changelog" options={modal} />
-              <Stack.Screen name="equaliser" options={modal} />
-              <Stack.Screen name="blocked" options={modal} />
-              <Stack.Screen name="experimental" options={modal} />
-              <Stack.Screen name="edit-home" options={modal} />
-              <Stack.Screen name="focus" options={modal} />
-              <Stack.Screen name="mochi" options={modal} />
-              {/* The iOS share extension links here to bring Pawse forward. */}
-              <Stack.Screen
-                name="shared"
-                options={{
-                  presentation: "transparentModal",
-                  animation: "none",
-                }}
-              />
-              <Stack.Screen name="sign-in" options={modal} />
-              <Stack.Screen name="import" options={modal} />
-              <Stack.Screen name="downloads" options={modal} />
-              <Stack.Screen name="share-card" options={modal} />
-              <Stack.Screen
-                name="wrapped"
-                options={{
-                  presentation: "fullScreenModal",
-                  animation: "fade",
-                  contentStyle: { backgroundColor: "#000" },
-                }}
-              />
-              <Stack.Screen
-                name="onboarding"
-                options={{
-                  presentation: "fullScreenModal",
-                  gestureEnabled: false,
-                  contentStyle: { backgroundColor: "#000" },
-                }}
-              />
-            </Stack>
-          </UprightInsets>
-          <WatchHost />
-          <MindfulCard />
-          <ActionSheetHost />
-          <IslandPeek />
-          <ToastHost />
-          <YouTubeSandboxHost />
-          <LaunchScreen />
+          {started ? (
+            <>
+              <UprightInsets>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: "#000" },
+                  }}
+                >
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen
+                    name="now-playing"
+                    options={{ ...modal, gestureEnabled: true }}
+                  />
+                  <Stack.Screen name="queue" options={modal} />
+                  {/* Links only: it hands the video to the watch overlay and steps aside. */}
+                  <Stack.Screen
+                    name="video/[id]"
+                    options={{
+                      presentation: "transparentModal",
+                      animation: "none",
+                    }}
+                  />
+                  <Stack.Screen name="settings" options={modal} />
+                  <Stack.Screen name="settings/playback" options={modal} />
+                  <Stack.Screen name="settings/lyrics" options={modal} />
+                  <Stack.Screen name="settings/videos" options={modal} />
+                  <Stack.Screen name="settings/look" options={modal} />
+                  <Stack.Screen name="settings/library" options={modal} />
+                  <Stack.Screen name="settings/backup" options={modal} />
+                  <Stack.Screen name="settings/privacy" options={modal} />
+                  <Stack.Screen name="settings/accounts" options={modal} />
+                  <Stack.Screen name="about" options={modal} />
+                  <Stack.Screen name="changelog" options={modal} />
+                  <Stack.Screen name="equaliser" options={modal} />
+                  <Stack.Screen name="blocked" options={modal} />
+                  <Stack.Screen name="experimental" options={modal} />
+                  <Stack.Screen name="edit-home" options={modal} />
+                  <Stack.Screen name="focus" options={modal} />
+                  <Stack.Screen name="mochi" options={modal} />
+                  {/* The iOS share extension links here to bring Pawse forward. */}
+                  <Stack.Screen
+                    name="shared"
+                    options={{
+                      presentation: "transparentModal",
+                      animation: "none",
+                    }}
+                  />
+                  <Stack.Screen name="sign-in" options={modal} />
+                  <Stack.Screen name="import" options={modal} />
+                  <Stack.Screen name="downloads" options={modal} />
+                  <Stack.Screen name="share-card" options={modal} />
+                  <Stack.Screen
+                    name="wrapped"
+                    options={{
+                      presentation: "fullScreenModal",
+                      animation: "fade",
+                      contentStyle: { backgroundColor: "#000" },
+                    }}
+                  />
+                  <Stack.Screen
+                    name="onboarding"
+                    options={{
+                      presentation: "fullScreenModal",
+                      gestureEnabled: false,
+                      contentStyle: { backgroundColor: "#000" },
+                    }}
+                  />
+                </Stack>
+              </UprightInsets>
+              <WatchHost />
+              <MindfulCard />
+              <ActionSheetHost />
+              <IslandPeek />
+              <ToastHost />
+              <YouTubeSandboxHost />
+            </>
+          ) : null}
+          {Platform.OS === "web" ? null : (
+            <LaunchScreen
+              onShown={() => requestAnimationFrame(() => setStarted(true))}
+            />
+          )}
         </View>
       </SafeAreaProvider>
     </GestureHandlerRootView>

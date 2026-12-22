@@ -411,12 +411,15 @@ export const VideoRow = memo(function VideoRow({
   onPress,
   thumb = 150,
   onRemove,
+  hideChannel,
 }: {
   video: VideoItem;
   onPress?: () => void;
   thumb?: number;
   /** In a playlist you can edit: offered in the row's menu. */
   onRemove?: () => void;
+  /** On the channel's own page: more room for the title instead. */
+  hideChannel?: boolean;
 }) {
   const menu = () =>
     showVideoActions(
@@ -441,7 +444,7 @@ export const VideoRow = memo(function VideoRow({
     >
       <Thumb v={video} width={thumb} src={pic} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.rowTitle} numberOfLines={2}>
+        <Text style={styles.rowTitle} numberOfLines={hideChannel ? 3 : 2}>
           {brand?.title ?? video.title}
         </Text>
         <View style={styles.metaRow}>
@@ -450,7 +453,7 @@ export const VideoRow = memo(function VideoRow({
           ) : null}
           {brand?.dearrow || brand?.thumbnail ? <DeArrowMark /> : null}
           <Text style={styles.metaText} numberOfLines={2}>
-            {videoMeta(video, true, focus.counts)}
+            {videoMeta(video, !hideChannel, focus.counts)}
           </Text>
         </View>
       </View>

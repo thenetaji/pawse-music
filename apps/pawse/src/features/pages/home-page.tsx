@@ -10,7 +10,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import type { Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Artwork } from "../../components/artwork";
 import { CaughtUp } from "../../components/caught-up";
 import { IncognitoChip } from "../../components/incognito-chip";
@@ -137,6 +137,8 @@ export default function HomePage() {
     started: boolean;
   }>({ items: [], started: false });
   const [loadingVideos, setLoadingVideos] = useState(false);
+  // The last page of videos failed or was empty: the feed goes on without waiting for them.
+  const [videosStuck, setVideosStuck] = useState(false);
   const keepVideo = useVideoFilter();
   const vextra =
     vmore.base === vhome.data
@@ -154,15 +156,16 @@ export default function HomePage() {
     setLoadingVideos(true);
     const base = vhome.data;
     forYou(vcont)
-      .then((r) =>
+      .then((r) => {
+        setVideosStuck(!r.items.length);
         setVmore({
           base,
           items: [...vextra.items, ...r.items],
           cont: r.continuation,
           started: true,
-        }),
-      )
-      .catch(() => {})
+        });
+      })
+      .catch(() => setVideosStuck(true))
       .finally(() => setLoadingVideos(false));
   };
 
@@ -207,6 +210,11 @@ export default function HomePage() {
       .catch(() => setMore({ ...extra, key, base, mood: extra.mood + 1 }))
       .finally(() => setLoadingMore(false));
   };
+
+  const videosComing =
+    full && videos && !videosStuck && (vhome.loading || !!vcont);
+  const shelvesComing =
+    !!cont || moods.loading || extra.mood < (moods.data?.length ?? 0);
 
   return (
     <Screen
@@ -278,6 +286,8 @@ export default function HomePage() {
                 home={home}
                 shelves={shelves.slice(lead.length)}
                 videos={feedVideos}
+                videosComing={videosComing}
+                shelvesComing={shelvesComing}
                 chip={chip}
                 setChip={setChip}
                 accent={accent}
@@ -286,7 +296,12 @@ export default function HomePage() {
         }
       })}
       {full && home.data ? (
-        <EndSpinner loading={loadingMore || loadingVideos} onPress={loadMore} />
+        // The placeholders stay for as long as more can come: swapped for a short button between pages, they made
+        // the page jump at its end.
+        <EndSpinner
+          loading={shelvesComing || videosComing || loadingMore}
+          onPress={loadMore}
+        />
       ) : (
         <>
           <PressScale onPress={() => push("/edit-home")} style={styles.edit}>
@@ -304,6 +319,8 @@ function Picks({
   home,
   shelves,
   videos,
+  videosComing,
+  shelvesComing,
   chip,
   setChip,
   accent,
@@ -311,6 +328,8 @@ function Picks({
   home: { data?: HomeFeed; error?: Error; reload: () => void };
   shelves: ShelfT[];
   videos: VideoItem[];
+  videosComing: boolean;
+  shelvesComing: boolean;
   chip?: string;
   setChip: (c?: string) => void;
   accent: string;
@@ -338,25 +357,29 @@ function Picks({
       ) : null}
       {home.data ? (
         <WindowColumn>
-          {weave(shelves, videos, Math.max(3, videoColumns(width))).map(
-            (b, i) => (
-              <Windowed key={b.key}>
-                <Animated.View
-                  entering={rowEnter(
-                    FadeInDown.duration(420).delay(Math.min(i % 8, 6) * 60),
-                  )}
-                >
-                  {b.shelf ? (
-                    <Shelf shelf={b.shelf} removable />
-                  ) : b.videos ? (
-                    <View style={b.first && styles.afterShelf}>
-                      <VideoTiles videos={b.videos} />
-                    </View>
-                  ) : null}
-                </Animated.View>
-              </Windowed>
-            ),
-          )}
+          {weave(
+            shelves,
+            videos,
+            Math.max(3, videoColumns(width)),
+            videosComing,
+            shelvesComing,
+          ).map((b, i) => (
+            <Windowed key={b.key}>
+              <Animated.View
+                entering={rowEnter(
+                  FadeIn.duration(260).delay(Math.min(i % 8, 3) * 40),
+                )}
+              >
+                {b.shelf ? (
+                  <Shelf shelf={b.shelf} removable />
+                ) : b.videos ? (
+                  <View style={b.first && styles.afterShelf}>
+                    <VideoTiles videos={b.videos} />
+                  </View>
+                ) : null}
+              </Animated.View>
+            </Windowed>
+          ))}
         </WindowColumn>
       ) : home.error ? (
         <CatState
@@ -373,7 +396,15 @@ function Picks({
 }
 
 // Two music shelves, then a few videos, and so on; whichever runs out, the other keeps going.
-function weave(shelves: ShelfT[], videos: VideoItem[], perTurn: number) {
+// The two load apart, so a turn waits until it can be filled: whatever is already on the page never moves or
+// regroups, new blocks only join at the end.
+function weave(
+  shelves: ShelfT[],
+  videos: VideoItem[],
+  perTurn: number,
+  videosComing: boolean,
+  shelvesComing: boolean,
+) {
   const out: {
     key: string;
     shelf?: ShelfT;
@@ -391,12 +422,16 @@ function weave(shelves: ShelfT[], videos: VideoItem[], perTurn: number) {
     });
     v += list.length;
   };
-  shelves.forEach((shelf, i) => {
+  for (const [i, shelf] of shelves.entries()) {
     out.push({ key: `s${i}:${shelf.title}`, shelf });
-    if (i % 2 === 1) addVideos(videos.slice(v, v + perTurn));
-  });
+    if (i % 2 === 0) continue;
+    if (videosComing && videos.length - v < perTurn) return out;
+    addVideos(videos.slice(v, v + perTurn));
+  }
+  if (shelvesComing) return out;
   // The rest in groups too, so each can be let go once it is far off screen.
-  while (v < videos.length) addVideos(videos.slice(v, v + perTurn));
+  while (v < videos.length && !(videosComing && videos.length - v < perTurn))
+    addVideos(videos.slice(v, v + perTurn));
   return out;
 }
 

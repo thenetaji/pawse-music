@@ -5,7 +5,7 @@ import {
   type SearchSuggestions,
   type Shelf,
 } from "@pawse/music-core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { clock } from "../../components/video-card";
 import { useLibrary } from "../../data/library";
@@ -167,11 +167,14 @@ export function useSuggestions(q: string, on: boolean) {
 }
 
 export type Page<I> = { items: I[]; cont?: string };
-const extras = new Map<
-  string,
-  { from: unknown; items: unknown[]; cont?: string }
->();
+type Extra = { from: unknown; items: unknown[]; cont?: string };
+const extras = new Map<string, Extra>();
 const EXTRAS_MAX = 30;
+const extrasListeners = new Set<() => void>();
+const onExtras = (cb: () => void) => {
+  extrasListeners.add(cb);
+  return () => void extrasListeners.delete(cb);
+};
 
 /** A list that loads page by page. Pages already fetched stay put when you switch chips and come back. */
 export function usePaged<I>(
@@ -181,17 +184,11 @@ export function usePaged<I>(
   next: (cont: string) => Promise<Page<I>>,
 ) {
   const head = useResource<Page<I>>(key, first);
-  const [, bump] = useState(0);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-  const saved = key ? extras.get(key) : undefined;
+  // Subscribed, not just read: the compiler keeps a plain read of the map, and new pages never showed.
+  const read = () => (key ? extras.get(key) : undefined);
+  const saved = useSyncExternalStore(onExtras, read, read);
   const more = saved && saved.from === head.data ? saved : undefined;
   const cont = more ? more.cont : head.data?.cont;
   const seen = new Set<string>();
@@ -218,12 +215,10 @@ export function usePaged<I>(
         });
         if (extras.size > EXTRAS_MAX)
           extras.delete(extras.keys().next().value as string);
+        for (const l of extrasListeners) l();
       })
       .catch(() => setFailed(true))
-      .finally(() => {
-        setBusy(false);
-        if (alive.current) bump((n) => n + 1);
-      });
+      .finally(() => setBusy(false));
   };
   return {
     items,

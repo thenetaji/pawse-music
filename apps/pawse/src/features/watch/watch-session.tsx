@@ -743,7 +743,10 @@ export function WatchSession({ id }: { id: string }) {
       setWatchFill(false);
       setWatchFullscreen(true);
     };
+    // Built again each time full screen ends: the detector writes the next gesture's handlers into the one it
+    // holds, so handing it the same object back would leave full screen's drag running on the page.
     return Gesture.Pan()
+      .enabled(!fs)
       .maxPointers(1)
       .activeOffsetY([-18, 18])
       .failOffsetX([-24, 24])
@@ -769,7 +772,7 @@ export function WatchSession({ id }: { id: string }) {
         )
           scheduleOnRN(grow);
       });
-  }, [y, fullscreen, height, flung, phone]);
+  }, [y, fs, fullscreen, height, flung, phone]);
   const sheet = useAnimatedStyle(() => ({
     transform: [
       { translateY: y.value },
@@ -1824,9 +1827,10 @@ function useLeaveDrag(
     };
     return (
       Gesture.Pan()
-        .enabled(!locked)
+        .enabled(on && !locked)
         .maxPointers(1)
-        .activeOffsetY(16)
+        // Both ends, since a swapped gesture keeps the limits it doesn't set: up belongs to brightness and volume.
+        .activeOffsetY([-10_000, 16])
         .failOffsetX([-30, 30])
         .onBegin((e) => {
           mine.set(free || (e.x > width * SIDE && e.x < width * (1 - SIDE)));
@@ -1844,7 +1848,7 @@ function useLeaveDrag(
           pull.set(withSpring(0, SETTLE));
         })
     );
-  }, [onExit, pull, mine, width, locked]);
+  }, [on, onExit, pull, mine, width, locked]);
   const follow = useAnimatedStyle(() => ({
     transform: [
       { translateY: pull.value * 0.5 },

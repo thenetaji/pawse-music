@@ -102,9 +102,8 @@ type ListRow = {
   title: string;
   sub: string;
   thumbs?: Thumbnail[];
-  /** Drawn instead of a cover, on this colour. */
+  /** One of Pawse's own lists: a lower row with this instead of a cover. */
   icon?: ReactElement;
-  tint?: string;
   round?: boolean;
   /** More than one thing inside: a second cover peeks out behind. */
   stack?: boolean;
@@ -277,10 +276,7 @@ export default function LibraryPage() {
       key: "liked",
       title: "Liked songs",
       sub: count(liked.length, "song"),
-      thumbs: liked[0]?.thumbnails,
       icon: <HeartIcon size={24} filled />,
-      tint: "#D7365F",
-      stack: true,
       onPress: () => go("/playlist/liked"),
     },
     likedVideos: {
@@ -288,10 +284,7 @@ export default function LibraryPage() {
       key: "liked-videos",
       title: "Liked videos",
       sub: count(likedVideos.length, "video"),
-      thumbs: likedVideos[0]?.thumbnails,
       icon: <ThumbsUp size={23} filled />,
-      tint: "#C9512B",
-      stack: true,
       onPress: () => setFilter("videos"),
     },
     later: {
@@ -300,8 +293,6 @@ export default function LibraryPage() {
       title: "Watch later",
       sub: "YouTube",
       icon: <HistoryGlyph size={24} />,
-      tint: "#3A5BC7",
-      stack: true,
       onPress: () => go("/playlist/WL"),
     },
     downloads: {
@@ -310,7 +301,6 @@ export default function LibraryPage() {
       title: "Downloads",
       sub: `${count(saved.length, "song")}${saving ? ` · ${saving} saving` : ""}`,
       icon: <DownloadGlyph size={24} />,
-      tint: "#1F8A5F",
       onPress: () => push("/downloads"),
     },
     offline: {
@@ -319,8 +309,6 @@ export default function LibraryPage() {
       title: "Offline mix",
       sub: `${count(offline.length, "song")} ready without internet`,
       icon: <HeadphonesGlyph size={24} />,
-      tint: "#6A4BC4",
-      stack: true,
       onPress: () => go("/playlist/offline"),
     },
   } satisfies Record<string, LibraryRow>;
@@ -829,8 +817,9 @@ function Week({ week }: { week: ReturnType<typeof listeningStats> }) {
   );
 }
 
-const COVER = 68;
-const STRIP_H = 92;
+const COVER = 104;
+const FACE = 80;
+const STRIP_H = 116;
 const VIDEO_W = Math.round((STRIP_H * 16) / 9);
 // Each smart playlist gets its own colour so the cards read apart at a glance.
 const SMART_TINTS = ["#C2185B", "#5E35B1", "#00897B", "#EF6C00", "#1E88E5"];
@@ -912,37 +901,28 @@ function SmartCard({
 }
 
 function Row({ r }: { r: ListRow }) {
-  const { title, sub, thumbs, icon, tint, round, stack, picked } = r;
+  const { title, sub, thumbs, icon, round, stack, picked } = r;
   return (
     <PressScale
       onPress={r.onPress}
       onLongPress={r.onLongPress}
       scaleTo={0.98}
-      style={styles.row}
+      style={[styles.row, icon ? styles.iconRow : null]}
     >
-      <View>
-        {stack ? (
-          <View
-            style={[styles.behind, tint ? { backgroundColor: tint } : {}]}
-          />
-        ) : null}
-        {icon && !thumbs?.length ? (
-          <View style={[styles.iconCover, { backgroundColor: tint }]}>
-            {icon}
-          </View>
-        ) : (
+      {icon ? (
+        <View style={styles.iconTile}>{icon}</View>
+      ) : (
+        <View style={styles.cover}>
+          {stack ? <View style={styles.behind} /> : null}
           <Artwork
             thumbnails={thumbs}
-            size={COVER}
-            radius={10}
+            size={round ? FACE : COVER}
+            radius={12}
             round={round}
             seed={title}
           />
-        )}
-        {icon && thumbs?.length ? (
-          <View style={styles.iconOver}>{icon}</View>
-        ) : null}
-      </View>
+        </View>
+      )}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.rowTitle} numberOfLines={2}>
           {title}
@@ -1029,19 +1009,15 @@ const styles = StyleSheet.create({
     opacity: 0.6,
     backgroundColor: "rgba(255,255,255,0.45)",
   },
-  iconCover: {
-    width: COVER,
-    height: COVER,
-    borderRadius: 10,
+  cover: { width: COVER, alignItems: "center" },
+  iconRow: { paddingVertical: 6 },
+  iconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-  },
-  iconOver: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: "rgba(255,255,255,0.1)",
   },
   row: {
     flexDirection: "row",

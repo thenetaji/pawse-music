@@ -4,7 +4,12 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
-- **Pawse opens with its paw** instead of a black screen: the toes land one by one, then it makes way as soon as Home is ready.
+- **Fixed: pulling the video down could leave it hanging lower on the page,** smaller, after a trip to full screen.
+- **Fixed: search stopped after the first results.** The next pages loaded but never showed, on every tab.
+- **Home no longer jumps while you scroll.** New music and videos only join at the end, never above what you are looking at.
+- **New channel page.** A clear banner, the name beside the logo with the handle, subscribers and videos, the channel's links, a white Subscribe button, and Latest, Popular and Oldest as buttons over rows with the picture on the left.
+- **Library:** bigger playlist, album and History pictures. Liked songs, Watch later, Downloads and the other built-in lists have plain icons instead of coloured squares.
+- **Pawse opens with its paw:** it presses down and the pause bars turn into Play, then it makes way as soon as Home is ready. Drawn a new way so it stays smooth while the app loads.
 - **New Library.** Your History runs along the top, songs and videos together. Under it, everything is in one list: liked songs and videos, Watch later, downloads, playlists, albums and artists, with chips to narrow it. The page takes its colour from the artwork of what's playing, or of the last thing you played.
 - **History has videos too**, by day with your songs, with All, Music and Videos chips and one search for both.
 - **New menus.** The ⋯ menu and every list of choices has rounder cards in the colour of the artwork, lighter text, red actions in a card of their own, and full buttons for yes-or-no questions.
