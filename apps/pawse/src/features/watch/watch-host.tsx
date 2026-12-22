@@ -1,8 +1,9 @@
-import { Platform, useWindowDimensions } from "react-native";
+import { Platform } from "react-native";
 
 import { useWatch } from "./store";
 import { FloatingWatchMini } from "./watch-mini";
 import { WatchSession } from "./watch-session";
+import { useAppWindow } from "../../lib/upright";
 
 // Matches DESKTOP_MIN_WIDTH in the desktop shell (not imported: that file is web-only).
 const DESKTOP_MIN = 900;
@@ -11,7 +12,7 @@ const DESKTOP_MIN = 900;
 export function WatchHost() {
   const id = useWatch((s) => s.id);
   const mini = useWatch((s) => s.mode === "mini");
-  const { width } = useWindowDimensions();
+  const { width } = useAppWindow();
   if (!id) return null;
   return (
     <>

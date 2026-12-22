@@ -24,7 +24,7 @@ import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import ThumbsDownIcon from "lucide-react-native/icons/thumbs-down";
 import ThumbsUpIcon from "lucide-react-native/icons/thumbs-up";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   AppState,
   BackHandler,
@@ -39,7 +39,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import {
+  Gesture,
+  GestureDetector,
+  type PanGesture,
+} from "react-native-gesture-handler";
 import Animated, {
   Easing,
   FadeIn,
@@ -63,13 +67,8 @@ import {
   SectionTitle,
   Skeleton,
 } from "../../components/ui";
-import {
-  clock,
-  openChannel,
-  VideoCard,
-  VideoRow,
-} from "../../components/video-card";
-import { useSubscribed } from "../../data/channels";
+import { clock, VideoCard, VideoRow } from "../../components/video-card";
+import { isSubscribed, useSubscribed } from "../../data/channels";
 import { ytAccount } from "../../data/clients";
 import {
   downloadVideo,
@@ -110,8 +109,10 @@ import {
 import { isLowData } from "../../lib/quality";
 import { startLevels, stopLevels } from "../../lib/screen-levels";
 import { setSetting, useSetting } from "../../lib/settings";
+import { ChannelAvatar, openChannels } from "../../components/channel-avatar";
 import { toggleSubscription } from "../../lib/subscribe";
 import { display } from "../../lib/type";
+import { useSideways, useUprightInsets } from "../../lib/upright";
 import { useResource } from "../../lib/use-resource";
 import {
   forgetStream,
@@ -196,6 +197,13 @@ const SLIDE = { duration: 320, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
 // Critically damped and clamped: the page settles without overshooting.
 const SETTLE = { damping: 32, stiffness: 240, overshootClamping: true };
 
+// A pause longer than this can outlive the stream's address and the phone's playlist server.
+const AWAY_MS = 2 * 60_000;
+const STUCK_MS = 15_000;
+const QUIET_RETRY_MS = 60_000;
+// Only read in events; named so the compiler doesn't take it for a read while drawing.
+const clockNow = () => Date.now();
+
 /** True once `on` has held for `ms`; false the moment it stops. */
 function useAfter(on: boolean, ms: number) {
   const [late, setLate] = useState(false);
@@ -212,7 +220,7 @@ function useAfter(on: boolean, ms: number) {
 
 /** One watch session: the video full screen over the whole app, or shrunk into the mini player while it keeps playing. */
 export function WatchSession({ id }: { id: string }) {
-  const insets = useSafeAreaInsets();
+  const insets = useUprightInsets();
   const win = useWindowDimensions();
   // A phone lays the page out upright even while full screen turns it sideways, so turning back
   // shows the page as it was instead of a moment of the wide layout.
@@ -248,6 +256,9 @@ export function WatchSession({ id }: { id: string }) {
     why?: string;
     /** Asking again won't help (private, removed, blocked here): no Try again, only Next. */
     final?: boolean;
+    /** Made ready again while paused: it waits for play. */
+    hold?: boolean;
+    take?: number;
     /** Where playback picks up: the song's spot at first, the current spot after a quality switch. */
     start?: number;
   }>();
@@ -278,15 +289,27 @@ export function WatchSession({ id }: { id: string }) {
   >(null);
   const votes = useVotes(id);
 
-  // The local playlist server can be gone after the phone slept; one quiet retry gets a fresh one.
-  const retried = useRef(false);
+  // The stream's address or the phone's own playlist server can be gone after a long pause: a fresh one is
+  // fetched quietly before anything is said, at most once a minute so a dead video can't loop.
+  const retriedAt = useRef(0);
+  const stoppedAt = useRef(0);
+  const quietRetry = () => {
+    if (clockNow() - retriedAt.current < QUIET_RETRY_MS) return false;
+    retriedAt.current = clockNow();
+    // A stream that dies while you're paused comes back paused.
+    const idle = !buffering && clockNow() - stoppedAt.current > 3000;
+    if (started && !video.wants() && (loaded?.hold || idle)) holdStream();
+    else freshStream();
+    return true;
+  };
   const setError = (message: string) => {
     logEvent("video-failed", `${id}: ${message}`);
-    if (!retried.current && /connect to the server/i.test(message)) {
-      retried.current = true;
-      return freshStream();
-    }
-    setLoaded((was) => ({ ...was, error: message }));
+    if (quietRetry()) return;
+    setLoaded((was) => ({
+      ...was,
+      error: message,
+      why: "The video stopped loading. Try again and it carries on from where you were.",
+    }));
   };
   // Sponsor reads and plugs are jumped over as playback reaches them.
   const savedAt = useRef(0);
@@ -306,7 +329,14 @@ export function WatchSession({ id }: { id: string }) {
     haptic.light();
     freshStream();
   };
+  const holding = useRef(false);
+  function holdStream() {
+    holding.current = true;
+    forgetStream();
+    setReload((n) => n + 1);
+  }
   function freshStream() {
+    holding.current = false;
     forgetStream();
     setStarted(false);
     setLoaded({ start: atRef.current > 0 ? atRef.current : undefined });
@@ -393,7 +423,24 @@ export function WatchSession({ id }: { id: string }) {
     const cid = v?.channel?.id;
     if (!cid || !v?.channel) return;
     haptic.light();
-    const { name, avatar } = v.channel;
+    const { name, avatar, collaborators } = v.channel;
+    if (collaborators) {
+      showSheet({
+        title: "Subscribe",
+        actions: collaborators.map((c, i) => {
+          const on = isSubscribed(c.id, i === 0 && d?.subscribed);
+          return {
+            label: c.name,
+            icon: <ChannelAvatar channel={c} size={22} />,
+            checked: on,
+            // Unsubscribing asks first, in this sheet's place.
+            keepOpen: on,
+            onPress: () => toggleSubscription(c, on),
+          };
+        }),
+      });
+      return;
+    }
     // Signed out, the subscription lives on this phone and feeds Home.
     toggleSubscription({ id: cid, name, avatar }, subscribed);
   };
@@ -432,7 +479,7 @@ export function WatchSession({ id }: { id: string }) {
     const w = useWatch.getState();
     if (w.loop) return video.replay();
     // A sleep timer set for the end of the video stops here, without going on to the next.
-    if (w.sleep === "end") {
+    if (w.sleep === "end" || (w.sleep === "queue" && !queued && !listNext)) {
       useWatch.setState({ sleep: undefined });
       showToast("Sleep timer: paused");
       return setEnded(true);
@@ -455,6 +502,8 @@ export function WatchSession({ id }: { id: string }) {
     uri: src?.uri,
     headers: src?.stream.headers,
     startAt: loaded?.start,
+    hold: loaded?.hold,
+    take: loaded?.take,
     onTime,
     onEnd,
     onError: setError,
@@ -462,6 +511,7 @@ export function WatchSession({ id }: { id: string }) {
     onTrack: (h, fps) => setTrack(`${h}p${(fps ?? 30) > 30 ? "60" : ""}`),
     onPlaying: (on) => {
       useWatch.setState({ playing: on });
+      if (!on) stoppedAt.current = clockNow();
       if (on) {
         setEnded(false);
         setAutoNext(false);
@@ -474,6 +524,31 @@ export function WatchSession({ id }: { id: string }) {
       artwork: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     },
   });
+  // Paused and away for a while: the stream is made ready again as you come back, still paused, so play is instant.
+  const comeBack = useEffectEvent(() => {
+    if (!started || !src || useWatch.getState().playing) return;
+    if (src.uri.startsWith("file:")) return;
+    video.pause();
+    holdStream();
+  });
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    let leftAt = 0;
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "background") leftAt = Date.now();
+      if (st !== "active" || !leftAt) return;
+      const away = Date.now() - leftAt;
+      leftAt = 0;
+      if (away >= AWAY_MS) comeBack();
+    });
+    return () => sub.remove();
+  }, []);
+  // Stuck loading this long, a fresh stream is quicker than more waiting.
+  const stuck = useAfter(buffering && started && !ended, STUCK_MS);
+  const unstick = useEffectEvent(() => void quietRetry());
+  useEffect(() => {
+    if (stuck) unstick();
+  }, [stuck]);
   // The sleep timer pauses the video at its time, whichever video is playing then.
   const sleep = useWatch((s) => s.sleep);
   useEffect(() => {
@@ -565,6 +640,8 @@ export function WatchSession({ id }: { id: string }) {
   // The old quality keeps playing until the new one is ready, then it carries on from the same moment.
   useEffect(() => {
     let live = true;
+    const hold = holding.current;
+    holding.current = false;
     videoSource(id, quality, audioTrack)
       .then(
         (s) =>
@@ -572,10 +649,14 @@ export function WatchSession({ id }: { id: string }) {
           setLoaded((was) => ({
             src: s,
             start: was?.src ? atRef.current : (was?.start ?? t ?? resumeAt(id)),
+            hold,
+            take: reload,
           })),
       )
       .catch((e: Error) => {
         logEvent("video-failed", `${id}: ${e.message}`);
+        // Getting ready in the background: pressing play tries again and says so if it still can't.
+        if (hold) return;
         if (live) setLoaded({ error: e.message, ...whyNot(e) });
       });
     return () => {
@@ -601,6 +682,12 @@ export function WatchSession({ id }: { id: string }) {
   const fill = useWatch((s) => s.fill);
   const fsPad = useFullscreenPad();
   const fullscreen = Platform.OS !== "web" || width < 600;
+  const sideways = useSideways();
+  const wide = fs || sideways;
+  // Drawn for a shape the screen doesn't have yet, the controls would jump: they wait for the turn, not for ever.
+  const turning = phone && fs !== sideways;
+  const turnStuck = useAfter(turning, TURN_MAX_MS);
+  const midTurn = turning && !turnStuck;
   // Turned sideways by hand (not the button): turning upright again leaves.
   const byTurn = useWatch((s) => s.turned);
   // Locked full screen ignores touches, for watching lying down; leaving full screen unlocks it.
@@ -611,6 +698,8 @@ export function WatchSession({ id }: { id: string }) {
     if (!fs) setLocked(false);
   }
   const enterFs = (turned: boolean) => {
+    // Asked for before anything is drawn, so the turn starts with the tap.
+    if (!turned && phone) lockLandscape();
     setWatchFill(false);
     setWatchFullscreen(true, turned);
   };
@@ -650,6 +739,7 @@ export function WatchSession({ id }: { id: string }) {
     };
     const grow = () => {
       haptic.light();
+      if (phone) lockLandscape();
       setWatchFill(false);
       setWatchFullscreen(true);
     };
@@ -679,7 +769,7 @@ export function WatchSession({ id }: { id: string }) {
         )
           scheduleOnRN(grow);
       });
-  }, [y, fullscreen, height, flung]);
+  }, [y, fullscreen, height, flung, phone]);
   const sheet = useAnimatedStyle(() => ({
     transform: [
       { translateY: y.value },
@@ -930,7 +1020,7 @@ export function WatchSession({ id }: { id: string }) {
           style={[
             StyleSheet.absoluteFill,
             // In full screen the picture sits on the whole screen, not just the part the controls use.
-            fs && {
+            (phone ? wide : fs) && {
               left: -fsPad.left,
               right: -fsPad.right,
               bottom: -fsPad.bottom,
@@ -938,48 +1028,53 @@ export function WatchSession({ id }: { id: string }) {
           ]}
         />
       ) : null}
-      {src && started && !ended && mode === "full" ? (
-        <VideoControls
-          clock={playClock}
-          dur={src.stream.durationSec ?? v?.durationSec}
-          playing={playing}
-          chapters={d?.chapters ?? []}
-          canPrev={pastStart || hasBack}
-          canNext={!!next}
-          autoplay={autoplay}
-          onToggle={video.toggle}
-          onSeek={video.seek}
-          onPrev={() => (atRef.current > 3 ? video.seek(0) : watchPrevious())}
-          onNext={() => next && openWatch(next)}
-          // In full screen the chevron leaves full screen, like YouTube's.
-          onMinimize={fs ? exitFs : minimizeWatch}
-          onSettings={() => openMenu()}
-          onFullscreen={toggleFs}
-          fullscreen={fs}
-          onZoom={setWatchFill}
-          title={fs ? title : undefined}
-          cc={cc.available ? cc.on : undefined}
-          cues={cc.cues}
-          storyboard={src.stream.storyboard}
-          heat={d?.heat?.points}
-          highlight={highlight?.at}
-          onBestPart={() => {
-            if (highlight) video.seek(highlight.at, true);
-          }}
-          chapter={chapter >= 0 ? d?.chapters[chapter]?.title : undefined}
-          onChapters={pickChapters}
-          onCc={() => setCaptions(!cc.on)}
-          channel={fs ? v?.channel?.name : undefined}
-          actions={fs ? fsActions : undefined}
-          locked={fs && locked}
-          onLock={fs ? setLocked : undefined}
-          getTime={video.time}
-          onAutoplay={(on) => {
-            setSetting("videoAutoplay", on);
-            showToast(on ? "Autoplay is on" : "Autoplay is off");
-          }}
-        />
-      ) : null}
+      <View
+        style={[StyleSheet.absoluteFill, midTurn && { opacity: 0 }]}
+        pointerEvents={midTurn ? "none" : "box-none"}
+      >
+        {src && started && !ended && mode === "full" ? (
+          <VideoControls
+            clock={playClock}
+            dur={src.stream.durationSec ?? v?.durationSec}
+            playing={playing}
+            chapters={d?.chapters ?? []}
+            canPrev={pastStart || hasBack}
+            canNext={!!next}
+            autoplay={autoplay}
+            onToggle={video.toggle}
+            onSeek={video.seek}
+            onPrev={() => (atRef.current > 3 ? video.seek(0) : watchPrevious())}
+            onNext={() => next && openWatch(next)}
+            // In full screen the chevron leaves full screen, like YouTube's.
+            onMinimize={fs ? exitFs : minimizeWatch}
+            onSettings={() => openMenu()}
+            onFullscreen={toggleFs}
+            fullscreen={fs}
+            onZoom={setWatchFill}
+            title={fs ? title : undefined}
+            cc={cc.available ? cc.on : undefined}
+            cues={cc.cues}
+            storyboard={src.stream.storyboard}
+            heat={d?.heat?.points}
+            highlight={highlight?.at}
+            onBestPart={() => {
+              if (highlight) video.seek(highlight.at, true);
+            }}
+            chapter={chapter >= 0 ? d?.chapters[chapter]?.title : undefined}
+            onChapters={pickChapters}
+            onCc={() => setCaptions(!cc.on)}
+            channel={fs ? v?.channel?.name : undefined}
+            actions={fs ? fsActions : undefined}
+            locked={fs && locked}
+            onLock={fs ? setLocked : undefined}
+            getTime={video.time}
+            onAutoplay={(on) => {
+              setSetting("videoAutoplay", on);
+              showToast(on ? "Autoplay is on" : "Autoplay is off");
+            }}
+          />
+        ) : null}
+      </View>
       {src && started && !ended && mode === "full" && sponsorSpots.length ? (
         <SponsorPrompt
           spots={sponsorSpots}
@@ -1052,7 +1147,10 @@ export function WatchSession({ id }: { id: string }) {
       ) : null}
     </>
   );
-  const stage = (
+  const stage = phone ? (
+    // The video itself is drawn over this, in PhoneStage.
+    <View style={{ width: w, height: stageH, backgroundColor: "#000" }} />
+  ) : (
     // Drag the video down to keep it playing in the mini player, or up for full screen.
     <GestureDetector gesture={drag}>
       <View style={[styles.stage, { width: w, height: stageH }]}>
@@ -1162,14 +1260,11 @@ export function WatchSession({ id }: { id: string }) {
           </Pressable>
           <View style={styles.channel}>
             <Pressable
-              onPress={() => v.channel?.id && openChannel(v.channel.id)}
+              onPress={() => openChannels(v.channel)}
               style={styles.channelHit}
             >
               {v.channel?.avatar ? (
-                <Image
-                  source={bestThumbnail(v.channel.avatar, 88)}
-                  style={styles.avatar}
-                />
+                <ChannelAvatar channel={v.channel} size={36} />
               ) : null}
               <View style={{ flex: 1 }}>
                 <Text style={styles.channelName} numberOfLines={1}>
@@ -1321,7 +1416,8 @@ export function WatchSession({ id }: { id: string }) {
     >
       {pinned ? (
         // Phones: the video stays at the top like YouTube's; only the page below it scrolls.
-        <>
+        // The width is fixed, so nothing wraps again while the phone is sideways.
+        <View style={phone ? { flex: 1, width } : { flex: 1 }}>
           <View style={{ height: insets.top, backgroundColor: "#000" }} />
           {stage}
           <View style={{ flex: 1 }}>
@@ -1332,7 +1428,7 @@ export function WatchSession({ id }: { id: string }) {
             </ScrollView>
             {fs ? null : sheetPanel}
           </View>
-        </>
+        </View>
       ) : (
         <>
           <View style={[styles.deskHead, { paddingTop: insets.top }]}>
@@ -1366,7 +1462,22 @@ export function WatchSession({ id }: { id: string }) {
           ) : null}
         </>
       )}
-      {fs && mode === "full" ? (
+      {phone ? (
+        <PhoneStage
+          wide={wide && mode === "full"}
+          fs={fs && mode === "full"}
+          top={insets.top}
+          width={w}
+          height={stageH}
+          drag={drag}
+          byTurn={byTurn}
+          locked={locked}
+          onExit={exitFs}
+          side={sheetPanel}
+        >
+          {screen}
+        </PhoneStage>
+      ) : fs && mode === "full" ? (
         <FullscreenLayer
           byTurn={byTurn}
           locked={locked}
@@ -1666,6 +1777,7 @@ let showingBar: ReturnType<typeof setTimeout> | undefined;
 let fullscreenLeftAt = 0;
 const SWAP_MS = 500;
 const TURN_SETTLE_MS = 1200;
+const TURN_MAX_MS = 900;
 // The longest a phone takes to turn upright before the page comes back anyway.
 const LEAVE_TURN_MS = 450;
 
@@ -1692,33 +1804,13 @@ function leaveFullscreen() {
   lockPortrait();
 }
 
-/** Full screen: the phone turns to landscape (iPhone then hides the status bar), the video fills
- * the black screen, and swiping down leaves, like YouTube. */
-function FullscreenLayer({
-  children,
-  byTurn,
-  locked,
-  onExit,
-  onUpright,
-  side,
-}: {
-  children: React.ReactNode;
-  /** Entered by turning the phone: it may turn back upright to leave. */
-  byTurn: boolean;
-  /** Touches do nothing, so a swipe down doesn't leave either. */
-  locked: boolean;
-  onExit: () => void;
-  onUpright: () => void;
-  /** A panel (comments, description) over the right of the video. */
-  side?: React.ReactNode;
-}) {
-  const { width, height } = useWindowDimensions();
-  const pad = useFullscreenPad();
-  // The next video in full screen appears in place, not faded in over the page; so does one the phone
-  // turned into, since the screen is already turning.
-  const [swapIn] = useState(
-    () => byTurn || Date.now() - fullscreenLeftAt < SWAP_MS,
-  );
+/** The swipe down that leaves full screen, and the style that makes the picture follow it. */
+function useLeaveDrag(
+  on: boolean,
+  width: number,
+  locked: boolean,
+  onExit: () => void,
+) {
   const pull = useSharedValue(0);
   // Phones: the outer thirds are for brightness and volume, so only the middle follows the finger down to leave
   // (a fast swipe on a side leaves too, from the controls).
@@ -1760,6 +1852,19 @@ function FullscreenLayer({
     ],
   }));
   useEffect(() => {
+    if (!on) pull.set(0);
+  }, [on, pull]);
+  return { exit, follow };
+}
+
+/** While full screen is on: the phone held sideways, no status bar, and the brightness and volume swipes ready. */
+function useFullscreenHold(
+  on: boolean,
+  byTurn: boolean,
+  onUpright: () => void,
+) {
+  useEffect(() => {
+    if (!on) return;
     // Held in landscape either way: coming back from the home screen or picture in picture with the phone
     // upright then shows the video as it was, like YouTube, instead of a tall full screen.
     lockLandscape();
@@ -1789,7 +1894,114 @@ function FullscreenLayer({
     };
     // Set up once per full screen; onUpright only sets state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [byTurn]);
+  }, [on, byTurn]);
+}
+
+/**
+ * The video on a phone. One view for the top of the page and for full screen, so the picture never leaves the
+ * screen in between: taken down and put back up, it went black for half a second on every turn.
+ */
+function PhoneStage({
+  children,
+  wide,
+  fs,
+  top,
+  width,
+  height,
+  drag,
+  byTurn,
+  locked,
+  onExit,
+  side,
+}: {
+  children: React.ReactNode;
+  /** Over the whole screen: full screen, or the phone already turned and full screen about to start. */
+  wide: boolean;
+  fs: boolean;
+  /** Where the video sits on the upright page. */
+  top: number;
+  width: number;
+  height: number;
+  /** The page's own drag: down to the mini player, up to full screen. */
+  drag: PanGesture;
+  byTurn: boolean;
+  locked: boolean;
+  onExit: () => void;
+  side?: React.ReactNode;
+}) {
+  const win = useWindowDimensions();
+  const pad = useFullscreenPad();
+  const { exit, follow } = useLeaveDrag(fs, win.width, locked, onExit);
+  useFullscreenHold(fs, byTurn, leaveFullscreen);
+  return (
+    <View
+      style={
+        wide
+          ? styles.full
+          : [
+              styles.stage,
+              { position: "absolute", top, left: 0, width, height },
+            ]
+      }
+    >
+      {fs ? <StatusBar hidden /> : null}
+      <GestureDetector gesture={fs ? exit : drag}>
+        <View
+          style={[
+            { flex: 1 },
+            wide && {
+              paddingLeft: pad.left,
+              paddingRight: pad.right,
+              paddingBottom: pad.bottom,
+            },
+          ]}
+        >
+          <Animated.View style={[{ flex: 1 }, follow]}>
+            {children}
+          </Animated.View>
+        </View>
+      </GestureDetector>
+      {fs && side ? (
+        <View
+          style={[StyleSheet.absoluteFill, { paddingRight: pad.right }]}
+          pointerEvents="box-none"
+        >
+          <View style={styles.fsSide}>{side}</View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Full screen: the phone turns to landscape (iPhone then hides the status bar), the video fills
+ * the black screen, and swiping down leaves, like YouTube. */
+function FullscreenLayer({
+  children,
+  byTurn,
+  locked,
+  onExit,
+  onUpright,
+  side,
+}: {
+  children: React.ReactNode;
+  /** Entered by turning the phone: it may turn back upright to leave. */
+  byTurn: boolean;
+  /** Touches do nothing, so a swipe down doesn't leave either. */
+  locked: boolean;
+  onExit: () => void;
+  onUpright: () => void;
+  /** A panel (comments, description) over the right of the video. */
+  side?: React.ReactNode;
+}) {
+  const { width, height } = useWindowDimensions();
+  const pad = useFullscreenPad();
+  // The next video in full screen appears in place, not faded in over the page; so does one the phone
+  // turned into, since the screen is already turning.
+  const [swapIn] = useState(
+    () => byTurn || Date.now() - fullscreenLeftAt < SWAP_MS,
+  );
+  const { exit, follow } = useLeaveDrag(true, width, locked, onExit);
+  useFullscreenHold(true, byTurn, onUpright);
   // Until the turn finishes the window is still tall; the turned view covers that moment on the web only.
   const turned = TURNS_SCREEN
     ? { position: "absolute" as const, top: 0, right: 0, bottom: 0, left: 0 }
@@ -2035,7 +2247,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
   },
   channelHit: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#222" },
   channelName: { flex: 1, color: "#fff", fontSize: 15.5, ...display("700") },
   chapters: { gap: 10, paddingHorizontal: 12, marginTop: 16 },
   chapter: {

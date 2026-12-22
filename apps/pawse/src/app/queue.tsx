@@ -1,3 +1,4 @@
+import { showSleepSheet } from "../features/now-playing/sleep-sheet";
 import { artistLine, type Track } from "@pawse/music-core";
 import {
   player,
@@ -6,7 +7,7 @@ import {
   usePlayerStore,
 } from "@pawse/player";
 import { router } from "expo-router";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, type ReactNode, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import Animated, {
@@ -39,8 +40,8 @@ import { useAutoplayOn, useSetting } from "../lib/settings";
 import { toggleShuffle, useShuffleOn } from "../lib/smooth-queue";
 import { display } from "../lib/type";
 
-const SLEEP = [15, 30, 45, 60, 90];
 const UNDO_MS = 4000;
+const HISTORY_PAGE = 30;
 
 // The last queue change, offered back for a few seconds.
 type Undo = {
@@ -58,6 +59,7 @@ function offerUndo(message: string, revert: () => void) {
 }
 
 function removeWithUndo(track: Track, at: number) {
+  if (at < 0) return;
   player.remove(at);
   offerUndo(`Removed “${track.title}”`, () => {
     player.addNext(track);
@@ -68,7 +70,7 @@ function removeWithUndo(track: Track, at: number) {
 
 function playNextWithUndo(track: Track, at: number) {
   const next = usePlayerStore.getState().index + 1;
-  if (at === next) return;
+  if (at < 0 || at === next) return;
   player.move(at, next);
   offerUndo(`“${track.title}” plays next`, () => {
     const now = usePlayerStore.getState().index + 1;
@@ -132,6 +134,24 @@ function showRepeat(repeat: RepeatMode, left?: number) {
   });
 }
 
+// Each entry has its own key for as long as it's queued, so changing one song leaves every other row alone.
+type Entry = { track: Track; id: string };
+const entryId = (e: Entry) => e.id;
+const placeOf = (id: string) => usePlayerStore.getState().keys.indexOf(id);
+const renderRow = ({ item }: { item: Entry }) => (
+  <Row track={item.track} id={item.id} />
+);
+
+// One object per entry, or a new list would hand every row a changed item.
+const entries = new WeakMap<Track, Map<string, Entry>>();
+function entryOf(track: Track, id: string): Entry {
+  let byId = entries.get(track);
+  if (!byId) entries.set(track, (byId = new Map()));
+  let e = byId.get(id);
+  if (!e) byId.set(id, (e = { track, id }));
+  return e;
+}
+
 export default function Queue() {
   const {
     queue,
@@ -151,16 +171,22 @@ export default function Queue() {
   const palette = useNowPalette((s) => s.palette);
   const color = useSetting<CatColor>("catColor", "orange");
   const current = queue[index];
-  const upNext = useMemo(() => queue.slice(index + 1), [queue, index]);
+  const keys = usePlayerStore((s) => s.keys);
+  const upNext = useMemo(
+    () => queue.slice(index + 1).map((t, i) => entryOf(t, keys[index + 1 + i])),
+    [queue, keys, index],
+  );
   const sleepLabel =
     sleepAt === "endOfTrack"
       ? "End of song"
-      : sleepAt
-        ? new Date(sleepAt).toLocaleTimeString([], {
-            hour: "numeric",
-            minute: "2-digit",
-          })
-        : "Sleep";
+      : sleepAt === "endOfQueue"
+        ? "End of queue"
+        : sleepAt
+          ? new Date(sleepAt).toLocaleTimeString([], {
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : "Sleep";
 
   // Reordering only reacts to vertical drags, so sideways swipes reach the rows.
   const listPan = useMemo(() => Gesture.Pan().activeOffsetY([-10, 10]), []);
@@ -169,13 +195,6 @@ export default function Queue() {
     haptic.light();
     player.move(index + 1 + from, index + 1 + to);
   };
-  // Stable between renders: a status change (buffering, playing) must not redraw every row of a long queue.
-  const renderRow = useCallback(
-    ({ item, index: i }: { item: Track; index: number }) => (
-      <Row track={item} at={index + 1 + i} />
-    ),
-    [index],
-  );
 
   return (
     <View style={styles.root}>
@@ -240,64 +259,23 @@ export default function Queue() {
           on={!!sleepAt}
           accent={accent}
           label={sleepLabel}
-          onPress={() =>
-            showSheet({
-              header: (
-                <View style={{ alignItems: "center" }}>
-                  <Cat mood="sleep" size={64} color={color} />
-                  <Text style={styles.sheetTitle}>Sleep timer</Text>
-                </View>
-              ),
-              actions: [
-                ...SLEEP.map((m) => ({
-                  label: `${m} minutes`,
-                  onPress: () => player.setSleepTimer(m),
-                })),
-                {
-                  label: "Custom…",
-                  onPress: () =>
-                    askText({
-                      title: "Sleep after how many minutes?",
-                      placeholder: "20",
-                      confirm: "Start",
-                      numeric: true,
-                      maxLength: 3,
-                      onSubmit: (text) => {
-                        const m = parseInt(text, 10);
-                        if (m > 0) player.setSleepTimer(m);
-                      },
-                    }),
-                },
-                {
-                  label: "End of this song",
-                  onPress: () => player.setSleepTimer("endOfTrack"),
-                },
-                ...(sleepAt
-                  ? [
-                      {
-                        label: "Turn off",
-                        destructive: true,
-                        onPress: () => player.setSleepTimer(null),
-                      },
-                    ]
-                  : []),
-              ],
-            })
-          }
+          onPress={() => showSleepSheet(sleepAt, color)}
         />
       </View>
 
       <ReorderableList
         data={upNext}
-        // Keyed by place in the whole queue, so playing a song from the list keeps the rows after it instead of rebuilding every one.
-        keyExtractor={(t, i) => `${t.id}:${index + 1 + i}`}
+        keyExtractor={entryId}
+        initialNumToRender={12}
+        maxToRenderPerBatch={8}
+        windowSize={9}
         onReorder={onReorder}
         panGesture={listPan}
         shouldUpdateActiveItem
         contentContainerStyle={{ paddingBottom: 60 }}
         ListHeaderComponent={
           <>
-            <History queue={queue} index={index} accent={accent} />
+            <History queue={queue} keys={keys} index={index} accent={accent} />
             <View style={styles.listHead}>
               <Text style={styles.section}>Up next</Text>
               <Text style={styles.from} numberOfLines={1}>
@@ -332,7 +310,7 @@ export default function Queue() {
 }
 
 // What the row's swipes do, as a menu: right-click or "⋯" on computers.
-function showRowMenu(track: Track, at: number) {
+function showRowMenu(track: Track, id: string) {
   haptic.light();
   showSheet({
     header: (
@@ -349,8 +327,11 @@ function showRowMenu(track: Track, at: number) {
       </View>
     ),
     actions: [
-      { label: "Play now", onPress: () => player.skipTo(at) },
-      { label: "Play next", onPress: () => playNextWithUndo(track, at) },
+      { label: "Play now", onPress: () => player.skipTo(placeOf(id)) },
+      {
+        label: "Play next",
+        onPress: () => playNextWithUndo(track, placeOf(id)),
+      },
       {
         label: "Add to playlist",
         keepOpen: true,
@@ -359,90 +340,106 @@ function showRowMenu(track: Track, at: number) {
       {
         label: "Remove from queue",
         destructive: true,
-        onPress: () => removeWithUndo(track, at),
+        onPress: () => removeWithUndo(track, placeOf(id)),
       },
     ],
   });
 }
 
-const Row = memo(function Row({ track, at }: { track: Track; at: number }) {
+// The list tells every row when places change; only these two small pieces listen, so the rows themselves don't redraw.
+function Lift({ children }: { children: ReactNode }) {
+  return <View style={useIsActive() && styles.rowActive}>{children}</View>;
+}
+function DragHandle() {
   const drag = useReorderableDrag();
-  const active = useIsActive();
+  // A short hold, not a touch: a scroll that starts on the handle stays a scroll.
   return (
-    <SwipeRow
-      right={{
-        label: "Play next",
-        color: "#2ED3A2",
-        onCommit: () => playNextWithUndo(track, at),
-      }}
-      left={{
-        label: "Remove",
-        color: "#FF4F6D",
-        onCommit: () => removeWithUndo(track, at),
-      }}
+    <Pressable
+      hitSlop={8}
+      onLongPress={drag}
+      delayLongPress={160}
+      style={styles.handle}
     >
-      <Pressable
-        onPress={() => {
-          if (swipedRecently()) return;
-          haptic.tick();
-          player.skipTo(at);
+      <View style={styles.bar} />
+      <View style={styles.bar} />
+      <View style={styles.bar} />
+    </Pressable>
+  );
+}
+
+const Row = memo(function Row({ track, id }: { track: Track; id: string }) {
+  return (
+    <Lift>
+      <SwipeRow
+        right={{
+          label: "Play next",
+          color: "#2ED3A2",
+          onCommit: () => playNextWithUndo(track, placeOf(id)),
         }}
-        // A finger resting on a row while scrolling must not pick it up: dragging starts from the handle only.
-        onLongPress={() => showRowMenu(track, at)}
-        delayLongPress={350}
-        {...rightClick(() => showRowMenu(track, at))}
-        style={[styles.row, active && styles.rowActive]}
+        left={{
+          label: "Remove",
+          color: "#FF4F6D",
+          onCommit: () => removeWithUndo(track, placeOf(id)),
+        }}
       >
-        <Artwork thumbnails={track.thumbnails} size={48} radius={7} />
-        <View style={styles.text}>
-          <Text style={styles.title} numberOfLines={1}>
-            {track.title}
-          </Text>
-          <Text style={styles.sub} numberOfLines={1}>
-            {artistLine(track.artists)}
-          </Text>
-        </View>
-        {hasMouse ? (
-          <Pressable
-            hitSlop={8}
-            onPress={() => showRowMenu(track, at)}
-            accessibilityLabel="More"
-            style={styles.handle}
-          >
-            <MoreGlyph size={18} color="rgba(255,255,255,0.5)" />
-          </Pressable>
-        ) : null}
-        {/* A short hold, not a touch: a scroll that starts on the handle stays a scroll. */}
         <Pressable
-          hitSlop={8}
-          onLongPress={drag}
-          delayLongPress={160}
-          style={styles.handle}
+          onPress={() => {
+            const at = placeOf(id);
+            if (swipedRecently() || at < 0) return;
+            haptic.tick();
+            player.skipTo(at);
+          }}
+          // A finger resting on a row while scrolling must not pick it up: dragging starts from the handle only.
+          onLongPress={() => showRowMenu(track, id)}
+          delayLongPress={350}
+          {...rightClick(() => showRowMenu(track, id))}
+          style={styles.row}
         >
-          <View style={styles.bar} />
-          <View style={styles.bar} />
-          <View style={styles.bar} />
+          <Artwork thumbnails={track.thumbnails} size={48} radius={7} />
+          <View style={styles.text}>
+            <Text style={styles.title} numberOfLines={1}>
+              {track.title}
+            </Text>
+            <Text style={styles.sub} numberOfLines={1}>
+              {artistLine(track.artists)}
+            </Text>
+          </View>
+          {hasMouse ? (
+            <Pressable
+              hitSlop={8}
+              onPress={() => showRowMenu(track, id)}
+              accessibilityLabel="More"
+              style={styles.handle}
+            >
+              <MoreGlyph size={18} color="rgba(255,255,255,0.5)" />
+            </Pressable>
+          ) : null}
+          <DragHandle />
         </Pressable>
-      </Pressable>
-    </SwipeRow>
+      </SwipeRow>
+    </Lift>
   );
 });
 
 // Songs heard before the one playing, newest first; tap one to hear it again.
-function History({
+const History = memo(function History({
   queue,
+  keys,
   index,
   accent,
 }: {
   queue: Track[];
+  keys: string[];
   index: number;
   accent: string;
 }) {
   const [open, setOpen] = useState(false);
+  // These rows sit in the list's header, all drawn at once, so a long history opens a page at a time.
+  const [shown, setShown] = useState(HISTORY_PAGE);
   if (!index) return null;
   const heard = queue
     .slice(0, index)
-    .map((track, at) => ({ track, at }))
+    .map((track, at) => ({ track, id: keys[at] }))
     .reverse();
   return (
     <View>
@@ -479,15 +476,15 @@ function History({
         ) : null}
       </View>
       {open
-        ? heard.map(({ track, at }) => (
+        ? heard.slice(0, shown).map(({ track, id }) => (
             <Pressable
-              key={`${track.id}:${at}`}
+              key={id}
               onPress={() => {
                 haptic.tick();
-                player.skipTo(at);
+                player.skipTo(placeOf(id));
               }}
-              {...rightClick(() => showRowMenu(track, at))}
-              onLongPress={() => showRowMenu(track, at)}
+              {...rightClick(() => showRowMenu(track, id))}
+              onLongPress={() => showRowMenu(track, id)}
               style={({ pressed }) => [styles.row, pressed && styles.rowPast]}
             >
               <Artwork thumbnails={track.thumbnails} size={48} radius={7} />
@@ -502,9 +499,17 @@ function History({
             </Pressable>
           ))
         : null}
+      {open && heard.length > shown ? (
+        <Pressable
+          onPress={() => setShown(shown + HISTORY_PAGE)}
+          style={styles.older}
+        >
+          <Text style={[styles.save, { color: accent }]}>Show older songs</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
-}
+});
 
 function UndoBar() {
   const last = useUndo((s) => s.last);
@@ -614,7 +619,6 @@ const styles = StyleSheet.create({
   },
   tText: { color: "#fff", fontSize: 14, ...display("700") },
   tOn: { color: "#000" },
-  sheetTitle: { color: "#fff", fontSize: 17, ...display("700"), marginTop: 4 },
   listHead: {
     flexDirection: "row",
     alignItems: "baseline",
@@ -631,6 +635,7 @@ const styles = StyleSheet.create({
   },
   from: { flex: 1, color: "rgba(255,255,255,0.45)", fontSize: 14 },
   save: { fontSize: 15, ...display("800") },
+  older: { paddingHorizontal: 20, paddingVertical: 12 },
   menuHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   empty: { alignItems: "center", paddingTop: 40, paddingHorizontal: 40 },
   emptyText: {

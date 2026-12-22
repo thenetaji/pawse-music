@@ -1,7 +1,6 @@
 import type {
   FeedChip,
   VideoFeed,
-  VideoItem,
   VideoSearchResults,
 } from "@pawse/music-core";
 import { useRef, useState } from "react";
@@ -14,7 +13,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { CaughtUp } from "../../components/caught-up";
@@ -33,7 +31,6 @@ import { ytv } from "../../lib/engine";
 import { forYou } from "../../lib/for-you";
 import { useHomeSections } from "../../lib/home-sections";
 import { push } from "../../lib/nav";
-import { rowEnter } from "../../lib/row-enter";
 import { useSessionLost } from "../../lib/session-state";
 import { display } from "../../lib/type";
 import { useResource } from "../../lib/use-resource";
@@ -57,6 +54,7 @@ const TOPICS = [
   "Science",
   "Tech",
 ];
+const RETRY_MS = 3000;
 type Page = {
   items: (VideoFeed | VideoSearchResults)["items"];
   continuation?: string;
@@ -114,6 +112,7 @@ export default function WatchPage({
     items: [],
   });
   const [busy, setBusy] = useState(false);
+  const retryAt = useRef(0);
   const extra =
     more.key === key && more.base === first.data
       ? more
@@ -126,7 +125,7 @@ export default function WatchPage({
   const endless = feed !== "home" || suggest || !!query;
 
   const loadMore = () => {
-    if (busy || !cont || !endless) return;
+    if (busy || !cont || !endless || Date.now() < retryAt.current) return;
     setBusy(true);
     const base = first.data;
     const next: Promise<Page> = query
@@ -145,7 +144,10 @@ export default function WatchPage({
           continuation: r.continuation,
         }),
       )
-      .catch(() => {})
+      // The list asks again as soon as its loading rows go, so a failure waits a moment first.
+      .catch(() => {
+        retryAt.current = Date.now() + RETRY_MS;
+      })
       .finally(() => setBusy(false));
   };
 
@@ -187,6 +189,16 @@ export default function WatchPage({
       }
       refreshing={false}
       onEndReached={loadMore}
+      rows={{
+        data: first.data ? rows(unique, cols) : NO_ROWS,
+        keyOf: rowKey,
+        render: renderFeedRow,
+        footer: !first.data ? null : busy ? (
+          <SkeletonShelves count={1} />
+        ) : !query && (!endless || !cont) ? (
+          <CaughtUp note="That's everything for now. No Shorts, no endless feed." />
+        ) : null,
+      }}
     >
       <MindfulToday />
       <View style={styles.field}>
@@ -275,36 +287,7 @@ export default function WatchPage({
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       />
       {first.data ? (
-        unique.length ? (
-          rows(unique, cols).map((row, i) => (
-            <Animated.View
-              key={row[0].id}
-              entering={rowEnter(
-                FadeInDown.duration(380).delay(Math.min(i, 6) * 50),
-              )}
-              style={cols > 1 ? styles.gridRow : undefined}
-            >
-              {row.map((x) =>
-                x.type === "channel" ? (
-                  <ChannelRow key={x.id} channel={x} />
-                ) : x.type === "playlist" ? (
-                  <VideoPlaylistRow key={x.id} list={x} />
-                ) : (
-                  <VideoCard
-                    key={x.id}
-                    video={x as VideoItem}
-                    tile={cols > 1}
-                  />
-                ),
-              )}
-              {cols > 1 && row.length < cols && row[0].type === "video"
-                ? Array.from({ length: cols - row.length }, (_, k) => (
-                    <View key={k} style={{ flex: 1 }} />
-                  ))
-                : null}
-            </Animated.View>
-          ))
-        ) : (
+        unique.length ? null : (
           <CatState
             kind="empty"
             message={query ? "No videos for that." : "Nothing new to watch."}
@@ -320,18 +303,43 @@ export default function WatchPage({
       ) : (
         <SkeletonShelves />
       )}
-      {first.data && busy ? <SkeletonShelves count={1} /> : null}
-      {first.data && !query && (!endless || !cont) ? (
-        <CaughtUp note="That's everything for now. No Shorts, no endless feed." />
-      ) : null}
     </Screen>
   );
 }
 
 type Item = (VideoFeed | VideoSearchResults)["items"][number];
+type FeedRow = { items: Item[]; cols: number };
+
+const NO_ROWS: FeedRow[] = [];
+const rowKey = (row: FeedRow) => row.items.map((x) => x.id).join();
+const renderFeedRow = (row: FeedRow) => <FeedRowView {...row} />;
+
+function FeedRowView({ items, cols }: FeedRow) {
+  return (
+    <View style={cols > 1 ? styles.gridRow : undefined}>
+      {items.map((x) =>
+        x.type === "channel" ? (
+          <ChannelRow key={x.id} channel={x} />
+        ) : x.type === "playlist" ? (
+          <VideoPlaylistRow key={x.id} list={x} />
+        ) : (
+          <VideoCard key={x.id} video={x} tile={cols > 1} />
+        ),
+      )}
+      {cols > 1 && items.length < cols && items[0].type === "video"
+        ? Array.from({ length: cols - items.length }, (_, k) => (
+            <View key={k} style={{ flex: 1 }} />
+          ))
+        : null}
+    </View>
+  );
+}
 
 /** Groups the feed into grid rows; a channel always gets a row of its own. */
-function rows(items: Item[], cols: number): Item[][] {
+function rows(items: Item[], cols: number): FeedRow[] {
+  return grouped(items, cols).map((row) => ({ items: row, cols }));
+}
+function grouped(items: Item[], cols: number): Item[][] {
   if (cols === 1) return items.map((x) => [x]);
   const out: Item[][] = [];
   let row: Item[] = [];

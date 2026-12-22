@@ -5,7 +5,6 @@ import { PawseIsland } from "../../../modules/pawse-island-android";
 import { appIconsSupported } from "../../lib/app-icon";
 import { desktop } from "../../lib/desktop";
 import { getSetting } from "../../lib/settings";
-import { alarmSupported } from "../alarm/alarm";
 import { type GroupId, groupTitle } from "./groups";
 
 type Entry = {
@@ -362,21 +361,14 @@ function index(cat: string): Entry[] {
     },
 
     {
-      group: "alarm",
-      label: "Wake up to a song",
-      words: "alarm clock morning",
-      when: alarmSupported(),
-    },
-
-    {
       group: "experimental",
-      label: "Spot sponsors",
+      label: "Find sponsor segments",
       words: "ai apple intelligence",
     },
     {
       group: "experimental",
-      label: "AI DJ",
-      words: "ai apple intelligence mix",
+      label: "Describe a mix",
+      words: "ai dj apple intelligence",
     },
 
     { group: "about", label: "About Pawse", words: "version credits licenses" },

@@ -556,9 +556,16 @@ const syncsAccount = () => {
   const s = useLibrary.getState().settings;
   return !!s.cookies && s.syncLikes;
 };
-const ytSongIds = (p: LocalPlaylist) => [
-  ...new Set(p.tracks.filter((t) => t.source === "youtube").map((t) => t.id)),
-];
+const ytSongIds = (p: LocalPlaylist) => {
+  const skip = new Set(p.ytSkipped);
+  return [
+    ...new Set(
+      p.tracks
+        .filter((t) => t.source === "youtube" && !skip.has(t.id))
+        .map((t) => t.id),
+    ),
+  ];
+};
 const sameSet = (a: string[], b: string[]) => {
   if (a.length !== b.length) return false;
   const s = new Set(a);
@@ -586,19 +593,55 @@ function patchPlaylist(id: string, patch: Partial<LocalPlaylist>): void {
   }));
 }
 
-async function pushPlaylist(localId: string): Promise<void> {
+// One song YouTube won't take (removed, or blocked where you are) fails its whole batch of 50, so a refused
+// batch is halved until only the songs at fault are left out. Nothing getting through means the playlist
+// itself is the problem, not a song.
+const REFUSED_MAX = 12;
+const isRefusal = (e: unknown) =>
+  (e as { status?: number })?.status === 400 ||
+  /playlist edit failed/.test(String(e));
+
+async function addSkipping(ytId: string, ids: string[]): Promise<string[]> {
+  const skipped: string[] = [];
+  let refused = 0;
+  let taken = 0;
+  const send = async (part: string[]): Promise<void> => {
+    try {
+      await ytAccount.addToPlaylist(ytId, part);
+      taken += part.length;
+      return;
+    } catch (e) {
+      if (!isRefusal(e) || (++refused > REFUSED_MAX && !taken)) throw e;
+      if (part.length === 1) {
+        // The only song asked for: can't tell it from a playlist that takes nothing.
+        if (ids.length === 1) throw e;
+        return void skipped.push(part[0]);
+      }
+    }
+    await sleep(300);
+    const half = Math.ceil(part.length / 2);
+    await send(part.slice(0, half));
+    await send(part.slice(half));
+  };
+  for (let i = 0; i < ids.length; i += CREATE_BATCH)
+    await send(ids.slice(i, i + CREATE_BATCH));
+  if (ids.length && !taken)
+    throw new Error("YouTube Music didn't take any of these songs");
+  return skipped;
+}
+
+async function pushPlaylist(localId: string, asked = false): Promise<void> {
   const p = findPlaylist(localId);
-  if (!p || !needsPush(p) || !syncsAccount()) return;
+  if (!p || !needsPush(p) || !(asked || syncsAccount())) return;
   const ids = ytSongIds(p);
   if (!p.ytId) {
-    const first = ids.slice(0, CREATE_BATCH);
-    const ytId = await ytAccount.createPlaylist(p.title, first);
+    // Made empty: a song YouTube refuses would stop the playlist from being made at all.
+    const ytId = await ytAccount.createPlaylist(p.title, []);
     patchPlaylist(localId, {
       ytId,
-      ytSent: { title: p.title, ids: first, at: Date.now() },
+      ytSent: { title: p.title, ids: [], at: Date.now() },
     });
-    // The rest go up as an add in their own turn.
-    if (ids.length > first.length) schedulePush(localId);
+    if (ids.length) await pushPlaylist(localId, asked);
     return;
   }
   const sent = p.ytSent ?? { title: "", ids: [], at: 0 };
@@ -608,7 +651,8 @@ async function pushPlaylist(localId: string): Promise<void> {
   const missing = ids.filter((i) => !had.has(i));
   const add = missing.slice(0, ADD_PER_TURN);
   const gone = new Set(sent.ids.filter((i) => !want.has(i)));
-  if (add.length) await ytAccount.addToPlaylist(p.ytId, add);
+  const skipped = add.length ? await addSkipping(p.ytId, add) : [];
+  const out = new Set(skipped);
   if (gone.size) {
     // Removing needs each row's setVideoId, which only the playlist page has.
     const rows = (await allTracks(p.ytId)).tracks.flatMap((t) =>
@@ -621,11 +665,52 @@ async function pushPlaylist(localId: string): Promise<void> {
   patchPlaylist(localId, {
     ytSent: {
       title: p.title,
-      ids: [...sent.ids.filter((i) => !gone.has(i)), ...add],
+      ids: [
+        ...sent.ids.filter((i) => !gone.has(i)),
+        ...add.filter((i) => !out.has(i)),
+      ],
       at: Date.now(),
     },
+    ...(skipped.length
+      ? { ytSkipped: [...(p.ytSkipped ?? []), ...skipped] }
+      : {}),
   });
   if (missing.length > add.length) schedulePush(localId);
+}
+
+/**
+ * Sends one Pawse playlist to YouTube now, whatever the sync setting, and takes in changes made there first.
+ * An imported copy becomes a playlist of your own. Rejects with YouTube's reason when it doesn't go up.
+ */
+export async function uploadPlaylist(
+  localId: string,
+): Promise<{ sent: number; left: number }> {
+  if (!signedIn()) throw new Error("Sign in to YouTube first");
+  const p = findPlaylist(localId);
+  if (!p) throw new Error("This playlist is gone");
+  clearTimeout(pushTimers.get(localId));
+  // Songs refused before get another try when you ask.
+  patchPlaylist(localId, { sourceId: undefined, ytSkipped: undefined });
+  if (p.ytId && p.ytSent) {
+    try {
+      await pullPlaylist(localId);
+    } catch (e) {
+      const status = (e as { status?: number })?.status;
+      if (status !== 404 && status !== 400) throw e;
+      // Deleted on YouTube since: it goes up again as a new one.
+      patchPlaylist(localId, { ytId: undefined, ytSent: undefined });
+    }
+  }
+  for (let turn = 0; turn < 20; turn++) {
+    const now = findPlaylist(localId);
+    if (!now || !needsPush(now)) break;
+    await pushPlaylist(localId, true);
+  }
+  clearTimeout(pushTimers.get(localId));
+  const done = findPlaylist(localId);
+  const sent = done?.ytSent?.ids.length ?? 0;
+  void refreshYouTubePlaylists().catch(() => {});
+  return { sent, left: (done?.tracks.length ?? 0) - sent };
 }
 
 /** Reads the account's copy and takes in songs and a title changed on another device, then sends what is left. */

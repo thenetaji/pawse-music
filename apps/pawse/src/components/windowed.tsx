@@ -3,7 +3,6 @@ import {
   type LayoutChangeEvent,
   Platform,
   type StyleProp,
-  useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
@@ -15,6 +14,7 @@ import {
   useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { useAppWindow } from "../lib/upright";
 
 /** The page's scroll position, from Screen. */
 export const ScrollOffset = createContext<SharedValue<number> | null>(null);
@@ -40,7 +40,7 @@ export function Windowed({
 }) {
   const scroll = useContext(ScrollOffset);
   const origin = useContext(WindowOrigin);
-  const { height: screen } = useWindowDimensions();
+  const { height: screen } = useAppWindow();
   const top = useSharedValue(-1);
   const tall = useSharedValue(0);
   const [near, setNear] = useState(true);

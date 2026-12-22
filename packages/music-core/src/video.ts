@@ -2,11 +2,24 @@ import type { Thumbnail } from "./index";
 
 // YouTube mode: the www.youtube.com catalog, with Shorts, ads and mixes already dropped.
 
+/** One of the channels behind a video posted together. */
+export interface Collaborator {
+  id: string;
+  name: string;
+  avatar?: Thumbnail[];
+}
+
 export interface VideoItem {
   type: "video";
   id: string;
   title: string;
-  channel?: { id?: string; name: string; avatar?: Thumbnail[] };
+  /** A video posted by several channels: `name` is YouTube's joined line, `id` and `avatar` the first channel's. */
+  channel?: {
+    id?: string;
+    name: string;
+    avatar?: Thumbnail[];
+    collaborators?: Collaborator[];
+  };
   durationSec?: number;
   viewsText?: string;
   publishedText?: string;

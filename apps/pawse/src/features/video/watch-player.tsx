@@ -25,6 +25,8 @@ export interface WatchPlayer {
   replay(): void;
   toggle(): void;
   pause(): void;
+  /** Meant to be playing: started and not paused since, even while it loads. */
+  wants(): boolean;
   /** Playback speed, 1 = normal. */
   setRate(rate: number): void;
   /** Seconds played, read at the moment it's asked. */
@@ -44,6 +46,10 @@ export interface WatchPlayerOptions {
   headers?: Record<string, string>;
   /** Seconds to start from each time the source changes. */
   startAt?: number;
+  /** Load without playing: a paused video made ready again after the phone slept. */
+  hold?: boolean;
+  /** Changes to load the same address again. */
+  take?: number;
   /** The seconds played, and how far the video is loaded (0 or -1 when the player can't tell). */
   onTime?: (sec: number, loaded?: number) => void;
   onEnd?: () => void;
@@ -62,7 +68,16 @@ export interface WatchPlayerOptions {
 // Outside the component: the compiler treats the hook's player as read-only.
 // iOS puts a player back to normal speed whenever it starts playing, so the chosen speed is kept here.
 const rates = new WeakMap<VideoPlayer, number>();
+// Asked to play and not paused since; a play tapped while a held video loads still counts.
+const wanted = new WeakSet<VideoPlayer>();
+// Between the old video and the new one's starting point the clock reads 0, which isn't where you are.
+const swapping = new WeakSet<VideoPlayer>();
+const pause = (p: VideoPlayer) => {
+  wanted.delete(p);
+  p.pause();
+};
 const start = (p: VideoPlayer) => {
+  wanted.add(p);
   p.play();
   const r = rates.get(p);
   if (r && r !== 1) p.playbackRate = r;
@@ -76,12 +91,22 @@ const buffering = (low: boolean): BufferOptions => ({
   preferredForwardBufferDuration: low ? AHEAD_LOW_SEC : AHEAD_SEC,
   ...(low ? {} : { maxBufferBytes: AHEAD_BYTES }),
 });
-async function load(p: VideoPlayer, src: VideoSource, at?: number) {
+async function load(
+  p: VideoPlayer,
+  src: VideoSource,
+  at?: number,
+  hold?: boolean,
+) {
   // Per video, not at setup: the phone may have moved between Wi-Fi and mobile data since.
   p.bufferOptions = buffering(isLowData());
-  await p.replaceAsync(src);
-  if (at) p.currentTime = at;
-  start(p);
+  swapping.add(p);
+  try {
+    await p.replaceAsync(src);
+    if (at) p.currentTime = at;
+  } finally {
+    swapping.delete(p);
+  }
+  if (!hold || wanted.has(p)) start(p);
 }
 const seekTo = (p: VideoPlayer, sec: number, play?: boolean) => {
   // At the end the video has stopped; moving back means watching again.
@@ -129,22 +154,31 @@ export function useWatchPlayer(o: WatchPlayerOptions): WatchPlayer {
         },
       },
       cb.current.startAt,
+      cb.current.hold,
     ).catch((e: Error) => live && cb.current.onError?.(e.message));
     return () => {
       live = false;
     };
     // Reloads only for a new playlist (a new video or quality); the headers come with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [player, o.uri]);
+  }, [player, o.uri, o.take]);
   useEffect(() => {
     const subs = [
       player.addListener("playToEnd", () => cb.current.onEnd?.()),
-      player.addListener("timeUpdate", (e) =>
-        cb.current.onTime?.(e.currentTime, e.bufferedPosition),
-      ),
-      player.addListener("playingChange", (e) =>
-        cb.current.onPlaying?.(e.isPlaying),
-      ),
+      player.addListener("timeUpdate", (e) => {
+        if (!swapping.has(player))
+          cb.current.onTime?.(e.currentTime, e.bufferedPosition);
+      }),
+      player.addListener("playingChange", (e) => {
+        // Stopped with nothing to wait for: paused from the Lock Screen or by the system.
+        if (
+          !e.isPlaying &&
+          player.status === "readyToPlay" &&
+          !swapping.has(player)
+        )
+          wanted.delete(player);
+        cb.current.onPlaying?.(e.isPlaying);
+      }),
       player.addListener("videoTrackChange", (e) => {
         const h = e.videoTrack?.size.height;
         if (h) cb.current.onTrack?.(h, e.videoTrack?.frameRate ?? undefined);
@@ -162,8 +196,9 @@ export function useWatchPlayer(o: WatchPlayerOptions): WatchPlayer {
       surface: player,
       seek: (sec: number, play?: boolean) => seekTo(player, sec, play),
       replay: () => seekTo(player, 0, true),
-      toggle: () => (player.playing ? player.pause() : start(player)),
-      pause: () => player.pause(),
+      toggle: () => (player.playing ? pause(player) : start(player)),
+      pause: () => pause(player),
+      wants: () => wanted.has(player),
       setRate: (r: number) => setRate(player, r),
       time: () => player.currentTime,
     }),

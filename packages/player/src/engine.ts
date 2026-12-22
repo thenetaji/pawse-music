@@ -687,6 +687,8 @@ function entered(key: string, rearmSleep: boolean): void {
       `${s.tracks[i].id} via=${st?.via ?? "?"}${st ? ` ${streamInfo(st, key)}` : ""}`,
     );
   }
+  if (s.sleepAt === "endOfQueue" && i === s.tracks.length - 1)
+    player.setSleepTimer("endOfTrack");
   // Picking another song moves "end of this song" to it; playback moving on by itself stops.
   if (s.sleepAt === "endOfTrack" && key !== sleepKey) {
     if (rearmSleep || !sleepKey) {
@@ -881,6 +883,7 @@ async function refill(): Promise<void> {
     (radio.endless ?? opts?.radioContinue?.() ?? false);
   if (
     !(s.radio || auto) ||
+    s.sleepAt === "endOfQueue" ||
     !catalog ||
     radio.busy ||
     radio.done ||
@@ -897,7 +900,7 @@ async function refill(): Promise<void> {
         ? { playlistId: radio.playlistId, continuation: radio.continuation }
         : { videoId: last.id, playlistId: radio.playlistId },
     );
-    if (gen !== queueGen) return;
+    if (gen !== queueGen || get().sleepAt === "endOfQueue") return;
     radio.continuation = res.continuation;
     radio.playlistId = res.playlistId ?? radio.playlistId;
     const skip = opts?.skipTrack;
@@ -2111,7 +2114,15 @@ export const player: Player = {
     if (value === null) {
       TrackPlayer.cancelSleepTimer();
       set({ sleepAt: undefined });
-    } else if (value === "endOfTrack") {
+    } else if (
+      value === "endOfQueue" &&
+      get().index < get().tracks.length - 1
+    ) {
+      TrackPlayer.cancelSleepTimer();
+      // A repeating queue has no end.
+      if (get().repeat !== "off") player.setRepeat("off");
+      set({ sleepAt: "endOfQueue" });
+    } else if (value === "endOfTrack" || value === "endOfQueue") {
       sleepKey = get().keys[get().index];
       if (nativeLoaded) TrackPlayer.sleepAfterMediaItemAtIndex(get().index);
       set({ sleepAt: "endOfTrack" });

@@ -15,14 +15,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
-import {
-  PixelRatio,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { PixelRatio, Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   FadeIn,
@@ -90,6 +83,7 @@ import { TintStack, useTintPair } from "./tint-fade";
 import { SETTLE, useCoverGestures } from "./use-cover-gestures";
 import { Visualiser } from "./visualiser";
 import { VolumeSlider } from "./volume-slider";
+import { useAppWindow } from "../../lib/upright";
 
 // One Now playing at a time, so the skip fallback timer lives here rather than in a ref the gesture would read.
 let giveUp: ReturnType<typeof setTimeout> | undefined;
@@ -100,12 +94,7 @@ const armGiveUp = (fn: () => void) => {
 };
 
 export type NowPlayingStatus =
-  | "idle"
-  | "loading"
-  | "playing"
-  | "paused"
-  | "buffering"
-  | "error";
+  "idle" | "loading" | "playing" | "paused" | "buffering" | "error";
 
 export type NowPlayingProps = {
   track?: Track;
@@ -146,7 +135,7 @@ const WIDE_MIN = 900;
 
 export function NowPlayingView(p: NowPlayingProps) {
   const insets = useSafeAreaInsets();
-  const win = useWindowDimensions();
+  const win = useAppWindow();
   const saver = useDataSaverActive();
   // Music videos show their song's album cover when one matches, like YouTube Music.
   const thumbs = useSongArt(p.track);

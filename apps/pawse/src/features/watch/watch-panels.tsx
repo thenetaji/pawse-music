@@ -1,5 +1,4 @@
 import {
-  bestThumbnail,
   type CommentPage,
   type VideoComment,
   type VideoDetail,
@@ -24,7 +23,8 @@ import { CloseGlyph } from "../../components/glyphs";
 import { GrabHandle, usePullToClose } from "../../components/pull-to-close";
 import { showToast } from "../../components/toast";
 import { PressScale, Skeleton } from "../../components/ui";
-import { clock, openChannel } from "../../components/video-card";
+import { ChannelAvatar, openChannels } from "../../components/channel-avatar";
+import { clock } from "../../components/video-card";
 import { ytv } from "../../lib/engine";
 import { useFocus } from "../../lib/focus";
 import { display } from "../../lib/type";
@@ -358,7 +358,6 @@ export function DescriptionPanel({
 }) {
   const v = detail.video;
   const focus = useFocus();
-  const avatar = v.channel?.avatar && bestThumbnail(v.channel.avatar, 88);
   const stats = [
     likes !== undefined ? [short(likes), "Likes"] : null,
     focus.counts && v.viewsText ? splitStat(v.viewsText) : null,
@@ -370,10 +369,12 @@ export function DescriptionPanel({
         <Text style={styles.descTitle}>{title ?? v.title}</Text>
         {v.channel ? (
           <Pressable
-            onPress={() => v.channel?.id && openChannel(v.channel.id)}
+            onPress={() => openChannels(v.channel)}
             style={styles.descChannel}
           >
-            {avatar ? <Avatar uri={avatar} size={28} /> : null}
+            {v.channel.avatar ? (
+              <ChannelAvatar channel={v.channel} size={28} />
+            ) : null}
             <Text style={styles.descChannelName} numberOfLines={1}>
               {v.channel.name}
             </Text>

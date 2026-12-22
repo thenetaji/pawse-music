@@ -10,14 +10,7 @@ import {
 } from "react-native";
 
 import { showSheet } from "../../components/action-sheet";
-import { Link, styles as rows, Section } from "../../components/settings-rows";
-import { Screen } from "../../components/ui";
-import { useAccent } from "../../features/now-playing/now-palette";
-import {
-  ReleaseItems,
-  releases,
-  releaseTitle,
-} from "../../features/whats-new/release-notes";
+import { Link, Section, styles as rows } from "../../components/settings-rows";
 import { clearLog, getLogText, useLogCount } from "../../lib/diagnostics";
 import { push } from "../../lib/nav";
 import { sendDiagnostics } from "../../lib/send-diagnostics";
@@ -28,38 +21,25 @@ import {
   installUpdate,
   useUpdate,
 } from "../../lib/updates";
+import { useAccent } from "../now-playing/now-palette";
 
-const notes = { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14 };
-
-export default function AboutSettings() {
+/** About, updates and diagnostics, at the end of the main Settings page. */
+export function AboutRows() {
   const accent = useAccent();
-  const latest = releases[0];
   return (
-    <Screen title="About" back bottomInset={60}>
-      <Section title="About">
-        <Link label="About Pawse" onPress={() => push("/about")} />
-        {Platform.OS !== "web" ? <UpdateRow tint={accent} /> : null}
-        <DiagnosticsRow />
-        <Link
-          label="Show onboarding again"
-          onPress={() => {
-            setSetting("onboarded", false);
-            push("/onboarding");
-          }}
-        />
-      </Section>
-      {latest ? (
-        <Section title={releaseTitle(latest.version)}>
-          <View style={notes}>
-            <ReleaseItems items={latest.items.slice(0, 4)} compact />
-          </View>
-          <Link
-            label="All versions"
-            onPress={() => push("/changelog" as Href)}
-          />
-        </Section>
-      ) : null}
-    </Screen>
+    <Section title="About">
+      <Link label="About Pawse" onPress={() => push("/about")} />
+      <Link label="What’s new" onPress={() => push("/changelog" as Href)} />
+      {Platform.OS !== "web" ? <UpdateRow tint={accent} /> : null}
+      <DiagnosticsRow />
+      <Link
+        label="Show onboarding again"
+        onPress={() => {
+          setSetting("onboarded", false);
+          push("/onboarding");
+        }}
+      />
+    </Section>
   );
 }
 

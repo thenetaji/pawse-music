@@ -18,7 +18,7 @@ export interface StoreState extends Queue {
   repeat: RepeatMode;
   /** Repeat one for a set number of plays: how many more times the song plays after this one. */
   repeatLeft?: number;
-  sleepAt?: number | "endOfTrack";
+  sleepAt?: number | "endOfTrack" | "endOfQueue";
   sleepFading: boolean;
   normalize: boolean;
   error?: string;
@@ -51,7 +51,7 @@ export interface PlayerSnapshot {
   shuffle: boolean;
   repeat: RepeatMode;
   repeatLeft?: number;
-  sleepAt?: number | "endOfTrack";
+  sleepAt?: number | "endOfTrack" | "endOfQueue";
   normalize: boolean;
   error?: string;
   radio: boolean;

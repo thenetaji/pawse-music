@@ -1,13 +1,6 @@
 import { bestThumbnail } from "@pawse/music-core";
 import { Image } from "expo-image";
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { CloseGlyph } from "../../components/glyphs";
@@ -15,6 +8,7 @@ import { haptic } from "../../lib/haptics";
 import { PauseGlyph, PlayGlyph } from "../now-playing/icons";
 import { VideoSurface } from "../video/watch-player";
 import { closeWatch, expandWatch, useWatch } from "./store";
+import { useAppWindow } from "../../lib/upright";
 
 /** The video, small, in the mini player slot: tap to grow it back, play or pause, or close it. */
 export function WatchMini({
@@ -106,7 +100,7 @@ export function WatchMini({
 
 /** Computers have no tab bar slot, so the mini video floats above the player bar. */
 export function FloatingWatchMini() {
-  const { width } = useWindowDimensions();
+  const { width } = useAppWindow();
   if (Platform.OS !== "web") return null;
   return (
     <View style={[styles.floating, { width: Math.min(420, width - 32) }]}>

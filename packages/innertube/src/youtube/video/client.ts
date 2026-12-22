@@ -444,6 +444,18 @@ export class YouTubeVideo {
     );
   }
 
+  /** A playlist's videos with their views and age; Watch later ("WL") needs a signed-in session. */
+  async playlist(id: string, continuation?: string): Promise<VideoFeed> {
+    return parseVideoFeed(
+      await this.call(
+        "browse",
+        continuation
+          ? { continuation }
+          : { browseId: id.startsWith("VL") ? id : `VL${id}` },
+      ),
+    );
+  }
+
   /** Your watch history, newest first, each video with how far you got; needs a signed-in session. */
   async history(continuation?: string): Promise<VideoHistory> {
     if (!this.isSignedIn())

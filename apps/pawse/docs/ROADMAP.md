@@ -2,6 +2,28 @@
 
 Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit that finishes it.
 
+## Tonight (approved 2026-12-22): video good enough to replace YouTube
+
+- [x] 1. Sharp video pictures everywhere, and the Videos page as a recycled list.
+- [x] 2. Long queue: no flicker, a swipe that doesn't fight the scroll, History in pages.
+- [x] 3. Both channel logos on videos made by two channels.
+- [x] 4. Video playlists with big rows, and Watch later.
+- [x] 5. Home's Continue card: sharp picture, time left, ⋯ menu.
+- [x] 6. Quick return to a video paused for long, and a clearer error.
+- [x] 7. About's rows on the main Settings page.
+- [x] 8. Library: a History strip on top, then one list with chips, coloured by the artwork. Settings opens from here only.
+- [x] 9. History page with songs and videos by day, search, and All, Videos and Music chips.
+- [x] 12. Menus restyled with artwork colour and grouped cards; sleep timer wheel and End of the queue.
+- [x] 13. Upload or sync a playlist to YouTube by hand; a refused song no longer blocks the rest.
+- [x] 14. Holding a playlist keeps it selected; Group by carries on and has a new look.
+- [x] 15. Remove the wake-up alarm; shorter Experimental page.
+- [x] 17. Full screen turn: one video view for both shapes, the rest of the app keeps its upright layout. Needs a check on the phone.
+- [x] 18. Launch animation: the paw over the black start. The moment before the app's code runs is still black until a native build.
+- [ ] 19. Next native build: put the paw in the system splash too, so the animation starts from it.
+- [ ] 16. Next native build: drop modules/pawse-alarm and NSAlarmKitUsageDescription.
+- [ ] 10. Bottom bar of four: Home, Videos, Library, Search, with Explore inside Search.
+- [ ] 11. Compact watch page: channel, Subscribe and icon buttons in one row.
+
 ## Tonight (approved 2026-12-15)
 
 - [x] 1. Keep the Lock Screen activity and improve playback synchronisation after app switches, song changes and seeking.
@@ -9,6 +31,7 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
 - [x] 3. Let the screen settle before the island pet arrives, and retain its loaded animation across app switches.
 
 ## Done (v0.1.0)
+
 - [x] Playback: background, lock screen, queue, radio refill, resume, sleep timer, normalisation (@pawse/player on @rntp/player v5).
 - [x] YouTube Music catalog: home, search, album, artist, playlist, radio and lyrics (@pawse/innertube). Streams are signed out (VISIONOS chain); sign-in is used only for the feed.
 - [x] JioSaavn 320 kbps as an option and as a fallback.
@@ -20,15 +43,18 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
 ## Tonight (approved 2026-10-08)
 
 ### Fixes
+
 - [x] 1. Seek by dragging the cat on device, with haptic ticks; tap anywhere on the wire to jump.
 - [x] 2. Search: fix the crooked layout (field, spacing, alignment). Add result tabs, and browse/genre tiles when the field is empty.
 - [x] 3. Home: infinite scroll (homeMore continuation) and pull to refresh.
 
 ### Dynamic Island cat
+
 - [x] 4. Redesign the compact island to look as clean as the system one: art on the leading side, a small cat on the trailing side sized and centred like the system waveform, a thin progress ring. Clean up the expanded view.
 - [x] 5. Album art in the island: add an ad-hoc codesign step in CI (Frameworks, appex with its entitlements, then the app) so SideStore grants the App Group. Check on device whether the art or the purple fallback shows.
 
 ### Cat
+
 - [x] 6. Cat gestures on now playing:
   - tap: meow/bounce;
   - double-tap: like (heart);
@@ -40,6 +66,7 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
   - excited on the first play of an artist.
 
 ### App polish
+
 - [x] 8. Tab bar: cleaner icons, tint from the song.
 - [x] 9. Mini player: swipe left/right to skip, with a spring animation.
 - [x] 10. Now playing:
@@ -66,6 +93,7 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
   - smooth image fades.
 
 ### Features (borrowed from InnerTune / Metrolist)
+
 - [x] 17. Offline downloads:
   - song, album or playlist;
   - auto-download on like;
@@ -86,15 +114,18 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
   - fix every crash found.
 
 ### Cat and mouse (fun)
+
 - [x] 21. In-app episodes of 10–15 s on the now-playing wire:
   - the mouse tugs the headphone cable and the cat chases it;
   - the mouse steals the music note;
   - a sleepy prank while paused.
 
   They play about once every few songs, never back to back, and also on a double-tap. They can be turned off in Settings.
+
 - [x] 22. Island cameo: the mouse peeks in for a couple of frames and the cat's eyes follow it.
 
 ### Android (approved)
+
 - [x] 23. Get the APK build green (react-native-cookies jcenter is already patched).
 - [x] 24. A cat pill around the camera cutout:
   - opt-in, with the "Display over other apps" permission;
@@ -105,6 +136,7 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
 - [x] 26. Confirm minSdk and the supported ABIs. Consider per-ABI APKs to shrink the download.
 
 ### Screens (new, useful, premium)
+
 - [x] 28. Onboarding on first launch:
   - meet and name the cat;
   - pick languages and a few favourite artists (seeds the feed);
@@ -143,6 +175,7 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
 - [x] 40. Sleep timer sheet: the cat curls up as time runs down; the music fades out at the end.
 
 ### Premium details everywhere
+
 - [x] 41. Tab bar:
   - hides on scroll down and returns on scroll up (iOS 26 minimize; custom on Android);
   - mini player accessory with swipe to skip.
@@ -159,6 +192,7 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
 - [ ] 47. Smooth image loading (blur-up placeholders); no layout jumps.
 
 ### Settings (full list)
+
 - [x] 48. Account:
   - sign in/out and the account name;
   - sync likes to YouTube;
@@ -211,12 +245,15 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
   - licences.
 
 ### Review before shipping
+
 - [x] 59. Fresh-context review after the build work: a code review (Opus reviewer) of the diff for bugs, and a design review of screenshots of every screen against "premium". Fix the findings, then re-verify (typecheck, lint, tests, web screenshots, iOS CI build).
 
 ### Release
+
 - [x] 27. After item 59: tag the 0.1.x releases, watch the iOS and Android jobs, fix failures, then send the summary.
 
 ## v0.2.0 (approved 2026-10-08)
+
 - [x] 60. Full-bleed Now Playing artwork; HD frames for music videos.
 - [x] 61. Real song length (iOS misreads YouTube audio length); end songs on time.
 - [x] 62. Robustness: request timeouts and one retry, saved Home/Explore copies, double-tap guard, crash retry screen, diagnostics log.
@@ -232,6 +269,7 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
 - [x] 72. Release notes from CHANGELOG.md; update prompt shows highlights.
 
 ## v0.3.0 (approved 2026-10-09)
+
 - [x] 73. Lyrics only from the right song (validated sources, cleaned titles), plus Lyrics+ word-synced lyrics and Unison.
 - [x] 74. Automatic streaming quality per network; Low on mobile data replaces the data saver switch.
 - [x] 75. Song covers for music videos; square, bar-free system artwork (lock screen, island, Android notification).
@@ -247,14 +285,17 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
 The goal: a yearly Wrapped and a monthly recap, like YouTube Music Recap and Apple Music Replay, built from data that is never lost.
 
 ### Step 1: collect (next release)
+
 - [ ] 82. Listening journal: every play kept forever on the device (song, artists, album, when it started, how long it played, finished or skipped, and the playlist, album, radio or search it came from), plus likes with times. About 2 MB a year. Pause listening history stops it.
 - [ ] 83. Backups carry the journal; restoring merges it without duplicates.
 
 ### Step 2: keep it safe (next release)
+
 - [ ] 84. Automatic backup once a day to a folder you pick (iCloud Drive, Google Drive or Files), plus one dated copy per week. No Pawse server.
 - [ ] 85. Past plays: import YouTube Music history from Google Takeout and Apple Music play activity from privacy.apple.com, so Wrapped covers the years before Pawse.
 
 ### Step 3: Wrapped (later)
+
 - [ ] 86. Yearly Wrapped each December: story cards for minutes listened, top songs, artists and albums, peak hour and day, longest streak, new artists found, mood mix, and the cat's personality from how you listen.
 - [ ] 87. Monthly recap at the start of each month: a short version of the same cards.
 - [ ] 88. Every card can be shared as an image (reuse the share card).
@@ -265,6 +306,7 @@ The goal: a yearly Wrapped and a monthly recap, like YouTube Music Recap and App
 Everything asked for on 2026-10-29, in the user's words where it helps. Tick each one in the commit that finishes it. One branch (`feat/feeds-search-moods`), everything ships as one update (v1.13.0): tests once at the end, a CI test build, then the release.
 
 ### Bugs
+
 - [x] 90. Black screen in the video player: pause a video, the controls show, and the picture behind them goes black. It should keep the paused frame. Defensive fix in (redraw the paused frame when the video view is re-attached, light gradient scrim, Live Text off); needs a check on the phone. Then (screenshot, 2026-10-30): the dark band was the controls' scrim and the round button was iOS Live Text on the paused frame; the scrim is now much lighter and Live Text is off.
 - [x] 91. Videos that won't play ("says can't play, maybe because the video is private, but Pawse doesn't say"): show YouTube's real reason (private, removed, region-locked, members-only) with Next, and Retry only where it can help.
 - [x] 92. Can't remove songs from a playlist. Fix it for Pawse playlists and YouTube playlists: swipe, the long-press menu, Undo.
@@ -276,15 +318,18 @@ Everything asked for on 2026-10-29, in the user's words where it helps. Tick eac
 - [x] 95b. Views showed as a raw number (1200000). Now short like YouTube: 1.2M views.
 
 ### Feeds
+
 - [x] 96. For you feels the same and suggestions are few. First test whether YouTube personalises a lasting anonymous visitor ID (no account); if it does, let YouTube build Home, For you and Up next, with a "Let YouTube learn from what I watch" setting. If it doesn't, make Pawse's own For you richer and different on every refresh. Status 2026-10-29: Pawse's own For you rebuilt (taste, your channels, varied topics, unseen first). The anonymous-ID test couldn't run from the build machine (YouTube bot-checks its IP); needs a home connection or a residential proxy. Then tested through a residential proxy: YouTube does fill a signed-out visitor's Home after reported watches (0 → 22 videos, about a quarter from the niche). Built: one anonymous visitor per install, "Let YouTube learn from what I watch" (on) and "Reset YouTube recommendations".
 - [x] 97. Leave videos that can't play out of feeds before they're tapped.
 
 ### Search and watch page
+
 - [x] 98. Search redesign ("search looks trash"), learned from YouTube and YouTube Music screenshots: suggestions while typing, recent searches you can remove, filter chips (All, Songs, Videos, Albums, Artists, Playlists, Channels), a top result card, tidy rows, endless results.
 - [x] 98a. Signed in, search (and its suggestions) uses the account for YouTube and YouTube Music, "because otherwise it's too lame". Falls back to signed out if the account fails; incognito stays signed out; streams stay signed out.
 - [x] 99. Watch page like YouTube: title, channel row with Subscribe, a row of action pills, a description card that expands, a comments preview, a clean Up next. Done: tappable links, "No comments yet", fuller description sheet, the collapsed description card under the pills.
 
 ### Video player
+
 - [x] 100. Controls as smooth as YouTube's: tap fades the controls, double-tap ±10 s with the ripple, hold for 2×, a scrubber that grows with a time bubble, chapter marks and previews, animations on the UI thread, no spinner flash on short buffers.
 - [x] 100a. The player's menus are "too basic" (quality and the rest). A YouTube-style settings sheet: Quality (Auto, Higher picture, Data saver, Advanced with every resolution and fps, plus what's playing now), Speed (presets and a fine slider), Captions (languages, auto-translate, style), Audio track, Sleep timer, Loop, Stable volume. Each opens as its own smooth page in the sheet with a back arrow, and shows its current value on the first page.
 - [x] 101. Faster video start: get the next video ready in the background, and show its thumbnail until the first frame.
@@ -294,9 +339,11 @@ Everything asked for on 2026-10-29, in the user's words where it helps. Tick eac
 - [x] 103a. (Approved: "yes, where it works".) "Why not above 1080p?" Pawse plays H.264 only, and YouTube stops H.264 at 1080p; 1440p and 4K exist only as VP9 (WebM) and AV1 (MP4). Add 1440p/4K in AV1 where the device decodes it in hardware (iPhone 15 Pro and newer, recent Android phones, Macs and PCs), and VP9 on Android and desktop. Older iPhones stay at 1080p.
 
 ### Channel page
+
 - [x] 103b. A channel page has no controls. Add YouTube's tabs and sorting: Home, Videos (Latest, Popular, Oldest), Live, Playlists, Podcasts/Releases where the channel has them, search inside the channel, and About.
 
 ### Add-ons from open-source projects (approved 2026-10-29)
+
 - [x] 103c. SponsorBlock extras: "Jump to the best part" (highlight) and crowd-made chapters for videos that have none.
 - [x] 103d. Original titles and audio: stop YouTube's auto-translated titles and auto-dubbed audio; always the original (idea from the open-source YouTube Anti-Translate extension).
 - [x] 103e. Scrobbling to Last.fm and/or ListenBrainz, off until signed in there; respects incognito.
@@ -306,42 +353,51 @@ Everything asked for on 2026-10-29, in the user's words where it helps. Tick eac
 - [ ] 103h. "What's this song?": recognise a song playing nearby and open it in Pawse. Check the service's terms first (SongRec uses Shazam's unofficial API).
 
 ### Dynamic Island
+
 - [x] 105a. Remove the cat's mood line ("Kitty is in love with this one") from the island and the lock screen; it was also cut off at the bottom. With like/dislike off, the island now ends at the progress bar.
 - [x] 105b. A Dynamic Island that's "very unique" with the cat. Picked: Mochi sits on the progress wire and moves along it; the live lyric line; a glow in the song's colour that shifts with its mood; the cat (not a time ring) on the right. No mood text. Then (user): keep every design as an island style to pick in Settings instead of deleting any: Classic, Cat on the wire (default), Lyrics, Paw controls, Minimal; the mood line only as an opt-in that never clips.
 
 ### Music player
+
 - [x] 104. A smoother Now playing: 60 fps between the mini and full player, art that follows the finger, no stutter while lyrics or colours load.
 - [x] 105. Gapless playback within albums, and crossfade only between unrelated songs.
 
 ### Mood sorting (if time allows, otherwise next)
+
 - [x] 106. Moods for "random, but sometimes 90s, sometimes chill, sometimes loud, sometimes modern": chips for 90s & retro, Chill, Loud and Modern, plus Smooth shuffle that drifts between moods slowly. Pick from your own songs and new finds, with a slider. Music only.
 - [x] 107. Labels from album years and MusicBrainz, YouTube Music's own mood playlists, your listening sessions, and Last.fm tags when a key is added. Custom moods: undecided ("idk"); suggested later from your patterns.
 - [ ] 108. Part 2, undecided: analyse the audio (Essentia) for real energy and mood. Where it runs is still to choose: phone, desktop app or a shared server.
 
 ### Experimental graduates
+
 - [x] 108a. The old Experimental features are now regular settings: Song and Video switch and Show dislikes under Home and videos, Skip non-music parts under Playback. The Experimental page is gone until the AI features bring it back.
 
 ### Also in this release (approved 2026-10-29: "release all as one update")
 
 Audio quality:
+
 - [x] 109. An equaliser with AutoEq: pick your headphones or earbuds from AutoEq's open-source list (4,000+ models) and get their correction curve; presets and a simple band EQ besides.
 - [x] 110. The best audio format per device: Opus 160 kbps on Android and desktop where it beats AAC 128; AAC on iPhone (256 kbps when signed in with Premium).
 - [x] 111. Crossfeed for headphones (bs2b), so hard-panned old stereo is easier on the ears. Off by default.
 - [x] 112. Trim silence at the start and end of songs.
 
 YouTube:
+
 - [x] 113. Mindful mode: today's watch time, an optional daily limit, and Mochi falling asleep when you pass it.
 
 Lyrics:
+
 - ~~114. Lyrics meaning: line-by-line translation.~~ Dropped by the user on 2026-10-29 ("no lyrics translation needed").
 
 AI, under Settings → Experimental (on-device only: Apple's Foundation Models on iOS 26 with Apple Intelligence, Gemini Nano on Android where available; hidden where not supported):
+
 - [x] 115. Video summary and "Ask this video", from its captions.
 - [x] 116. AI DJ: describe a vibe ("rainy 90s Bollywood but upbeat") and get a mix through the mood engine.
 - [x] 117. Auto chapters for long videos without chapters.
 - [x] 118. Spot sponsor reads from captions when SponsorBlock has nothing.
 
 Random fun:
+
 - [x] 119. Wake up to a song with Mochi (AlarmKit on iOS 26, the alarm manager on Android).
 - [x] 120. Mochi grows with you: listening streaks unlock headphones, hats and moods.
 - [x] 121. Sleep fade: the sleep timer lowers the volume slowly and Mochi curls up.
@@ -352,6 +408,7 @@ Not now: music-fan extras (radio, setlists, credits, concerts, LRCLIB syncing, l
 - [ ] 122a. On-device AI on Android (Gemini Nano). Pulled from 1.13.0: ML Kit GenAI 1.0.0-beta4 brings Kotlin 2.3's standard library, which breaks React Native's Kotlin build. Android 7 stays supported until it's back.
 
 ### After 1.13.0 (from the user's phone, 2026-10-30)
+
 - [x] 123. Dynamic Island: the bottom gets cut off in every style (the times under the bar go under the edge).
 - [x] 124. Too much explaining text in Settings: each section's note now sits behind an ⓘ that opens it.
 - [x] 125. The visualiser "doesn't look good": redesign it or take it out.
@@ -368,10 +425,12 @@ Not now: music-fan extras (radio, setlists, credits, concerts, LRCLIB syncing, l
 - [x] 131. Premium songs: "Highest quality source" on by default (JioSaavn 320 kbps only when the match is near-certain, else YouTube); a quality badge on Now playing with a details sheet; sharp ~1200 px artwork on Now playing, lock screen and island; the next songs ready before you skip.
 
 ### How we work
+
 - Borrow from open-source players where it saves time (Metrolist, InnerTune, OuterTune, LibreTube, NewPipe, FreeTube for ideas, YouTube.js), credited in NOTICE.md. Never Grayjay.
 - Few agents at a time (no more than four), no test runs until the end.
 
 ## Later
+
 - Lyrics in the Dynamic Island and the Live Activity. Left out of v1 on purpose.
 - Video mode (music videos), with a careful lock-screen handoff (react-native-video takes over Now Playing; see RNTP #2679).
 - StandBy view, and lock-screen widgets on iOS.

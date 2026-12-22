@@ -46,7 +46,7 @@ interface WatchState {
   /** Play this video again when it ends. */
   loop: boolean;
   /** Sleep timer: pause at this time (ms since epoch) or at the end of the video. Kept from video to video. */
-  sleep?: number | "end";
+  sleep?: number | "end" | "queue";
   /** The open page swapped one video for another, so the new one appears in place instead of sliding up. */
   swapped: boolean;
 }

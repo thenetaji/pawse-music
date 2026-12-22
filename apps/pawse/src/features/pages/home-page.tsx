@@ -9,21 +9,10 @@ import { player, usePlayerSelect } from "@pawse/player";
 import { LinearGradient } from "expo-linear-gradient";
 import type { Href } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import Svg, { Circle, Path } from "react-native-svg";
-import { showSheet } from "../../components/action-sheet";
 import { Artwork } from "../../components/artwork";
 import { CaughtUp } from "../../components/caught-up";
-import { IncognitoGlyph } from "../../components/glyphs";
 import { IncognitoChip } from "../../components/incognito-chip";
 import { useTabRoot } from "../../components/page";
 import { Shelf } from "../../components/shelf";
@@ -46,7 +35,6 @@ import { rightClick } from "../../lib/context-menu";
 import { yt } from "../../lib/engine";
 import { forYou } from "../../lib/for-you";
 import { HOME_SECTIONS, useHomeSections } from "../../lib/home-sections";
-import { setIncognito, useIncognito } from "../../lib/incognito";
 import { push } from "../../lib/nav";
 import { keepShelves, useHomeKeep } from "../../lib/remove-song";
 import { rowEnter } from "../../lib/row-enter";
@@ -68,6 +56,7 @@ import { Pinned } from "../home/pinned";
 import { showTrackActions } from "../library/track-actions";
 import { useAccent } from "../now-playing/now-palette";
 import { TopGlow } from "./top-glow";
+import { useAppWindow } from "../../lib/upright";
 
 type Mood = { title: string; params: string };
 
@@ -77,7 +66,6 @@ export default function HomePage() {
   useTabRoot("home");
   const accent = useAccent();
   const signedIn = useLibrary((s) => !!s.settings.cookies);
-  const incognito = useIncognito();
   const videos = useSetting("videos", true);
   const sections = useHomeSections().filter(
     (s) =>
@@ -240,27 +228,6 @@ export default function HomePage() {
         <View style={styles.headRight}>
           <IncognitoChip />
           <HomeCat />
-          <PressScale
-            onPress={() => push("/settings")}
-            onLongPress={() =>
-              showSheet({
-                actions: [
-                  {
-                    label: incognito
-                      ? "Turn off incognito"
-                      : "Turn on incognito",
-                    icon: (c) => <IncognitoGlyph size={22} color={c} />,
-                    onPress: () => setIncognito(!incognito),
-                  },
-                ],
-              })
-            }
-            style={styles.gear}
-            hitSlop={Platform.OS === "android" ? 5 : undefined}
-            accessibilityLabel="Settings"
-          >
-            <GearGlyph />
-          </PressScale>
         </View>
       }
     >
@@ -348,7 +315,7 @@ function Picks({
   setChip: (c?: string) => void;
   accent: string;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useAppWindow();
   return (
     <WindowColumn>
       <SectionTitle title="More for you" />
@@ -641,24 +608,6 @@ function HomeCat() {
   );
 }
 
-function GearGlyph() {
-  return (
-    <Svg
-      width={20}
-      height={20}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#fff"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <Circle cx="12" cy="12" r="3" />
-      <Path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-    </Svg>
-  );
-}
-
 function CatLine() {
   const name = useSetting("catName", "Mochi");
   const h = new Date().getHours();
@@ -689,14 +638,6 @@ function greeting() {
 const styles = StyleSheet.create({
   afterShelf: { marginTop: 28 },
   headRight: { flexDirection: "row", alignItems: "center", gap: 6 },
-  gear: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.12)",
-  },
   chips: { paddingHorizontal: 20, gap: 8, marginTop: 14 },
   catLine: {
     color: "rgba(255,255,255,0.6)",

@@ -1,10 +1,12 @@
 import type { Track } from "@pawse/music-core";
 import { useMemo } from "react";
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 import { type GroupBy, useLibrary } from "./library";
 import { evidenceOf, useMoodLabels } from "./mood-library";
 import { trackKey } from "./recommend";
+import { kv } from "./storage";
 import {
   assignGroups,
   type Entry,
@@ -71,8 +73,14 @@ export function useSections(
   );
 }
 
-// The choice lasts until the app closes; a list opens ungrouped.
-const useView = create<Record<string, GroupBy | undefined>>(() => ({}));
+// Kept across launches, so a long list doesn't have to be set going again.
+const useView = create<Record<string, GroupBy | undefined>>()(
+  persist(() => ({}), {
+    name: "pawse.group-by.v1",
+    storage: createJSONStorage(() => kv),
+    version: 1,
+  }),
+);
 
 export const useGroupBy = (list: string): GroupBy | undefined =>
   useView((s) => s[list]);

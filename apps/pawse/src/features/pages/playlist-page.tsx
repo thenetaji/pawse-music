@@ -1,6 +1,11 @@
-import type { PlaylistDetail, Track } from "@pawse/music-core";
+import type {
+  PlaylistDetail,
+  Track,
+  VideoFeed,
+  VideoItem,
+} from "@pawse/music-core";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
 import { showToast } from "../../components/toast";
@@ -10,7 +15,8 @@ import { useOfflineTracks } from "../../data/downloads";
 import { useLibrary } from "../../data/library";
 import { moveItem } from "../../data/library-model";
 import { useSmartPlaylists } from "../../data/recommend";
-import { yt } from "../../lib/engine";
+import { videoTrack } from "../../data/watched";
+import { yt, ytv } from "../../lib/engine";
 import { haptic } from "../../lib/haptics";
 import { youTubePlaylistActions } from "../../lib/playlist-edit";
 import {
@@ -34,7 +40,83 @@ export default function PlaylistPage() {
     return <LocalPlaylist id={id} />;
   if (id === "offline") return <OfflineSongs />;
   if (id.startsWith("smart-")) return <SmartPlaylist id={id.slice(6)} />;
+  if (id === "WL") return <WatchLater />;
   return <RemotePlaylist id={id} />;
+}
+
+const byId = (items: VideoItem[]) => new Map(items.map((v) => [v.id, v]));
+
+// YouTube Music doesn't list Watch later, so this one comes from YouTube itself.
+function WatchLater() {
+  const first = useResource<VideoFeed>("playlist:WL", () => ytv.playlist("WL"));
+  const [more, setMore] = useState<VideoFeed | null>(null);
+  const [busy, setBusy] = useState(false);
+  const page = first.data;
+  const items = useMemo(
+    () => [...byId([...(page?.items ?? []), ...(more?.items ?? [])]).values()],
+    [page, more],
+  );
+  const tracks = useMemo(() => items.map((v) => videoTrack(v)), [items]);
+  const videos = useMemo(() => byId(items), [items]);
+  if (!page)
+    return (
+      <Shell>
+        {first.error ? (
+          <CatState
+            kind="error"
+            message="Couldn't open Watch later."
+            action="Try again"
+            onAction={first.reload}
+          />
+        ) : (
+          <SkeletonRows />
+        )}
+      </Shell>
+    );
+  const cont = more ? more.continuation : page.continuation;
+  const loadMore = () => {
+    if (!cont || busy) return;
+    setBusy(true);
+    ytv
+      .playlist("WL", cont)
+      .then((r) =>
+        setMore((m) => ({
+          items: [...(m?.items ?? []), ...r.items],
+          continuation: r.items.length ? r.continuation : undefined,
+        })),
+      )
+      .catch(() => {})
+      .finally(() => setBusy(false));
+  };
+  return (
+    <Collection
+      title="Watch later"
+      subtitle="YouTube"
+      meta={cont ? undefined : count(tracks.length, "video")}
+      thumbnails={tracks[0]?.thumbnails ?? []}
+      tracks={tracks}
+      videos={videos}
+      source={{ type: "playlist", id: "WL", title: "Watch later" }}
+      onEndReached={loadMore}
+      onRefresh={() => {
+        setMore(null);
+        void first.reload();
+      }}
+      refreshing={first.loading}
+      footer={
+        tracks.length ? (
+          busy ? (
+            <SkeletonRows count={3} />
+          ) : null
+        ) : (
+          <CatState
+            kind="empty"
+            message="Videos you save to Watch later on YouTube show up here."
+          />
+        )
+      }
+    />
+  );
 }
 
 function RemotePlaylist({ id }: { id: string }) {
@@ -53,6 +135,18 @@ function RemotePlaylist({ id }: { id: string }) {
   // Songs just removed stay off the page while YouTube catches up (and while its copy is still cached).
   const gone = useRemovedFromYouTube(id);
   const p = pl.data;
+  // Views, age and channel for a playlist of videos; the rows show without them until they arrive.
+  const mostlyVideos =
+    !!p &&
+    p.tracks.filter((t) => t.kind === "video").length * 2 > p.tracks.length;
+  const facts = useResource<VideoFeed>(
+    mostlyVideos ? `playlist-facts:${id}` : null,
+    () => ytv.playlist(id),
+  );
+  const videos = useMemo(
+    () => facts.data && byId(facts.data.items),
+    [facts.data],
+  );
   if (!p)
     return (
       <Shell>
@@ -134,6 +228,7 @@ function RemotePlaylist({ id }: { id: string }) {
       }
       thumbnails={p.thumbnails}
       tracks={tracks}
+      videos={videos}
       source={{ type: "playlist", id: p.id, title: p.title }}
       ytEdit={
         editable

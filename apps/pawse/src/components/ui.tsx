@@ -1,6 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import {
+  type ReactElement,
   type ReactNode,
   useCallback,
   useEffect,
@@ -10,6 +11,8 @@ import {
 } from "react";
 import {
   type GestureResponderEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   Pressable,
   type PressableProps,
@@ -30,6 +33,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Cat, type CatColor, type CatMood } from "../features/cat/cat";
 import { useDesktopSearch } from "../lib/desktop-search";
@@ -44,6 +48,8 @@ import { showToast } from "./toast";
 import { ScrollOffset } from "./windowed";
 
 const IOS = Platform.OS === "ios";
+// How many screens before the end the next page starts loading.
+const AHEAD_SCREENS = 2;
 
 const ANDROID = Platform.OS === "android";
 /** Android press ripple for flat, square-cornered surfaces; RN's ripple ignores borderRadius. */
@@ -117,6 +123,14 @@ export function PressScale({
   );
 }
 
+type ScreenRows = {
+  data: readonly unknown[];
+  /** Both stay the same between renders, or every row redraws. */
+  keyOf: (item: never) => string;
+  render: (item: never) => ReactElement;
+  footer?: ReactElement | null;
+};
+
 type ScreenProps = {
   title: string;
   back?: boolean;
@@ -129,6 +143,8 @@ type ScreenProps = {
   bottomInset?: number;
   /** A tab's root page: tapping that tab again scrolls it to the top. */
   tab?: Tab;
+  /** Long pages hand their rows over instead of drawing them as children: only the ones near the screen stay drawn. */
+  rows?: ScreenRows;
   /** No big title and no bar on scroll: the page brings its own top (Watch). */
   bare?: boolean;
 };
@@ -146,10 +162,16 @@ export function Screen({
   bottomInset = 150,
   tab,
   bare,
+  rows,
 }: ScreenProps) {
   const desk = useDesktopSearch((s) => s.active);
   const insets = useSafeAreaInsets();
   const scroller = useRef<Animated.ScrollView>(null);
+  const lister = useRef<Animated.FlatList<unknown>>(null);
+  const toTop = () => {
+    scroller.current?.scrollTo({ y: 0, animated: true });
+    lister.current?.scrollToOffset({ offset: 0, animated: true });
+  };
   const y = useSharedValue(0);
   // The spinner stays until the reload lands (or a moment, for pages that reload without telling).
   const [pulling, setPulling] = useState(false);
@@ -168,7 +190,7 @@ export function Screen({
           return;
         }
         haptic.light();
-        scroller.current?.scrollTo({ y: 0, animated: true });
+        toTop();
       })
       .finally(() => setPulling(false));
   };
@@ -184,15 +206,30 @@ export function Screen({
   // Tapping the tab you're on goes to the top, and from the top it refreshes, like YouTube.
   const onReselect = useEffectEvent((t: Tab) => {
     if (t !== tab || !focused.current) return;
-    if (y.get() > 4) scroller.current?.scrollTo({ y: 0, animated: true });
+    if (y.get() > 4) toTop();
     else pull();
   });
   useEffect(
     () => (tab ? onTabReselect((t) => onReselect(t)) : undefined),
     [tab],
   );
+  // The page height the next page was last asked for at, so one approach to the end asks once.
+  const askedAt = useSharedValue(0);
+  const pages = !!onEndReached && !rows;
+  const more = () => onEndReached?.();
   const onScroll = useAnimatedScrollHandler((e) => {
     y.set(e.contentOffset.y);
+    if (!pages) return;
+    const tall = e.contentSize.height;
+    const seen = e.layoutMeasurement.height;
+    if (
+      e.contentOffset.y > 0 &&
+      tall - e.contentOffset.y - seen < seen * AHEAD_SCREENS &&
+      askedAt.get() !== tall
+    ) {
+      askedAt.set(tall);
+      scheduleOnRN(more);
+    }
   });
   // iOS hides its own pull spinner under the top fade, so ours shows below the clock instead:
   // it grows in as you pull and keeps turning until the new page lands.
@@ -208,67 +245,89 @@ export function Screen({
       { translateY: interpolate(y.value, [-120, 0], [10, 0], "clamp") },
     ],
   }));
+  const refresh = onRefresh ? (
+    <RefreshControl
+      tintColor={IOS ? "transparent" : "#fff"}
+      refreshing={!!refreshing || pulling}
+      onRefresh={pull}
+    />
+  ) : undefined;
+  const padding = { paddingBottom: insets.bottom + bottomInset };
+  const top = (
+    <>
+      {/* Absolutely placed at the top of the content, so it scrolls with the page. */}
+      {background}
+      <View style={{ height: insets.top + 8 }} />
+      {back && !desk ? (
+        <Pressable
+          hitSlop={12}
+          onPress={() => router.back()}
+          style={({ pressed }) => [
+            styles.back,
+            ANDROID && pressed && styles.backPressed,
+          ]}
+        >
+          <ChevronLeft size={20} weight={2.6} />
+        </Pressable>
+      ) : null}
+      {bare ? null : (
+        <View style={styles.titleRow}>
+          <Animated.Text style={[styles.h1, big]} numberOfLines={1}>
+            {title}
+          </Animated.Text>
+          {right}
+        </View>
+      )}
+      <ScrollOffset.Provider value={y}>{children}</ScrollOffset.Provider>
+    </>
+  );
+  // Pages also load on letting go near the end, in case the last try failed.
+  const atEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const n = e.nativeEvent;
+    if (
+      n.contentOffset.y + n.layoutMeasurement.height >
+      n.contentSize.height - 800
+    )
+      onEndReached?.();
+  };
   return (
     <View style={styles.flex}>
       {/* The scroll view comes first: iOS's tap-the-tab-again scroll to top only looks down each first child. */}
-      <Animated.ScrollView
-        ref={scroller}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        onMomentumScrollEnd={(e) => {
-          const n = e.nativeEvent;
-          if (
-            onEndReached &&
-            n.contentOffset.y + n.layoutMeasurement.height >
-              n.contentSize.height - 800
-          )
-            onEndReached();
-        }}
-        onScrollEndDrag={(e) => {
-          const n = e.nativeEvent;
-          if (
-            onEndReached &&
-            n.contentOffset.y + n.layoutMeasurement.height >
-              n.contentSize.height - 800
-          )
-            onEndReached();
-        }}
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              tintColor={IOS ? "transparent" : "#fff"}
-              refreshing={!!refreshing || pulling}
-              onRefresh={pull}
-            />
-          ) : undefined
-        }
-        contentContainerStyle={{ paddingBottom: insets.bottom + bottomInset }}
-      >
-        {/* Absolutely placed at the top of the content, so it scrolls with the page. */}
-        {background}
-        <View style={{ height: insets.top + 8 }} />
-        {back && !desk ? (
-          <Pressable
-            hitSlop={12}
-            onPress={() => router.back()}
-            style={({ pressed }) => [
-              styles.back,
-              ANDROID && pressed && styles.backPressed,
-            ]}
-          >
-            <ChevronLeft size={20} weight={2.6} />
-          </Pressable>
-        ) : null}
-        {bare ? null : (
-          <View style={styles.titleRow}>
-            <Animated.Text style={[styles.h1, big]} numberOfLines={1}>
-              {title}
-            </Animated.Text>
-            {right}
-          </View>
-        )}
-        <ScrollOffset.Provider value={y}>{children}</ScrollOffset.Provider>
-      </Animated.ScrollView>
+      {rows ? (
+        <Animated.FlatList
+          ref={lister}
+          data={rows.data}
+          keyExtractor={rows.keyOf as (item: unknown) => string}
+          renderItem={({ item }) => rows.render(item as never)}
+          ListHeaderComponent={<View>{top}</View>}
+          ListFooterComponent={rows.footer}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          onEndReached={onEndReached}
+          onEndReachedThreshold={AHEAD_SCREENS}
+          onMomentumScrollEnd={atEnd}
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={7}
+          removeClippedSubviews={ANDROID}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          refreshControl={refresh}
+          contentContainerStyle={padding}
+        />
+      ) : (
+        <Animated.ScrollView
+          ref={scroller}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          onMomentumScrollEnd={atEnd}
+          onScrollEndDrag={atEnd}
+          refreshControl={refresh}
+          contentContainerStyle={padding}
+        >
+          {top}
+        </Animated.ScrollView>
+      )}
       {/* No bar: the page scrolls under the clock, with a fade to keep it readable. */}
       <LinearGradient
         pointerEvents="none"

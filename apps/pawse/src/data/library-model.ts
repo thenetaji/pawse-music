@@ -36,6 +36,8 @@ export type LocalPlaylist = {
   ytId?: string;
   /** Title and YouTube song ids as YouTube last had them, so only changes are sent. */
   ytSent?: { title: string; ids: string[]; at: number; count?: number };
+  /** Songs YouTube refused to add, left out so they don't hold back the rest. */
+  ytSkipped?: string[];
 };
 export type Play = { track: Track; at: number };
 export type CatColor = "orange" | "black" | "white" | "grey";

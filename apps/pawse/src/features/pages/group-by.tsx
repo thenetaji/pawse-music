@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { CheckGlyph, PlaylistGlyph } from "../../components/glyphs";
-import { PressScale } from "../../components/ui";
+import { Chip, PressScale } from "../../components/ui";
 import { GROUP_BYS, type GroupBy } from "../../data/library-model";
 import type { Section } from "../../data/sort-groups";
 import type { SortJob } from "../../data/sort-jobs";
@@ -10,9 +10,9 @@ import { display } from "../../lib/type";
 import { PlayGlyph } from "../now-playing/icons";
 
 const LABELS: Record<GroupBy, string> = {
-  mood: "Mood",
-  era: "Era",
-  language: "Language",
+  mood: "By mood",
+  era: "By era",
+  language: "By language",
 };
 
 export function GroupByBar({
@@ -33,38 +33,31 @@ export function GroupByBar({
   onResume: () => void;
 }) {
   const choices: [GroupBy | undefined, string][] = [
-    [undefined, "Off"],
+    [undefined, "All songs"],
     ...GROUP_BYS.map((g): [GroupBy, string] => [g, LABELS[g]]),
   ];
   return (
     <View style={styles.wrap}>
-      <View style={styles.row}>
-        <Text style={styles.caption}>Group by</Text>
-        <View style={styles.segments} accessibilityRole="tablist">
-          {choices.map(([id, label]) => {
-            const on = id === by;
-            return (
-              <Pressable
-                key={label}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => onChange(id)}
-                style={[styles.segment, on && { backgroundColor: accent }]}
-              >
-                <Text
-                  style={[styles.segmentText, on && { color: "#000" }]}
-                  numberOfLines={1}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.bleed}
+        contentContainerStyle={styles.chips}
+      >
+        {choices.map(([id, label]) => (
+          <Chip
+            key={label}
+            label={label}
+            on={id === by}
+            accent="#fff"
+            onPress={() => onChange(id)}
+          />
+        ))}
+      </ScrollView>
       {by ? (
         <Progress
           job={job}
+          accent={accent}
           incognito={incognito}
           onStop={onStop}
           onResume={onResume}
@@ -76,11 +69,13 @@ export function GroupByBar({
 
 function Progress({
   job,
+  accent,
   incognito,
   onStop,
   onResume,
 }: {
   job: SortJob | undefined;
+  accent: string;
   incognito: boolean;
   onStop: () => void;
   onResume: () => void;
@@ -93,21 +88,38 @@ function Progress({
       </Text>
     );
   const working = job.state !== "paused";
+  const at = job.state === "queued" ? 0 : job.done / Math.max(1, job.total);
   return (
     <View style={styles.progress}>
-      <View style={{ flexShrink: 1 }}>
-        <Text style={styles.note}>
-          {job.state === "queued"
-            ? "Waiting for another list to finish…"
-            : `${working ? "Sorting…" : "Paused at"} ${job.done} of ${job.total}`}
-        </Text>
-        {working ? (
-          <Text style={styles.hint}>You can leave; it keeps going.</Text>
-        ) : null}
+      <View style={styles.progressRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.note}>
+            {job.state === "queued"
+              ? "Waiting for another list to finish"
+              : `${working ? "Sorting" : "Paused"} · ${job.done} of ${job.total}`}
+          </Text>
+          <Text style={styles.hint}>
+            {working
+              ? "Goes on while you use Pawse or music plays."
+              : "Picks up where it stopped."}
+          </Text>
+        </View>
+        <PressScale
+          hitSlop={8}
+          onPress={working ? onStop : onResume}
+          style={styles.action}
+        >
+          <Text style={styles.actionText}>{working ? "Stop" : "Resume"}</Text>
+        </PressScale>
       </View>
-      <Pressable hitSlop={8} onPress={working ? onStop : onResume}>
-        <Text style={styles.action}>{working ? "Stop" : "Resume"}</Text>
-      </Pressable>
+      <View style={styles.track}>
+        <View
+          style={[
+            styles.fill,
+            { width: `${Math.round(at * 100)}%`, backgroundColor: accent },
+          ]}
+        />
+      </View>
     </View>
   );
 }
@@ -158,48 +170,36 @@ export function SectionHead({
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignSelf: "stretch", marginTop: 14 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  caption: {
-    color: "rgba(255,255,255,0.55)",
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  segments: {
-    flex: 1,
-    flexDirection: "row",
-    height: 34,
-    padding: 3,
-    borderRadius: 17,
-    backgroundColor: "rgba(255,255,255,0.1)",
-  },
-  segment: {
-    flex: 1,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segmentText: { color: "#fff", fontSize: 13, ...display("700") },
+  // Runs to the screen's edges, past the header's padding.
+  bleed: { marginHorizontal: -20 },
+  chips: { gap: 8, paddingHorizontal: 20 },
   progress: {
-    flexDirection: "row",
-    alignItems: "center",
+    marginTop: 12,
+    padding: 14,
+    gap: 12,
+    borderRadius: 18,
+    borderCurve: "continuous",
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  progressRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  note: { color: "#fff", fontSize: 14.5, fontWeight: "600" },
+  hint: { color: "rgba(255,255,255,0.6)", fontSize: 13, marginTop: 2 },
+  action: {
+    height: 34,
+    paddingHorizontal: 16,
+    borderRadius: 17,
     justifyContent: "center",
-    gap: 14,
-    marginTop: 10,
+    backgroundColor: "rgba(255,255,255,0.14)",
   },
-  note: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 13,
-    textAlign: "center",
-    marginTop: 2,
+  actionText: { color: "#fff", fontSize: 14, fontWeight: "600" },
+  track: {
+    height: 3,
+    borderRadius: 2,
+    overflow: "hidden",
+    backgroundColor: "rgba(255,255,255,0.16)",
   },
-  hint: {
-    color: "rgba(255,255,255,0.45)",
-    fontSize: 12,
-    textAlign: "center",
-    marginTop: 2,
-  },
-  action: { color: "#fff", fontSize: 14, ...display("700") },
+  fill: { height: 3, borderRadius: 2 },
+  wrap: { alignSelf: "stretch", marginTop: 14 },
   head: {
     flexDirection: "row",
     alignItems: "center",

@@ -77,33 +77,17 @@ export type RepeatMode = "off" | "all" | "one";
 
 export type QueueSource = {
   type:
-    | "album"
-    | "playlist"
-    | "artist"
-    | "radio"
-    | "search"
-    | "library"
-    | "other";
+    "album" | "playlist" | "artist" | "radio" | "search" | "library" | "other";
   id?: string;
   title?: string;
 };
 
 export type PlayerStatus =
-  | "idle"
-  | "loading"
-  | "playing"
-  | "paused"
-  | "buffering"
-  | "error";
+  "idle" | "loading" | "playing" | "paused" | "buffering" | "error";
 
 /** "finished": the current song played past 80% (fires once per play). */
 export type PlayerEventName =
-  | "trackChanged"
-  | "liked"
-  | "skipped"
-  | "paused"
-  | "seeked"
-  | "finished";
+  "trackChanged" | "liked" | "skipped" | "paused" | "seeked" | "finished";
 
 export interface PlayOptions {
   source?: QueueSource;
@@ -138,7 +122,8 @@ export interface Player {
   /** Plays the current song `plays` times in all (this play included), then moves on. */
   repeatTimes(plays: number): void;
   /** Minutes, 'endOfTrack', or null to cancel. */
-  setSleepTimer(value: number | "endOfTrack" | null): void;
+  /** Minutes, or the end of this song, or of the songs queued now (autoplay adds no more). */
+  setSleepTimer(value: number | "endOfTrack" | "endOfQueue" | null): void;
   setNormalize(on: boolean): void;
   /** Adds similar songs when this queue runs out, or stops there, whatever the setting says. */
   setAutoplay(on: boolean): void;

@@ -15,10 +15,12 @@ import {
   addToYouTubePlaylist,
   deleteYouTubePlaylist,
   playlistTracks,
+  uploadPlaylist,
 } from "../../data/account";
 import { download, downloadMany, isDownloaded } from "../../data/downloads";
 import { useLibrary } from "../../data/library";
 import type { PlaylistSort } from "../../data/library-model";
+import { logEvent } from "../../lib/diagnostics";
 import { haptic } from "../../lib/haptics";
 import { count } from "../../lib/plural";
 import { autoDownloadMode } from "../../lib/settings";
@@ -391,6 +393,17 @@ export function showPickedMore(ids: string[], onDone?: () => void) {
             showToast(`Downloading ${count(t.length, "song")}`);
           }),
       },
+      ...(local.length && useLibrary.getState().settings.cookies
+        ? [
+            {
+              label: "Upload to YouTube",
+              onPress: () => {
+                void sendToYouTube(local);
+                onDone?.();
+              },
+            },
+          ]
+        : []),
       ...(local.length
         ? [
             {
@@ -411,6 +424,47 @@ export function showPickedMore(ids: string[], onDone?: () => void) {
 }
 
 const isLocal = (id: string) => id.startsWith("local-");
+
+/** Sends Pawse playlists to the YouTube account now, one after another, and says what happened. */
+export async function sendToYouTube(ids: string[]) {
+  const titleOf = (id: string) =>
+    useLibrary.getState().playlists.find((p) => p.id === id)?.title ??
+    "Playlist";
+  showToast(
+    ids.length === 1
+      ? `Sending ${titleOf(ids[0])} to YouTube…`
+      : `Sending ${count(ids.length, "playlist")} to YouTube…`,
+  );
+  let left = 0;
+  for (const id of ids)
+    try {
+      left += (await uploadPlaylist(id)).left;
+    } catch (e) {
+      logEvent("playlist-upload-failed", `${id}: ${String(e)}`);
+      showToast(`${titleOf(id)} didn't reach YouTube. ${uploadError(e)}`, {
+        bad: true,
+        ms: 6000,
+      });
+      return;
+    }
+  haptic.success();
+  const what =
+    ids.length === 1
+      ? `${titleOf(ids[0])} is on YouTube`
+      : `${count(ids.length, "playlist")} are on YouTube`;
+  showToast(
+    left ? `${what}. ${count(left, "song")} couldn't be added there.` : what,
+  );
+}
+
+function uploadError(e: unknown): string {
+  const status = (e as { status?: number })?.status;
+  if (status === 401 || status === 403) return "Sign in to YouTube again.";
+  if (status === 429) return "YouTube asked to slow down. Try in an hour.";
+  if (/didn't take any|edit failed|didn't create/.test(String(e)))
+    return "YouTube refused the change.";
+  return "Check your connection and try again.";
+}
 
 async function tracksOf(ids: string[]): Promise<Track[]> {
   const lib = useLibrary.getState();

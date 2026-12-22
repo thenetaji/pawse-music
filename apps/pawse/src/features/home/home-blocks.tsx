@@ -8,9 +8,15 @@ import {
 } from "@pawse/music-core";
 import { player, usePlayerSelect } from "@pawse/player";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Dimensions,
+  PixelRatio,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
@@ -32,18 +38,24 @@ import {
   useFollowedChannels,
   useSeenUpload,
 } from "../../data/channels";
+import { useDataSaverActive } from "../../data/downloads";
 import { useLibrary } from "../../data/library";
 import { isPinned, togglePin } from "../../data/pins";
 import { isUnfinished, useWatched, type Watched } from "../../data/watched";
 import { useVideoFilter } from "../../lib/block";
 import { rightClick } from "../../lib/context-menu";
+import { useCover, videoThumbSources } from "../../lib/cover";
 import { forYou } from "../../lib/for-you";
 import { imageFade } from "../../lib/image-fade";
 import { go, push } from "../../lib/nav";
 import { autoplayOn } from "../../lib/settings";
 import { display } from "../../lib/type";
 import { useResource } from "../../lib/use-resource";
+import { MoreGlyph } from "../now-playing/icons";
 import { openWatch, useWatch } from "../watch/store";
+
+// The same red as the watched bar on every video card.
+export const WATCHED_RED = "#ff0033";
 
 // Same keys as the videos page, so both share one copy of each feed.
 export const useSubsFeed = (on: boolean) =>
@@ -80,7 +92,7 @@ export function ContinueCard({ accent }: { accent: string }) {
     <Animated.View entering={FadeInDown.duration(380)}>
       <SectionTitle title="Continue" />
       {showVideo ? (
-        <VideoHero w={video} accent={accent} />
+        <VideoHero w={video} />
       ) : (
         <SongHero track={song!.track} accent={accent} />
       )}
@@ -122,31 +134,47 @@ const resume = (w: Watched) =>
     channel: w.channel,
   });
 
-function VideoHero({ w, accent }: { w: Watched; accent: string }) {
+// The picture stays clear, as on YouTube: time left on it, the title and channel under it.
+function VideoHero({ w }: { w: Watched }) {
   const left = w.dur ? Math.max(1, Math.round((w.dur - w.pos) / 60)) : 0;
+  const menu = () => showVideoActions({ type: "video", ...w });
   return (
-    <PressScale onPress={() => resume(w)} style={styles.hero}>
-      <Pic thumbnails={w.thumbnails} style={StyleSheet.absoluteFill} />
-      <LinearGradient
-        colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.55)", "rgba(0,0,0,0.9)"]}
-        locations={[0.25, 0.6, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={styles.heroText}>
-        <Text style={styles.heroKicker}>
-          {left ? `${left} min left` : "Keep watching"}
-        </Text>
-        <Text style={styles.heroTitle} numberOfLines={2}>
-          {w.title}
-        </Text>
-        {w.channel?.name ? (
-          <Text style={styles.heroSub} numberOfLines={1}>
-            {w.channel.name}
+    <PressScale
+      onPress={() => resume(w)}
+      onLongPress={menu}
+      {...rightClick(menu)}
+      style={styles.watch}
+    >
+      <View style={styles.watchPic}>
+        <Pic
+          thumbnails={w.thumbnails}
+          width={640}
+          style={StyleSheet.absoluteFill}
+        />
+        {left ? (
+          <Text style={styles.left}>
+            {left >= 60
+              ? `${Math.floor(left / 60)} h ${left % 60} min left`
+              : `${left} min left`}
           </Text>
         ) : null}
+        <Progress w={w} accent={WATCHED_RED} />
       </View>
-      <PlayBadge accent={accent} />
-      <Progress w={w} accent={accent} />
+      <View style={styles.watchInfo}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.watchTitle} numberOfLines={2}>
+            {w.title}
+          </Text>
+          {w.channel?.name ? (
+            <Text style={styles.heroSub} numberOfLines={1}>
+              {w.channel.name}
+            </Text>
+          ) : null}
+        </View>
+        <PressScale hitSlop={10} onPress={menu} accessibilityLabel="More">
+          <MoreGlyph size={18} color="rgba(255,255,255,0.8)" />
+        </PressScale>
+      </View>
     </PressScale>
   );
 }
@@ -179,27 +207,39 @@ function SongHero({ track, accent }: { track: Track; accent: string }) {
   );
 }
 
-function Pic({
+export function Pic({
   thumbnails,
   style,
   blur,
+  width = 168,
 }: {
   thumbnails: Thumbnail[];
   style: object;
   blur?: boolean;
+  /** The widest it's drawn, in points. */
+  width?: number;
 }) {
+  const saver = useDataSaverActive();
+  const px = Math.round(
+    Math.min(width, Dimensions.get("window").width) * PixelRatio.get(),
+  );
+  const sources = blur
+    ? [bestThumbnail(thumbnails, 120)].filter((x) => x !== undefined)
+    : videoThumbSources(thumbnails, px, saver);
+  const pic = useCover(sources[0], sources);
   return (
     <Image
-      source={bestThumbnail(thumbnails, blur ? 120 : 720)}
+      source={pic.uri}
       style={style}
       contentFit="cover"
       blurRadius={blur ? 30 : undefined}
       transition={imageFade(200)}
+      onError={pic.next}
     />
   );
 }
 
-function Progress({ w, accent }: { w: Watched; accent: string }) {
+export function Progress({ w, accent }: { w: Watched; accent: string }) {
   if (!w.dur) return null;
   return (
     <View style={styles.track}>
@@ -514,7 +554,33 @@ const styles = StyleSheet.create({
     backgroundColor: "#111",
     justifyContent: "flex-end",
   },
-  heroText: { padding: 16, paddingRight: 72 },
+  watch: { marginHorizontal: 16, maxWidth: 640 },
+  watchPic: {
+    aspectRatio: 16 / 9,
+    borderRadius: 14,
+    overflow: "hidden",
+    backgroundColor: "#111",
+  },
+  left: {
+    position: "absolute",
+    right: 8,
+    bottom: 11,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 7,
+    overflow: "hidden",
+    color: "#fff",
+    fontSize: 12,
+    backgroundColor: "rgba(0,0,0,0.72)",
+    ...display("700"),
+  },
+  watchInfo: { flexDirection: "row", gap: 12, marginTop: 10 },
+  watchTitle: {
+    color: "#fff",
+    fontSize: 16.5,
+    lineHeight: 21,
+    ...display("700"),
+  },
   heroKicker: {
     color: "rgba(255,255,255,0.7)",
     fontSize: 12,

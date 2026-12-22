@@ -1,6 +1,5 @@
 import type { Href } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
-import AlarmClockIcon from "lucide-react-native/icons/alarm-clock";
 import ArchiveRestoreIcon from "lucide-react-native/icons/archive-restore";
 import CaptionsIcon from "lucide-react-native/icons/captions";
 import CatIcon from "lucide-react-native/icons/cat";
@@ -16,8 +15,6 @@ import { useScrobbleAccounts } from "../../data/scrobbler";
 import { push } from "../../lib/nav";
 import { count } from "../../lib/plural";
 import { autoDownloadMode } from "../../lib/settings";
-import { currentVersion } from "../../lib/updates";
-import { useAlarmSummary } from "../alarm/alarm-settings";
 
 export type GroupId =
   | "playback"
@@ -28,7 +25,6 @@ export type GroupId =
   | "backup"
   | "privacy"
   | "accounts"
-  | "alarm"
   | "experimental"
   | "about";
 
@@ -39,7 +35,7 @@ export type Group = {
   href: string;
 };
 
-// Alarm and Experimental open the pages that already existed; the rest live under /settings.
+// Experimental opens the page that already existed; the rest live under /settings.
 export const GROUPS: Group[] = [
   {
     id: "playback",
@@ -89,7 +85,6 @@ export const GROUPS: Group[] = [
     Icon: CircleUserRoundIcon,
     href: "/settings/accounts",
   },
-  { id: "alarm", title: "Alarm", Icon: AlarmClockIcon, href: "/alarm" },
   {
     id: "experimental",
     title: "Experimental",
@@ -100,7 +95,7 @@ export const GROUPS: Group[] = [
     id: "about",
     title: "About",
     Icon: InfoIcon,
-    href: "/settings/about",
+    href: "/about",
   },
 ];
 
@@ -113,13 +108,12 @@ export const openGroup = (id: GroupId) =>
 const QUALITY = { high: "High", saver: "Low" } as const;
 const SIZE = { s: "Small", m: "Medium", l: "Large" } as const;
 
-/** One line per group saying how it is set now; Alarm is absent where alarms can't ring. */
+/** One line per group saying how it is set now. */
 export function useSummaries(): Partial<Record<GroupId, string>> {
   const s = useLibrary((x) => x.settings) as Record<string, unknown>;
   const liked = useLibrary((x) => x.liked.length);
   const lastfm = useScrobbleAccounts((x) => x.lastfm);
   const listenbrainz = useScrobbleAccounts((x) => x.listenbrainz);
-  const alarm = useAlarmSummary();
   const get = <T,>(k: string, def: T): T => (s[k] as T | undefined) ?? def;
 
   const quality = get<string>("quality", "auto");
@@ -169,11 +163,9 @@ export function useSummaries(): Partial<Record<GroupId, string>> {
       : "Automatic backup off",
     privacy: privacy.length ? privacy.join(" · ") : "Incognito off",
     accounts: connected.length ? connected.join(" · ") : "Not signed in",
-    alarm: alarm ?? undefined,
     experimental:
       [ai && `${ai} on`, get<boolean>("catPeek", false) && "Island pet on"]
         .filter(Boolean)
         .join(" · ") || "All off",
-    about: `Version ${currentVersion()}`,
   };
 }

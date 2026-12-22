@@ -1,5 +1,5 @@
 import type { Lyrics } from "@pawse/music-core";
-import { player, usePlayerState } from "@pawse/player";
+import { player, usePlayerState, usePlayerStore } from "@pawse/player";
 import { useState } from "react";
 import {
   FlatList,
@@ -72,11 +72,12 @@ export function SidePanel({
 
 function UpNext() {
   const { queue, index, source } = usePlayerState();
+  const keys = usePlayerStore((s) => s.keys);
   const rest = queue.slice(index + 1);
   return (
     <FlatList
       data={rest}
-      keyExtractor={(t, i) => `${t.id}:${index + 1 + i}`}
+      keyExtractor={(_, i) => keys[index + 1 + i]}
       ListHeaderComponent={
         source?.title ? (
           <Text style={styles.from} numberOfLines={1}>

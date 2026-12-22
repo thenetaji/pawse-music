@@ -17,6 +17,7 @@ import { styles as rows } from "../components/settings-rows";
 import { RIPPLE } from "../components/ui";
 import { useLibrary } from "../data/library";
 import { useAccent } from "../features/now-playing/now-palette";
+import { AboutRows } from "../features/settings/about-rows";
 import {
   GROUPS,
   type Group,
@@ -33,7 +34,7 @@ import { useSetting } from "../lib/settings";
 import { display } from "../lib/type";
 import { useResource } from "../lib/use-resource";
 
-// Daily things first; Alarm, Experimental and About close the list.
+// Daily things first; Experimental closes the list, then the About rows.
 const MAIN: GroupId[] = [
   "playback",
   "lyrics",
@@ -54,7 +55,7 @@ export default function Settings() {
   // Experimental holds the island pet on every phone, and Apple Intelligence where it exists.
   const shown = (g: Group) =>
     (g.id !== "experimental" || hasAi || Platform.OS !== "web") &&
-    (g.id !== "alarm" || summaries.alarm !== undefined);
+    g.id !== "about";
   const searching = query.trim().length > 0;
   const hits = searching ? searchSettings(query, catName, hasAi) : [];
 
@@ -94,7 +95,12 @@ export default function Settings() {
             {hits.map((h) => (
               <Pressable
                 key={`${h.group}:${h.label}`}
-                onPress={() => openGroup(h.group)}
+                // The About rows are on this page, under the groups.
+                onPress={() =>
+                  h.group === "about" && h.label !== "About Pawse"
+                    ? setQuery("")
+                    : openGroup(h.group)
+                }
                 android_ripple={RIPPLE}
                 style={({ pressed }) => [
                   rows.row,
@@ -123,6 +129,7 @@ export default function Settings() {
             groups={GROUPS.filter((g) => !MAIN.includes(g.id) && shown(g))}
             summaries={summaries}
           />
+          <AboutRows />
         </>
       )}
     </ScrollView>

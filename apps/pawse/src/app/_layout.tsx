@@ -15,9 +15,9 @@ import { startJournalRecorder } from "../data/journal-recorder";
 import { useLibrary } from "../data/library";
 import { startScrobbler } from "../data/scrobbler";
 import { startSortKeeper } from "../data/sorted-playlists";
-import { startAlarm } from "../features/alarm/alarm";
 import { IslandPeek, startIslandPeeks } from "../features/cat/island-peek";
 import { startMochi } from "../features/cat/mochi";
+import { LaunchScreen } from "../features/launch/launch-screen";
 import { startAndroidPill } from "../features/island/android-pill";
 import { startIslandController } from "../features/island/island";
 import { MindfulCard } from "../features/mindful/mindful-card";
@@ -28,6 +28,8 @@ import { startNowPlayingGuard } from "../features/playback/now-playing-guard";
 import { startResumeController } from "../features/playback/resume-after-interruption";
 import { startShakeShuffle } from "../features/playback/shake-shuffle";
 import { startWatchKeepAwake } from "../features/watch/keep-awake";
+import { retireAlarm } from "../lib/retire-alarm";
+import { UprightInsets } from "../lib/upright";
 import { WatchHost } from "../features/watch/watch-host";
 import { maybeShowWhatsNew } from "../features/whats-new/whats-new";
 import { startSharingRatings } from "../lib/contribute";
@@ -68,7 +70,7 @@ export default function RootLayout() {
     const stopGuard = startNowPlayingGuard();
     const stopJournal = startJournalRecorder();
     const stopScrobbler = startScrobbler();
-    const stopAlarm = startAlarm();
+    void retireAlarm();
     const stopShared = startSharedSongs();
     const stopSiri = startSiri();
     // Nothing on the first screen waits for these, so they start once it has had the phone to itself.
@@ -112,7 +114,6 @@ export default function RootLayout() {
       stopGuard();
       stopJournal();
       stopScrobbler();
-      stopAlarm();
       stopShared();
       stopSiri();
       unsub();
@@ -127,79 +128,81 @@ export default function RootLayout() {
         />
         <NowPaletteSync />
         <View style={{ flex: 1 }}>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: "#000" },
-            }}
-          >
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="now-playing"
-              options={{ ...modal, gestureEnabled: true }}
-            />
-            <Stack.Screen name="queue" options={modal} />
-            {/* Links only: it hands the video to the watch overlay and steps aside. */}
-            <Stack.Screen
-              name="video/[id]"
-              options={{ presentation: "transparentModal", animation: "none" }}
-            />
-            <Stack.Screen name="settings" options={modal} />
-            <Stack.Screen name="settings/playback" options={modal} />
-            <Stack.Screen name="settings/lyrics" options={modal} />
-            <Stack.Screen name="settings/videos" options={modal} />
-            <Stack.Screen name="settings/look" options={modal} />
-            <Stack.Screen name="settings/library" options={modal} />
-            <Stack.Screen name="settings/backup" options={modal} />
-            <Stack.Screen name="settings/privacy" options={modal} />
-            <Stack.Screen name="settings/accounts" options={modal} />
-            <Stack.Screen name="settings/about" options={modal} />
-            <Stack.Screen name="about" options={modal} />
-            <Stack.Screen name="changelog" options={modal} />
-            <Stack.Screen name="equaliser" options={modal} />
-            <Stack.Screen name="blocked" options={modal} />
-            <Stack.Screen name="experimental" options={modal} />
-            <Stack.Screen name="edit-home" options={modal} />
-            <Stack.Screen name="focus" options={modal} />
-            <Stack.Screen name="mochi" options={modal} />
-            <Stack.Screen name="alarm" options={modal} />
-            {/* Android's alarm notification links here; it starts the music and steps aside. */}
-            <Stack.Screen
-              name="wake"
-              options={{ presentation: "transparentModal", animation: "none" }}
-            />
-            {/* The iOS share extension links here to bring Pawse forward. */}
-            <Stack.Screen
-              name="shared"
-              options={{ presentation: "transparentModal", animation: "none" }}
-            />
-            <Stack.Screen name="sign-in" options={modal} />
-            <Stack.Screen name="import" options={modal} />
-            <Stack.Screen name="downloads" options={modal} />
-            <Stack.Screen name="share-card" options={modal} />
-            <Stack.Screen
-              name="wrapped"
-              options={{
-                presentation: "fullScreenModal",
-                animation: "fade",
+          <UprightInsets>
+            <Stack
+              screenOptions={{
+                headerShown: false,
                 contentStyle: { backgroundColor: "#000" },
               }}
-            />
-            <Stack.Screen
-              name="onboarding"
-              options={{
-                presentation: "fullScreenModal",
-                gestureEnabled: false,
-                contentStyle: { backgroundColor: "#000" },
-              }}
-            />
-          </Stack>
+            >
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen
+                name="now-playing"
+                options={{ ...modal, gestureEnabled: true }}
+              />
+              <Stack.Screen name="queue" options={modal} />
+              {/* Links only: it hands the video to the watch overlay and steps aside. */}
+              <Stack.Screen
+                name="video/[id]"
+                options={{
+                  presentation: "transparentModal",
+                  animation: "none",
+                }}
+              />
+              <Stack.Screen name="settings" options={modal} />
+              <Stack.Screen name="settings/playback" options={modal} />
+              <Stack.Screen name="settings/lyrics" options={modal} />
+              <Stack.Screen name="settings/videos" options={modal} />
+              <Stack.Screen name="settings/look" options={modal} />
+              <Stack.Screen name="settings/library" options={modal} />
+              <Stack.Screen name="settings/backup" options={modal} />
+              <Stack.Screen name="settings/privacy" options={modal} />
+              <Stack.Screen name="settings/accounts" options={modal} />
+              <Stack.Screen name="about" options={modal} />
+              <Stack.Screen name="changelog" options={modal} />
+              <Stack.Screen name="equaliser" options={modal} />
+              <Stack.Screen name="blocked" options={modal} />
+              <Stack.Screen name="experimental" options={modal} />
+              <Stack.Screen name="edit-home" options={modal} />
+              <Stack.Screen name="focus" options={modal} />
+              <Stack.Screen name="mochi" options={modal} />
+              {/* The iOS share extension links here to bring Pawse forward. */}
+              <Stack.Screen
+                name="shared"
+                options={{
+                  presentation: "transparentModal",
+                  animation: "none",
+                }}
+              />
+              <Stack.Screen name="sign-in" options={modal} />
+              <Stack.Screen name="import" options={modal} />
+              <Stack.Screen name="downloads" options={modal} />
+              <Stack.Screen name="share-card" options={modal} />
+              <Stack.Screen
+                name="wrapped"
+                options={{
+                  presentation: "fullScreenModal",
+                  animation: "fade",
+                  contentStyle: { backgroundColor: "#000" },
+                }}
+              />
+              <Stack.Screen
+                name="onboarding"
+                options={{
+                  presentation: "fullScreenModal",
+                  gestureEnabled: false,
+                  contentStyle: { backgroundColor: "#000" },
+                }}
+              />
+            </Stack>
+          </UprightInsets>
           <WatchHost />
           <MindfulCard />
           <ActionSheetHost />
           <IslandPeek />
           <ToastHost />
           <YouTubeSandboxHost />
+          <LaunchScreen />
         </View>
       </SafeAreaProvider>
     </GestureHandlerRootView>

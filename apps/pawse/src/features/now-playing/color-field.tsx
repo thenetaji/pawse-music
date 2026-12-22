@@ -1,12 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useId, useState } from "react";
-import {
-  Image,
-  Platform,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, Platform, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -20,6 +14,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { lowEnd } from "../../lib/device-tier";
 import { MeshField } from "./mesh-field";
 import type { Palette } from "./palette";
+import { useAppWindow } from "../../lib/upright";
 
 // White radial falloff, tinted per pool; far cheaper to draw on Android than an SVG gradient.
 const BLOB = require("../../../assets/images/soft-blob.png");
@@ -79,7 +74,7 @@ function Pool({
   drift: (typeof DRIFT)[number];
   playing: boolean;
 }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useAppWindow();
   const size = width * 1.5;
   const t = useSharedValue(0);
   useEffect(() => {

@@ -454,6 +454,29 @@ test("end of this song moves with a song you pick, and stops when playback moves
   expect(usePlayerStore.getState().sleepAt).toBeUndefined();
 });
 
+test("end of the queue plays the queued songs, then stops after the last one", async () => {
+  await setupPlayer({ resolver: { resolve } });
+  await player.play(tracks("a", "b", "c"));
+  await flush();
+  player.setRepeat("all");
+  tp.sleepAfterMediaItemAtIndex.mockClear();
+  player.setSleepTimer("endOfQueue");
+  expect(usePlayerStore.getState().repeat).toBe("off");
+
+  const { keys } = usePlayerStore.getState();
+  const goOn = (i: number) =>
+    rntp.__emit("event.media-item-transition", {
+      item: { mediaId: keys[i] },
+      reason: "auto",
+    });
+  await goOn(1);
+  expect(usePlayerStore.getState().sleepAt).toBe("endOfQueue");
+  expect(tp.sleepAfterMediaItemAtIndex).not.toHaveBeenCalled();
+  await goOn(2);
+  expect(tp.sleepAfterMediaItemAtIndex).toHaveBeenLastCalledWith(2);
+  expect(usePlayerStore.getState().sleepAt).toBe("endOfTrack");
+});
+
 test("the sleep timer fades the volume itself, so the native timer only stops playback", async () => {
   await setupPlayer({ resolver: { resolve }, sleepFadeSec: () => 10 });
   await player.play(tracks("a"));

@@ -34,6 +34,8 @@ import PlusIcon from "lucide-react-native/icons/plus";
 import RadioIcon from "lucide-react-native/icons/radio";
 import HistoryIcon from "lucide-react-native/icons/rotate-ccw-clock";
 import RotateCwIcon from "lucide-react-native/icons/rotate-cw";
+import SearchIcon from "lucide-react-native/icons/search";
+import SettingsIcon from "lucide-react-native/icons/settings";
 import ShareIcon from "lucide-react-native/icons/share";
 import SlidersHorizontalIcon from "lucide-react-native/icons/sliders-horizontal";
 import ThumbsDownIcon from "lucide-react-native/icons/thumbs-down";
@@ -70,6 +72,8 @@ const makeFilled = (Icon: LucideIcon) =>
 export const ChevronLeft = make(ChevronLeftIcon);
 export const ChevronRight = make(ChevronRightIcon);
 export const PlusGlyph = make(PlusIcon);
+export const SearchGlyph = make(SearchIcon);
+export const GearGlyph = make(SettingsIcon);
 export const MinusGlyph = make(MinusIcon);
 export const CheckGlyph = make(CheckIcon);
 export const PencilGlyph = make(PencilIcon);

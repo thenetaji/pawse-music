@@ -640,3 +640,62 @@ test("heatOf reads YouTube's Most replayed graph and its labelled moments", () =
   expect(heat?.durationSec).toBeCloseTo(273, 0);
   expect(heatOf({})).toBeUndefined();
 });
+
+it("keeps every channel of a video made by several", () => {
+  const row = (id: string, name: string) => ({
+    listItemViewModel: {
+      title: { content: name },
+      leadingAccessory: {
+        avatarViewModel: {
+          image: {
+            sources: [{ url: `https://yt3/${id}.jpg`, width: 68, height: 68 }],
+          },
+        },
+      },
+      rendererContext: {
+        commandContext: {
+          onTap: { innertubeCommand: { browseEndpoint: { browseId: id } } },
+        },
+      },
+    },
+  });
+  const { items } = parseVideoFeed({
+    contents: [
+      videoRenderer("collab00000", {
+        ownerText: {
+          runs: [
+            {
+              text: "One and Two",
+              navigationEndpoint: {
+                showDialogCommand: {
+                  panelLoadingStrategy: {
+                    inlineContent: {
+                      dialogViewModel: {
+                        customContent: {
+                          listViewModel: {
+                            listItems: [
+                              row("UCone", "One"),
+                              row("UCtwo", "Two"),
+                            ],
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ],
+  });
+  expect(items[0]).toMatchObject({
+    channel: {
+      id: "UCone",
+      name: "One and Two",
+      avatar: [{ url: "https://yt3/UCone.jpg" }],
+      collaborators: [{ name: "One" }, { name: "Two" }],
+    },
+  });
+});

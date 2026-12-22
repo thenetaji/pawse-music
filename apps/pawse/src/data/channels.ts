@@ -57,12 +57,17 @@ export const useDroppedChannel = () => {
 
 /** Subscribed here, or on YouTube (`server`) and not dropped since. */
 export function useSubscribed(id: string | undefined, server?: boolean) {
-  return useChannels((s) =>
-    !id
-      ? false
-      : s.list.some((c) => c.id === id) || (!!server && !isDropped(s, id)),
-  );
+  return useChannels((s) => subscribedIn(s, id, server));
 }
+export const isSubscribed = (id: string, server?: boolean) =>
+  subscribedIn(useChannels.getState(), id, server);
+
+const subscribedIn = (
+  s: ReturnType<typeof useChannels.getState>,
+  id: string | undefined,
+  server?: boolean,
+) =>
+  !!id && (s.list.some((c) => c.id === id) || (!!server && !isDropped(s, id)));
 
 /** Subscribes on this phone, and on YouTube too when signed in; a refusal puts it back. */
 export function setSubscribed(ch: FollowedChannel, on: boolean) {

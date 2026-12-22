@@ -1,6 +1,10 @@
 // Cover sizes by place, and the sources to try for a big cover. YouTube Music covers (lh3.googleusercontent.com)
 // resize by a URL suffix; video stills (i.ytimg.com) have bigger, bar-free HD files that some videos lack.
-import { bestThumbnail, type Thumbnail } from "@pawse/music-core";
+import {
+  bestThumbnail,
+  type Thumbnail,
+  thumbnailForWidth,
+} from "@pawse/music-core";
 import { useState } from "react";
 
 /** Now playing, the full-screen cover, the share card and the lock screen. */
@@ -28,6 +32,21 @@ export function coverSources(
   if (saver) return [bestThumbnail(thumbnails, COVER_SAVER_PX) ?? original];
   if (YTIMG.test(original)) return artworkSources(original);
   return [...new Set([bestThumbnail(thumbnails, px) ?? original, original])];
+}
+
+/** A video picture for a `px`-wide box. YouTube's feeds stop at 720 px, so a wider box asks for the 1280 px file first. */
+export function videoThumbSources(
+  thumbnails: Thumbnail[],
+  px: number,
+  saver = false,
+): string[] {
+  const listed = thumbnailForWidth(thumbnails, px);
+  if (!listed) return [];
+  const id = YTIMG.exec(listed)?.[1];
+  const wide = thumbnails.some((t) => t.width >= px);
+  // A picture the uploader is testing (hq720_custom_…) has no bigger file of its own.
+  if (saver || wide || !id || listed.includes("_custom_")) return [listed];
+  return [`https://i.ytimg.com/vi/${id}/hq720.jpg`, listed];
 }
 
 /** The pixels a cover in a list or grid needs, in a few steps so rows share cached images. */

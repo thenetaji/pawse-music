@@ -1,9 +1,22 @@
-import { bestThumbnail, type Thumbnail, type Track } from "@pawse/music-core";
+import {
+  bestThumbnail,
+  type Thumbnail,
+  type Track,
+  type VideoItem,
+} from "@pawse/music-core";
+import { Image } from "expo-image";
 import { type PlayOptions, player, type QueueSource } from "@pawse/player";
 import { router } from "expo-router";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+} from "react";
 import {
   Alert,
+  PixelRatio,
   Platform,
   Pressable,
   RefreshControl,
@@ -42,13 +55,23 @@ import {
 import { useBottomSpace } from "../../components/page";
 import { showToast } from "../../components/toast";
 import { TrackRow } from "../../components/track-row";
+import { VideoRow } from "../../components/video-card";
 import { PressScale } from "../../components/ui";
-import { downloadMany, useAllDownloaded } from "../../data/downloads";
+import {
+  downloadMany,
+  useAllDownloaded,
+  useDataSaverActive,
+} from "../../data/downloads";
 import { type GroupBy, importPlaylist, useLibrary } from "../../data/library";
 import { useListSpot } from "../../data/list-spots";
 import { isPinned, togglePin } from "../../data/pins";
 import { flattenSections, type GroupRow } from "../../data/sort-groups";
-import { startSort, stopSort, useSortJobs } from "../../data/sort-jobs";
+import {
+  resumeSort,
+  startSort,
+  stopSort,
+  useSortJobs,
+} from "../../data/sort-jobs";
 import { savedSection, saveSection } from "../../data/sorted-playlists";
 import { setGroupBy, useGroupBy, useSections } from "../../data/sorting";
 import {
@@ -58,6 +81,7 @@ import {
   useViewOrder,
 } from "../../data/view-order";
 import { isUnfinished, useWatched } from "../../data/watched";
+import { useCover, videoThumbSources } from "../../lib/cover";
 import { haptic } from "../../lib/haptics";
 import { useRegion } from "../../lib/locale";
 import { type PlaylistActions, PRIVACY_CHOICES } from "../../lib/playlist-edit";
@@ -75,6 +99,7 @@ import {
   showMergeSheet,
   showPlaylistPicker,
   showSortSheet,
+  sendToYouTube,
 } from "../library/playlist-tools";
 import { MoreGlyph, PlayGlyph } from "../now-playing/icons";
 import { readable } from "../now-playing/now-palette";
@@ -82,6 +107,7 @@ import { useArtworkPalette } from "../now-playing/use-artwork-palette";
 import { openWatch } from "../watch/store";
 import { GroupByBar, SectionHead } from "./group-by";
 import { TopGlow } from "./top-glow";
+import { useAppWindow } from "../../lib/upright";
 
 // Below this a list has too few songs for three sections of three.
 const SORT_MIN = 8;
@@ -92,6 +118,8 @@ type Props = {
   meta?: string;
   thumbnails: Thumbnail[];
   tracks: Track[];
+  /** What YouTube says about each video (views, age, channel), for playlists of videos. */
+  videos?: Map<string, VideoItem>;
   source: QueueSource;
   numbered?: boolean;
   /** Covers stay, with the song's place in the list beside each one (Top 50). */
@@ -122,6 +150,7 @@ export function Collection({
   meta,
   thumbnails,
   tracks: listTracks,
+  videos,
   source,
   numbered,
   ranked,
@@ -216,8 +245,8 @@ export function Collection({
     source.type !== "album" &&
     tracks.length > 0 &&
     tracks.filter((t) => t.kind === "video").length * 2 > tracks.length;
-  const watch = (i: number) => {
-    const t = tracks[i];
+  const watch = (i: number, order = tracks) => {
+    const t = order[i];
     if (!t) return;
     const seed = (x: Track) => ({
       id: x.id,
@@ -229,8 +258,17 @@ export function Collection({
       },
     });
     openWatch(seed(t), undefined, {
-      list: { id: listId, title, items: tracks.map(seed) },
+      list: { id: listId, title, items: order.map(seed) },
     });
+  };
+  const watchShuffled = () => {
+    const order = [...tracks];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    haptic.light();
+    watch(0, order);
   };
   const start = (i: number) => (videoList ? watch(i) : play(i));
   // The row already gave its tap; a second buzz here made every song tap feel doubled.
@@ -277,6 +315,10 @@ export function Collection({
   const playlists = useLibrary((s) => s.playlists);
   // Playlists that follow this list keep themselves up to date; other pages can still save a section.
   const keep = listId === "liked" || !!editableId;
+  const signedIn = useLibrary((s) => !!s.settings.cookies);
+  const onYouTube = useLibrary(
+    (s) => !!editableId && !!s.playlists.find((p) => p.id === editableId)?.ytId,
+  );
   const linked = useLibrary((s) =>
     editableId
       ? s.playlists.find((p) => p.id === editableId)?.sortedFrom
@@ -322,6 +364,11 @@ export function Collection({
         },
       ],
     );
+  // A list left grouped goes on with what it still lacks when it's opened again.
+  const carryOn = useEffectEvent(() => resumeSort(listId, tracks, region));
+  useEffect(() => {
+    if (by) carryOn();
+  }, [by, listId]);
   const choose = (next: GroupBy | undefined) => {
     haptic.tick();
     setGroupBy(listId, next);
@@ -586,6 +633,19 @@ export function Collection({
                     },
                   ]
                 : []),
+              ...(signedIn
+                ? [
+                    {
+                      label: onYouTube
+                        ? "Sync with YouTube now"
+                        : "Upload to YouTube",
+                      icon: (c: string) => (
+                        <ArrowUp size={22} weight={1.8} color={c} />
+                      ),
+                      onPress: () => sendToYouTube([editableId]),
+                    },
+                  ]
+                : []),
               ...(sourceId
                 ? [
                     {
@@ -637,7 +697,7 @@ export function Collection({
         keyExtractor={(t, i) =>
           "group" in t
             ? `${t.group.id}:${t.track?.id ?? "head"}${i}`
-            : `${t.id}${i}`
+            : (t.setVideoId ?? `${t.id}${i}`)
         }
         onEndReached={onEndReached}
         onEndReachedThreshold={0.6}
@@ -667,7 +727,11 @@ export function Collection({
             />
             <View style={[styles.hero, { paddingTop: insets.top + 50 }]}>
               <Animated.View style={[styles.cover, coverStyle]}>
-                <Artwork thumbnails={thumbnails} size={236} radius={16} />
+                {videoList ? (
+                  <WideCover thumbnails={thumbnails} />
+                ) : (
+                  <Artwork thumbnails={thumbnails} size={236} radius={16} />
+                )}
               </Animated.View>
               {editing && rename ? (
                 <TextInput
@@ -713,35 +777,39 @@ export function Collection({
                   >
                     <PlayGlyph size={18} color="#000" />
                     <Text style={[styles.btnText, { color: "#000" }]}>
-                      {canResume ? "Resume" : videoList ? "Watch" : "Play"}
+                      {canResume ? "Resume" : videoList ? "Play all" : "Play"}
                     </Text>
                   </PressScale>
                   <PressScale
                     disabled={!tracks.length}
                     onPress={() =>
-                      play(Math.floor(Math.random() * tracks.length), true)
+                      videoList
+                        ? watchShuffled()
+                        : play(Math.floor(Math.random() * tracks.length), true)
                     }
                     style={styles.btn}
                   >
                     <ShuffleGlyph />
                     <Text style={styles.btnText}>Shuffle</Text>
                   </PressScale>
-                  <IconBtn
-                    label={smooth ? "Smooth shuffle off" : "Smooth shuffle"}
-                    onPress={() => {
-                      haptic.light();
-                      setSmoothShuffle(!smooth);
-                      explainSmooth(!smooth);
-                    }}
-                    onLongPress={() => {
-                      haptic.medium();
-                      explainSmooth(smooth);
-                    }}
-                  >
-                    <SmoothGlyph
-                      color={smooth ? readable(palette.accent) : "#fff"}
-                    />
-                  </IconBtn>
+                  {videoList ? null : (
+                    <IconBtn
+                      label={smooth ? "Smooth shuffle off" : "Smooth shuffle"}
+                      onPress={() => {
+                        haptic.light();
+                        setSmoothShuffle(!smooth);
+                        explainSmooth(!smooth);
+                      }}
+                      onLongPress={() => {
+                        haptic.medium();
+                        explainSmooth(smooth);
+                      }}
+                    >
+                      <SmoothGlyph
+                        color={smooth ? readable(palette.accent) : "#fff"}
+                      />
+                    </IconBtn>
+                  )}
                   {onSave ? (
                     <IconBtn
                       label="Save"
@@ -827,6 +895,15 @@ export function Collection({
               index={index}
               count={tracks.length}
               onMove={move}
+              onRemove={
+                onRemove && (() => onRemove([{ track: item, at: index }]))
+              }
+            />
+          ) : videoList ? (
+            <VideoRow
+              video={videoOf(item, videos)}
+              thumb={160}
+              onPress={() => watch(index)}
               onRemove={
                 onRemove && (() => onRemove([{ track: item, at: index }]))
               }
@@ -934,6 +1011,42 @@ export function Collection({
         </>
       )}
     </View>
+  );
+}
+
+/** A playlist entry as a video card's data; what YouTube says about it fills in views and age. */
+function videoOf(t: Track, known?: Map<string, VideoItem>): VideoItem {
+  const v = known?.get(t.id);
+  const by = t.artists[0];
+  return {
+    type: "video",
+    id: t.id,
+    title: t.title,
+    thumbnails: t.thumbnails,
+    durationSec: t.durationSec ?? v?.durationSec,
+    channel: v?.channel ?? (by && { id: by.id, name: by.name }),
+    viewsText: v?.viewsText,
+    publishedText: v?.publishedText,
+    watched: v?.watched,
+  };
+}
+
+function WideCover({ thumbnails }: { thumbnails: Thumbnail[] }) {
+  const { width } = useAppWindow();
+  const w = Math.min(width - 40, 560);
+  const sources = videoThumbSources(
+    thumbnails,
+    Math.round(w * PixelRatio.get()),
+    useDataSaverActive(),
+  );
+  const pic = useCover(sources[0], sources);
+  return (
+    <Image
+      source={pic.uri}
+      style={[styles.wide, { width: w }]}
+      contentFit="cover"
+      onError={pic.next}
+    />
   );
 }
 
@@ -1162,6 +1275,7 @@ function HeartOutline({ filled, color }: { filled: boolean; color: string }) {
 }
 
 const styles = StyleSheet.create({
+  wide: { aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: "#141418" },
   hero: { alignItems: "center", paddingHorizontal: 20, paddingBottom: 14 },
   cover: {
     shadowColor: "#000",

@@ -5,6 +5,7 @@ import type {
   ChannelSort,
   ChannelTab,
   ChannelTabPage,
+  Collaborator,
   CommentPage,
   FeedChip,
   Heat,
@@ -123,6 +124,50 @@ const firstKey = (v: unknown, key: string, depth = 14): string | undefined => {
   return undefined;
 };
 
+/** The channels of a video posted together, from the "Collaborators" list YouTube hangs on its byline or avatar. */
+function collaboratorsOf(root: unknown): Collaborator[] {
+  let found: Collaborator[] = [];
+  const walk = (n: unknown, depth: number) => {
+    if (found.length || !n || typeof n !== "object" || depth > 30) return;
+    const o = n as Node;
+    const rows = arr(
+      dig(o, "dialogViewModel", "customContent", "listViewModel", "listItems"),
+    );
+    const list = rows.flatMap((x): Collaborator[] => {
+      const row = obj(x?.listItemViewModel);
+      const id = firstKey(row, "browseId", 24);
+      const name = String(dig(row, "title", "content") ?? "").trim();
+      const avatar = thumbnails(row?.leadingAccessory);
+      return id?.startsWith("UC") && name
+        ? [{ id, name, ...(avatar.length ? { avatar } : {}) }]
+        : [];
+    });
+    if (list.length > 1) {
+      found = list;
+      return;
+    }
+    for (const v of Object.values(o)) walk(v, depth + 1);
+  };
+  walk(root, 0);
+  return found;
+}
+
+/** Adds the collaborators to a channel line, and the first one's page and picture where the line had none. */
+const withCollaborators = (
+  channel: VideoItem["channel"],
+  root: unknown,
+): VideoItem["channel"] => {
+  const list = collaboratorsOf(root);
+  const first = list[0];
+  if (!first) return channel;
+  return {
+    id: channel?.id ?? first.id,
+    name: channel?.name ?? list.map((c) => c.name).join(" and "),
+    avatar: channel?.avatar ?? first.avatar,
+    collaborators: list,
+  };
+};
+
 const channelOf = (
   rs: { text: string; navigationEndpoint?: Node }[],
   avatar?: Thumbnail[],
@@ -184,9 +229,12 @@ export function parseVideoRenderer(v: Node): VideoItem | undefined {
     type: "video",
     id,
     title,
-    channel: channelOf(
-      arr(dig(byline, "runs")).filter((r) => typeof r?.text === "string"),
-      avatar,
+    channel: withCollaborators(
+      channelOf(
+        arr(dig(byline, "runs")).filter((r) => typeof r?.text === "string"),
+        avatar,
+      ),
+      byline,
     ),
     durationSec:
       parseDuration(text(v.lengthText)) ?? parseDuration(status.text),
@@ -285,11 +333,14 @@ export function parseLockup(l: Node): VideoItem | undefined {
     title,
     ...(name
       ? {
-          channel: {
-            ...(channelId ? { id: channelId } : {}),
-            name,
-            ...(avatar.length ? { avatar } : {}),
-          },
+          channel: withCollaborators(
+            {
+              ...(channelId ? { id: channelId } : {}),
+              name,
+              ...(avatar.length ? { avatar } : {}),
+            },
+            meta.image,
+          ),
         }
       : {}),
     ...(durationSec !== undefined ? { durationSec } : {}),
@@ -911,7 +962,16 @@ export function parseVideoDetail(json: unknown, id: string): VideoDetail {
     type: "video",
     id,
     title: text(primary?.title) || (micro?.title as string | undefined) || "",
-    channel: channelOf(ownerRuns, avatar),
+    // A video posted together has no title or thumbnail here, only a joined line and the list of channels.
+    channel: withCollaborators(
+      channelOf(
+        ownerRuns.length
+          ? ownerRuns
+          : [{ text: String(dig(owner, "attributedTitle", "content") ?? "") }],
+        avatar,
+      ),
+      owner,
+    ),
     viewsText: shortCount(
       text(views?.shortViewCount) || text(views?.viewCount),
     ),

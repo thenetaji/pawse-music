@@ -160,9 +160,11 @@ export function PlayerMenu(p: PlayerMenuProps) {
   const sleepText =
     sleep === "end"
       ? "End of video"
-      : sleep
-        ? `At ${new Date(sleep).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
-        : "Off";
+      : sleep === "queue"
+        ? "End of queue"
+        : sleep
+          ? `At ${new Date(sleep).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+          : "Off";
 
   const pages: Record<MenuPage, { title: string; body: ReactNode }> = {
     main: {
@@ -391,6 +393,15 @@ export function PlayerMenu(p: PlayerMenuProps) {
             onPress={() => {
               useWatch.setState({ sleep: "end" });
               showToast("Pausing at the end of the video");
+              done();
+            }}
+          />
+          <Row
+            label="End of queue"
+            checked={sleep === "queue"}
+            onPress={() => {
+              useWatch.setState({ sleep: "queue" });
+              showToast("Pausing after the last video in the queue");
               done();
             }}
           />

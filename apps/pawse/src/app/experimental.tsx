@@ -1,104 +1,109 @@
-import { Platform } from "react-native";
+import { Platform, StyleSheet, Text } from "react-native";
 import { PawseIsland } from "../../modules/pawse-island-android";
-import { Foot, Link, Pick, Section, Toggle } from "../components/settings-rows";
+import { Link, Pick, Section, Toggle } from "../components/settings-rows";
 import { Screen } from "../components/ui";
 import { PEEK_PETS, peekCat } from "../features/cat/island-peek";
 import { useAiStatus } from "../lib/ai/model";
 import { useSetting } from "../lib/settings";
 
-const MODEL = "Apple Intelligence";
-
 export default function Experimental() {
   const videos = useSetting("videos", true);
   const status = useAiStatus();
   const peeks = useSetting("catPeek", false);
+  const onDevice = !!status && status !== "unavailable";
   return (
     <Screen title="Experimental" back bottomInset={60}>
+      <Text style={styles.intro}>
+        Features still being tested. They may change or be removed.
+      </Text>
       {Platform.OS !== "web" ? (
-        <>
-          <Section title="Island">
-            <Toggle
-              k="catPeek"
-              label="A cat peeks out of the island"
-              def={false}
-            />
-            {peeks ? (
-              <>
-                <Pick
-                  k="catPeekPet"
-                  label="Island pet"
-                  def="artwork"
-                  options={PEEK_PETS}
-                />
-                {Platform.OS === "android" ? (
-                  <Toggle
-                    k="androidPill"
-                    label="Around the camera outside Pawse"
-                    hint="While music plays, in other apps and on the home screen"
-                    def={false}
-                    onChange={(v) => {
-                      if (v && !PawseIsland.hasOverlayPermission())
-                        PawseIsland.requestOverlayPermission();
-                    }}
-                  />
-                ) : (
-                  <Toggle
-                    k="pawseIsland"
-                    label="In the Dynamic Island outside Pawse"
-                    hint="While music plays, next to the artwork"
-                    def={false}
-                  />
-                )}
-                <Link label="Show me" onPress={() => peekCat("like")} />
-              </>
-            ) : null}
-          </Section>
-          <Foot>
-            With a track selected and Pawse open, your pet stays on the island
-            through pauses and song skips. The artwork option tints the cat to
-            match the current cover; the mouse has its own round ears, whiskers,
-            and cheese reaction. Likes get a heart or cheese; occasional new
-            songs get a note. Phones without an island get a small black pill
-            for it. Outside Pawse, the pet moves into the island while music
-            plays.
-          </Foot>
-        </>
-      ) : null}
-      {status && status !== "unavailable" ? (
-        <>
-          {videos ? (
+        <Section title="Dynamic Island">
+          <Toggle
+            k="catPeek"
+            label="Pet on the island"
+            hint="Sits at the top of the screen while a song is selected."
+            def={false}
+          />
+          {peeks ? (
             <>
-              <Section title="Videos">
-                <Toggle k="aiSponsors" label="Spot sponsors" def={false} />
-              </Section>
-              <Foot>
-                Spot sponsors looks for sponsor reads on your phone when
-                SponsorBlock has none, and asks before it skips; it never skips
-                by itself.
-              </Foot>
+              <Pick
+                k="catPeekPet"
+                label="Pet"
+                def="artwork"
+                options={PEEK_PETS}
+              />
+              {Platform.OS === "android" ? (
+                <Toggle
+                  k="androidPill"
+                  label="Show outside Pawse"
+                  hint="Around the camera in other apps, while music plays."
+                  def={false}
+                  onChange={(v) => {
+                    if (v && !PawseIsland.hasOverlayPermission())
+                      PawseIsland.requestOverlayPermission();
+                  }}
+                />
+              ) : (
+                <Toggle
+                  k="pawseIsland"
+                  label="Show outside Pawse"
+                  hint="In the Dynamic Island next to the artwork, while music plays."
+                  def={false}
+                />
+              )}
+              <Link label="Preview" onPress={() => peekCat("like")} />
             </>
           ) : null}
-          <Section title="Music">
-            <Toggle k="aiDj" label="AI DJ" def={false} />
+        </Section>
+      ) : null}
+      {onDevice ? (
+        <>
+          <Section title="On-device">
+            {videos ? (
+              <Toggle
+                k="aiSponsors"
+                label="Find sponsor segments"
+                hint="For videos SponsorBlock doesn't cover. Asks before skipping."
+                def={false}
+              />
+            ) : null}
+            <Toggle
+              k="aiDj"
+              label="Describe a mix"
+              hint="Type what you want to hear, such as “rainy 90s Bollywood”."
+              def={false}
+            />
           </Section>
-          <Foot>
-            Describe a mix, like “rainy 90s Bollywood but upbeat”, and {MODEL}{" "}
-            on your phone turns it into a search for your mood mix.
-          </Foot>
-          {status !== "ready" ? (
-            <Foot>
-              {status === "downloadable"
-                ? `${MODEL} downloads once, the first time you use a feature. Spot sponsors waits until it has.`
-                : `${MODEL} is still getting ready. Spot sponsors starts when it is.`}
-            </Foot>
-          ) : null}
+          <Text style={styles.note}>
+            {status === "ready"
+              ? "Uses Apple Intelligence on this iPhone. Nothing is sent to a server."
+              : status === "downloadable"
+                ? "Apple Intelligence downloads once, the first time you use one of these."
+                : "Apple Intelligence is still getting ready on this iPhone."}
+          </Text>
         </>
       ) : status ? (
-        <Foot>
-          These need Apple Intelligence on an iPhone with iOS 26 or later. This
-          phone can’t run them.
-        </Foot>
+        <Text style={styles.note}>
+          More features here need an iPhone with Apple Intelligence.
+        </Text>
       ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  intro: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 15,
+    lineHeight: 21,
+    paddingHorizontal: 20,
+    marginTop: 4,
+  },
+  note: {
+    color: "rgba(255,255,255,0.5)",
+    fontSize: 13.5,
+    lineHeight: 19,
+    paddingHorizontal: 20,
+    marginTop: 10,
+  },
+});

@@ -15,12 +15,11 @@ import {
   Share,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from "react-native";
 
 import { ytv } from "../data/clients";
-import { downloadVideo } from "../data/downloads";
+import { downloadVideo, useDataSaverActive } from "../data/downloads";
 import { useLibrary } from "../data/library";
 import { isPinned, togglePin } from "../data/pins";
 import {
@@ -40,12 +39,13 @@ import {
 import { blockChannel, hideVideo } from "../lib/block";
 import { useBranding } from "../lib/community";
 import { rightClick } from "../lib/context-menu";
+import { useCover, videoThumbSources } from "../lib/cover";
 import { plainThumb, useFocus } from "../lib/focus";
 import { imageFade } from "../lib/image-fade";
 import { go } from "../lib/nav";
 import { display } from "../lib/type";
 import { videoColumns } from "../lib/video-columns";
-import { showSheet } from "./action-sheet";
+import { type SheetAction, showSheet } from "./action-sheet";
 import {
   BlockGlyph,
   ChannelGlyph,
@@ -61,8 +61,10 @@ import {
   ShareGlyph,
   TrashGlyph,
 } from "./glyphs";
+import { ChannelAvatar, openChannel, openChannels } from "./channel-avatar";
 import { showToast } from "./toast";
 import { PressScale } from "./ui";
+import { useAppWindow } from "../lib/upright";
 
 export const clock = (sec?: number) => {
   if (!sec) return "";
@@ -88,12 +90,6 @@ export const openVideo = (v: VideoItem) =>
     thumbnails: v.thumbnails,
     channel: v.channel,
   });
-/** A channel page opens under the video, so a full-screen video shrinks out of the way first. */
-export const openChannel = (id: string) => {
-  const w = useWatch.getState();
-  if (w.id && w.mode === "full") minimizeWatch();
-  go(`/channel/${id}`);
-};
 
 // Thumbnails are picked for the pixels a card covers; a full-width card is about the window's width.
 const toPx = (dp: number) => Math.round(dp * PixelRatio.get());
@@ -105,7 +101,7 @@ const tellYouTube = (token?: string) => {
 };
 
 /** The ⋯ menu on any video: the picture and title on top, then everything you can do with it. */
-export function showVideoActions(v: VideoItem) {
+export function showVideoActions(v: VideoItem, more: SheetAction[] = []) {
   const ch = v.channel;
   const id = ch?.id;
   const track = videoTrack(v);
@@ -221,10 +217,13 @@ export function showVideoActions(v: VideoItem) {
             {
               label: "Go to channel",
               icon: (c: string) => <ChannelGlyph size={22} color={c} />,
-              onPress: () => openChannel(id),
+              // Several channels open a list, which takes this sheet's place.
+              keepOpen: !!ch.collaborators,
+              onPress: () => openChannels(ch),
             },
           ]
         : []),
+      ...more,
       // YouTube's two: they hide it here, and signed in they tell YouTube too.
       {
         label: "Not interested",
@@ -266,15 +265,21 @@ function Thumb({
   bleed?: boolean;
 }) {
   const seen = useSeen(v.id, v.watched);
+  const saver = useDataSaverActive();
+  const pic = useCover(
+    v.id,
+    src ? [src] : videoThumbSources(v.thumbnails, toPx(width ?? WIDE), saver),
+  );
   return (
     <View
       style={[styles.thumb, width ? { width } : null, bleed && styles.bleed]}
     >
       <Image
-        source={src ?? thumbnailForWidth(v.thumbnails, toPx(width ?? WIDE))}
+        source={pic.uri}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         transition={imageFade(200)}
+        onError={pic.next}
       />
       {v.live ? (
         <Text style={[styles.badge, styles.live]}>LIVE</Text>
@@ -313,8 +318,6 @@ export const VideoCard = memo(function VideoCard({
   /** In a multi-column grid: rounded picture, no side padding. */
   tile?: boolean;
 }) {
-  const avatar =
-    video.channel?.avatar && bestThumbnail(video.channel.avatar, 88);
   const brand = useBranding(video.id);
   const focus = useFocus();
   const pic = focus.plainThumbs ? plainThumb(video.id) : brand?.thumbnail;
@@ -327,12 +330,9 @@ export const VideoCard = memo(function VideoCard({
     >
       <Thumb v={video} src={pic} bleed={!tile} />
       <View style={[styles.info, !tile && styles.infoPad]}>
-        {avatar && !hideChannel ? (
-          <PressScale
-            onPress={() => video.channel?.id && openChannel(video.channel.id)}
-            hitSlop={6}
-          >
-            <Image source={avatar} style={styles.avatar} />
+        {video.channel?.avatar && !hideChannel ? (
+          <PressScale onPress={() => openChannels(video.channel)} hitSlop={6}>
+            <ChannelAvatar channel={video.channel} size={36} />
           </PressScale>
         ) : null}
         <View style={{ flex: 1 }}>
@@ -374,7 +374,7 @@ export function VideoTiles({
   videos: VideoItem[];
   hideChannel?: boolean;
 }) {
-  const screen = useWindowDimensions().width;
+  const screen = useAppWindow().width;
   const [width, setWidth] = useState(0);
   const cols = videoColumns(width || screen);
   const rows: VideoItem[][] = [];
@@ -410,19 +410,33 @@ export const VideoRow = memo(function VideoRow({
   video,
   onPress,
   thumb = 150,
+  onRemove,
 }: {
   video: VideoItem;
   onPress?: () => void;
   thumb?: number;
+  /** In a playlist you can edit: offered in the row's menu. */
+  onRemove?: () => void;
 }) {
+  const menu = () =>
+    showVideoActions(
+      video,
+      onRemove && [
+        {
+          label: "Remove from playlist",
+          icon: (c: string) => <TrashGlyph size={22} color={c} />,
+          onPress: onRemove,
+        },
+      ],
+    );
   const brand = useBranding(video.id);
   const focus = useFocus();
   const pic = focus.plainThumbs ? plainThumb(video.id) : brand?.thumbnail;
   return (
     <PressScale
       onPress={onPress ?? (() => openVideo(video))}
-      onLongPress={() => showVideoActions(video)}
-      {...rightClick(() => showVideoActions(video))}
+      onLongPress={menu}
+      {...rightClick(menu)}
       style={styles.row}
     >
       <Thumb v={video} width={thumb} src={pic} />
@@ -440,6 +454,14 @@ export const VideoRow = memo(function VideoRow({
           </Text>
         </View>
       </View>
+      <PressScale
+        hitSlop={10}
+        onPress={menu}
+        style={styles.rowMore}
+        accessibilityLabel="More"
+      >
+        <MoreGlyph size={18} color="rgba(255,255,255,0.7)" />
+      </PressScale>
     </PressScale>
   );
 });
@@ -576,12 +598,7 @@ const styles = StyleSheet.create({
   info: { flexDirection: "row", gap: 12, marginTop: 11 },
   infoPad: { paddingLeft: 14, paddingRight: 6 },
   more: { paddingHorizontal: 6, paddingTop: 2 },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#222",
-  },
+  rowMore: { paddingTop: 1, marginRight: -6 },
   title: { color: "#fff", fontSize: 15.5, lineHeight: 20, ...display("700") },
   rowTitle: {
     color: "#fff",

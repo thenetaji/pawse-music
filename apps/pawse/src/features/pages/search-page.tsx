@@ -16,7 +16,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, {
@@ -78,6 +77,7 @@ import {
   SongRow,
   TopResult,
 } from "../search/search-rows";
+import { useAppWindow } from "../../lib/upright";
 
 type Tile = { title: string; params: string; color?: string };
 type Video = VideoSearchResults["items"][number];
@@ -614,7 +614,7 @@ function useYouTubeSearch(
 }
 
 function YouTubeRow({ item }: { item: Video }) {
-  const wide = useWindowDimensions().width >= 640;
+  const wide = useAppWindow().width >= 640;
   return item.type === "channel" ? (
     <ChannelRow channel={item} />
   ) : item.type === "playlist" ? (

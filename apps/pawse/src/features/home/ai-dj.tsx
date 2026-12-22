@@ -14,7 +14,7 @@ async function makeMix(request: string) {
       header: (
         <SheetNote
           title="Download Gemini Nano?"
-          body="The AI DJ runs on your phone. It downloads the model once, then works offline."
+          body="This runs on your phone. It downloads once, then works offline."
         />
       ),
       actions: [
@@ -31,7 +31,7 @@ async function makeMix(request: string) {
     return;
   }
   if (status !== "ready") {
-    showToast("The AI DJ isn’t ready yet", { bad: true });
+    showToast("Not ready yet. Try again in a few minutes.", { bad: true });
     return;
   }
   showToast("Making your mix", { ms: 10_000 });
@@ -45,7 +45,7 @@ async function makeMix(request: string) {
 export function startAiDj() {
   haptic.light();
   askText({
-    title: "AI DJ",
+    title: "Describe a mix",
     placeholder: EXAMPLE,
     confirm: "Make a mix",
     onSubmit: (text) => {
@@ -56,5 +56,7 @@ export function startAiDj() {
 
 export function AiDjChip({ accent }: { accent: string }) {
   const on = useAiFeature("aiDj");
-  return on ? <Chip label="AI DJ" accent={accent} onPress={startAiDj} /> : null;
+  return on ? (
+    <Chip label="Describe a mix" accent={accent} onPress={startAiDj} />
+  ) : null;
 }

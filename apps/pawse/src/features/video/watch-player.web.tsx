@@ -126,6 +126,7 @@ export function useWatchPlayer(
       },
       toggle: () => (video.paused ? play(video) : video.pause()),
       pause: () => video.pause(),
+      wants: () => !video.paused,
       setRate: (r: number) => setRate(video, r),
       time: () => video.currentTime,
     }),

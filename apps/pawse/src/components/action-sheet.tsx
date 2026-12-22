@@ -21,11 +21,17 @@ import Animated, {
   FadeOutDown,
   useAnimatedKeyboard,
   useAnimatedStyle,
+  useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 import { create } from "zustand";
-import { readable, useAccent } from "../features/now-playing/now-palette";
+import {
+  readable,
+  useAccent,
+  useNowPalette,
+} from "../features/now-playing/now-palette";
 import { display } from "../lib/type";
 import { CheckGlyph } from "./glyphs";
 import {
@@ -149,19 +155,141 @@ export function SheetNote({ title, body }: { title: string; body: string }) {
   );
 }
 
+const IOS = Platform.OS === "ios";
+const HAIR = StyleSheet.hairlineWidth;
 const RED = "#FF5A6A";
 const drawIcon = (icon: SheetIcon, color: string) =>
   typeof icon === "function" ? icon(color) : icon;
 
-// An opaque system-dark surface keeps text clear without a live blur or gradient layer.
-function SheetSurface({
-  style,
-  children,
+// Solid, not a live blur, so it opens at once; a little of the artwork's colour ties it to the page behind.
+const BASE = [28, 28, 30];
+const TINT = 0.3;
+function surfaceOf(color: string) {
+  const c = color.startsWith("#")
+    ? [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16))
+    : (color.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+  if (c.length < 3) return `rgb(${BASE.join(",")})`;
+  return `rgb(${BASE.map((b, i) => Math.round(b * (1 - TINT) + c[i] * TINT)).join(",")})`;
+}
+
+/** Rides above the keyboard. iPhone moves it in one native animation; reading the keyboard's place every frame lagged. */
+function useIosLift(on: boolean, inset: number) {
+  const up = useSharedValue(0);
+  useEffect(() => {
+    if (!on) return;
+    const move = (to: number, ms: number) =>
+      up.set(withTiming(to, { duration: ms || 250, easing: KEYBOARD }));
+    const show = Keyboard.addListener("keyboardWillShow", (e) =>
+      move(Math.max(0, e.endCoordinates.height - inset), e.duration),
+    );
+    const hide = Keyboard.addListener("keyboardWillHide", (e) =>
+      move(0, e.duration),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+      up.set(0);
+    };
+  }, [on, inset, up]);
+  return useAnimatedStyle(() => ({ transform: [{ translateY: -up.get() }] }));
+}
+function useFrameLift(on: boolean, inset: number) {
+  const keyboard = useAnimatedKeyboard();
+  return useAnimatedStyle(() => ({
+    transform: [
+      { translateY: on ? -Math.max(0, keyboard.height.value - inset) : 0 },
+    ],
+  }));
+}
+const KEYBOARD = Easing.bezier(0.38, 0.7, 0.125, 1);
+const useLift = Platform.OS === "ios" ? useIosLift : useFrameLift;
+
+/** Red choices get a card of their own under the rest, as iOS groups them. */
+function groupsOf(actions: SheetAction[]) {
+  const out: SheetAction[][] = [];
+  for (const a of actions) {
+    const last = out[out.length - 1];
+    if (last && !!last[0].destructive === !!a.destructive) last.push(a);
+    else out.push([a]);
+  }
+  return out;
+}
+
+const RIPPLE = { color: "rgba(255,255,255,0.12)" };
+
+/** One line of a card: icon or cover, label, and a tick on the current choice. */
+function ActionRow({
+  a,
+  first,
+  accent,
 }: {
-  style: object;
-  children: ReactNode;
+  a: SheetAction;
+  first: boolean;
+  accent: string;
 }) {
-  return <View style={[style, styles.surface]}>{children}</View>;
+  const color = a.destructive ? RED : "#fff";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: a.checked, disabled: a.disabled }}
+      disabled={a.disabled}
+      android_ripple={RIPPLE}
+      onPress={() => {
+        if (!a.keepOpen) hideSheet();
+        afterFrame(a.onPress);
+      }}
+      style={({ pressed }) => [
+        styles.row,
+        a.disabled && styles.dimmed,
+        pressed && IOS && styles.pressed,
+      ]}
+    >
+      {a.icon ? (
+        <View style={a.sub !== undefined ? styles.cover : styles.icon}>
+          {drawIcon(a.icon, color)}
+        </View>
+      ) : null}
+      {/* The separator starts after the icon, as in iOS lists. */}
+      <View style={[styles.rowBody, !first && styles.sep]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.label, { color }]} numberOfLines={1}>
+            {a.label}
+          </Text>
+          {a.sub ? (
+            <Text style={styles.rowSub} numberOfLines={a.icon ? 1 : 2}>
+              {a.sub}
+            </Text>
+          ) : null}
+        </View>
+        {a.checked ? (
+          <CheckGlyph size={20} color={accent} weight={2.8} />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** A yes or no under a question: a full button, not a line in a list. */
+function ActionButton({ a, accent }: { a: SheetAction; accent: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={a.disabled}
+      onPress={() => {
+        if (!a.keepOpen) hideSheet();
+        afterFrame(a.onPress);
+      }}
+      style={({ pressed }) => [
+        styles.button,
+        a.destructive ? styles.buttonRed : { backgroundColor: accent },
+        (pressed || a.disabled) && { opacity: 0.6 },
+      ]}
+    >
+      <Text style={[styles.buttonText, a.destructive && { color: RED }]}>
+        {a.label}
+      </Text>
+    </Pressable>
+  );
 }
 
 // Below this many rows the sheet draws in one go; a long list draws its rows a frame after the panel appears.
@@ -208,18 +336,10 @@ export function ActionSheetHost() {
   const { width, height } = useWindowDimensions();
   // The album's colour can be too dark to read on the dark sheet.
   const accent = readable(useAccent());
+  const surface = surfaceOf(useNowPalette((p) => p.palette.colors[0]));
   // Rides above the keyboard when the sheet asks for text.
   const textSheet = !!sheet?.text;
-  const keyboard = useAnimatedKeyboard();
-  const lift = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateY: textSheet
-          ? -Math.max(0, keyboard.height.value - insets.bottom)
-          : 0,
-      },
-    ],
-  }));
+  const lift = useLift(textSheet, insets.bottom);
   const pull = usePullToClose(hideSheet);
   const { reset } = pull;
   // A sheet that was pulled away leaves the host offset; the next one starts in place.
@@ -240,9 +360,13 @@ export function ActionSheetHost() {
   if (!sheet) return null;
   const deferred = sheet.actions.length >= DEFER_ROWS && rowsFor !== sheet;
   // Wide windows (desktop) get a centred panel instead of one stretched edge to edge.
-  const side = width > 700 ? (width - 440) / 2 : 10;
+  const side = width > 700 ? (width - 440) / 2 : 8;
   const quick = sheet.quick ?? [];
   const top = !!sheet.header || !!sheet.title || quick.length > 0;
+  const asks =
+    !!sheet.header &&
+    sheet.actions.length <= 2 &&
+    sheet.actions.every((a) => !a.icon && !a.sub && a.checked === undefined);
   // Leaves room for the header and tiles; longer lists scroll.
   const rowsMax = Math.min(
     520,
@@ -278,17 +402,12 @@ export function ActionSheetHost() {
                 style={[styles.stack, { paddingBottom: insets.bottom + 8 }]}
               >
                 <ScrollTopProvider value={pull.scrollY}>
-                  <SheetSurface style={styles.panel}>
+                  <View style={[styles.panel, { backgroundColor: surface }]}>
                     <View style={styles.handle}>
                       <GrabHandle />
                     </View>
                     {top ? (
-                      <View
-                        style={[
-                          styles.top,
-                          sheet.actions.length > 0 && styles.topSep,
-                        ]}
-                      >
+                      <View style={styles.top}>
                         {sheet.title ? (
                           <Text style={styles.title}>{sheet.title}</Text>
                         ) : null}
@@ -320,125 +439,28 @@ export function ActionSheetHost() {
                           }}
                         />
                       ) : null}
-                      {(deferred ? [] : sheet.actions).map((a, i) => {
-                        const color = a.destructive ? RED : "#fff";
-                        const press = () => {
-                          if (!a.keepOpen) hideSheet();
-                          afterFrame(a.onPress);
-                        };
-                        if (a.checked !== undefined)
-                          return (
-                            <Pressable
-                              key={a.label}
-                              accessibilityRole="button"
-                              accessibilityState={{
-                                selected: a.checked,
-                                disabled: a.disabled,
-                              }}
-                              disabled={a.disabled}
-                              onPress={press}
-                              style={({ pressed }) => [
-                                styles.choice,
-                                a.sub !== undefined && styles.tallChoice,
-                                i > 0 && styles.sep,
-                                a.disabled && styles.dimmed,
-                                pressed && styles.pressed,
-                              ]}
-                            >
-                              <View style={{ flex: 1 }}>
-                                <Text
-                                  style={[
-                                    styles.iconLabel,
-                                    a.checked && { color: accent },
-                                  ]}
-                                  numberOfLines={1}
-                                >
-                                  {a.label}
-                                </Text>
-                                {a.sub ? (
-                                  <Text
-                                    style={styles.iconSub}
-                                    numberOfLines={2}
-                                  >
-                                    {a.sub}
-                                  </Text>
-                                ) : null}
-                              </View>
-                              {a.checked ? (
-                                <CheckGlyph
-                                  size={20}
-                                  color={accent}
-                                  weight={2.6}
-                                />
-                              ) : null}
-                            </Pressable>
-                          );
-                        if (a.icon)
-                          return (
-                            <Pressable
-                              key={a.label}
-                              accessibilityRole="button"
-                              onPress={press}
-                              style={({ pressed }) => [
-                                styles.iconRow,
-                                a.sub !== undefined && styles.tallRow,
-                                pressed && styles.pressed,
-                              ]}
-                            >
-                              <View
-                                style={
-                                  a.sub !== undefined
-                                    ? styles.cover
-                                    : styles.icon
-                                }
-                              >
-                                {drawIcon(a.icon, color)}
-                              </View>
-                              {/* The separator starts after the icon, as in iOS lists. */}
-                              <View
-                                style={[styles.iconBody, i > 0 && styles.sep]}
-                              >
-                                <Text
-                                  style={[styles.iconLabel, { color }]}
-                                  numberOfLines={1}
-                                >
-                                  {a.label}
-                                </Text>
-                                {a.sub ? (
-                                  <Text
-                                    style={styles.iconSub}
-                                    numberOfLines={1}
-                                  >
-                                    {a.sub}
-                                  </Text>
-                                ) : null}
-                              </View>
-                            </Pressable>
-                          );
-                        return (
-                          <Pressable
-                            key={a.label}
-                            accessibilityRole="button"
-                            onPress={press}
-                            style={({ pressed }) => [
-                              styles.row,
-                              i > 0 && styles.sep,
-                              pressed && styles.pressed,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.label,
-                                a.destructive && styles.destructive,
-                              ]}
-                            >
-                              {a.label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
+                      {deferred ? null : asks ? (
+                        <View style={styles.buttons}>
+                          {sheet.actions.map((a) => (
+                            <ActionButton key={a.label} a={a} accent={accent} />
+                          ))}
+                        </View>
+                      ) : (
+                        groupsOf(sheet.actions).map((g) => (
+                          <View key={g[0].label} style={styles.card}>
+                            {g.map((a, i) => (
+                              <ActionRow
+                                key={a.label}
+                                a={a}
+                                first={i === 0}
+                                accent={accent}
+                              />
+                            ))}
+                          </View>
+                        ))
+                      )}
                     </SheetScrollView>
-                  </SheetSurface>
+                  </View>
                 </ScrollTopProvider>
               </Animated.View>
             </Animated.View>
@@ -449,114 +471,123 @@ export function ActionSheetHost() {
   );
 }
 
-const HAIR = StyleSheet.hairlineWidth;
 const styles = StyleSheet.create({
-  dim: { backgroundColor: "rgba(0,0,0,0.5)" },
-  wrap: { position: "absolute", left: 10, right: 10, bottom: 0 },
+  dim: { backgroundColor: "rgba(0,0,0,0.45)" },
+  wrap: { position: "absolute", bottom: 0 },
   stack: { gap: 8 },
-  handle: { paddingBottom: 6 },
+  handle: { paddingBottom: 4 },
   wrapWide: { bottom: 24 },
   noteTitle: {
     color: "#fff",
-    fontSize: 17,
-    textAlign: "center",
-    ...display("800"),
+    fontSize: 19,
+    letterSpacing: -0.3,
+    ...display("700"),
+  },
+  noteBody: {
+    color: "rgba(255,255,255,0.65)",
+    fontSize: 15,
+    lineHeight: 21,
+    marginTop: 5,
   },
   input: {
-    marginTop: 12,
-    height: 46,
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    marginTop: 14,
+    height: 50,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    paddingHorizontal: 16,
     color: "#fff",
     fontSize: 17,
     backgroundColor: "rgba(255,255,255,0.1)",
   },
-  noteBody: {
-    color: "rgba(255,255,255,0.65)",
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: "center",
-    marginTop: 6,
-  },
   // No Cancel button under it: a swipe down or a tap outside closes the sheet, as iOS and Android sheets do.
   panel: {
-    borderRadius: 28,
+    borderRadius: 36,
+    borderCurve: "continuous",
     overflow: "hidden",
+    paddingBottom: 12,
     borderWidth: HAIR,
-    borderColor: "rgba(255,255,255,0.14)",
+    borderColor: "rgba(255,255,255,0.16)",
   },
-  surface: { backgroundColor: "#1C1C1E" },
-  top: { paddingBottom: 12 },
-  topSep: {
-    borderBottomWidth: HAIR,
-    borderBottomColor: "rgba(255,255,255,0.1)",
-  },
-  header: { paddingHorizontal: 16, paddingTop: 16 },
+  top: { paddingBottom: 14 },
+  header: { paddingHorizontal: 20, paddingTop: 14 },
   title: {
-    color: "rgba(255,255,255,0.55)",
-    fontSize: 13,
-    textAlign: "center",
+    color: "#fff",
+    fontSize: 19,
+    letterSpacing: -0.3,
     paddingTop: 14,
+    paddingHorizontal: 20,
     ...display("700"),
   },
-  choice: {
-    height: 52,
+  card: {
+    marginHorizontal: 12,
+    marginBottom: 10,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    backgroundColor: "rgba(255,255,255,0.075)",
+  },
+  row: { minHeight: ROW_H, flexDirection: "row", alignItems: "stretch" },
+  rowBody: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 20,
+    gap: 10,
+    marginLeft: 16,
+    paddingRight: 16,
+    paddingVertical: 8,
   },
-  tallChoice: { height: undefined, minHeight: 52, paddingVertical: 8 },
+  icon: {
+    width: 24,
+    marginLeft: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cover: {
+    width: 42,
+    height: 42,
+    marginLeft: 12,
+    marginRight: -4,
+    marginVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  label: {
+    fontSize: IOS ? 17 : 16,
+    letterSpacing: IOS ? -0.3 : 0,
+    fontWeight: IOS ? "400" : "500",
+  },
+  rowSub: { color: "rgba(255,255,255,0.55)", fontSize: 13.5, marginTop: 2 },
+  sep: { borderTopWidth: HAIR, borderTopColor: "rgba(255,255,255,0.14)" },
+  pressed: { backgroundColor: "rgba(255,255,255,0.1)" },
   dimmed: { opacity: 0.4 },
+  buttons: { gap: 10, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 },
+  button: {
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buttonRed: { backgroundColor: "rgba(255,90,106,0.18)" },
+  buttonText: { color: "#000", fontSize: 17, ...display("700") },
   quick: {
     flexDirection: "row",
     gap: 8,
     paddingHorizontal: 12,
-    paddingTop: 14,
+    paddingTop: 16,
   },
   tile: {
     flex: 1,
-    height: 66,
-    borderRadius: 14,
+    height: 72,
+    borderRadius: 22,
+    borderCurve: "continuous",
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
     gap: 7,
     paddingHorizontal: 4,
-    backgroundColor: "#2C2C31",
+    backgroundColor: "rgba(255,255,255,0.09)",
   },
-  tilePressed: { backgroundColor: "#3A3A40" },
-  tileWash: { opacity: 0.16 },
-  tileLabel: { fontSize: 12, fontWeight: "600" },
-  row: { height: 54, alignItems: "center", justifyContent: "center" },
-  iconRow: { height: 52, flexDirection: "row", alignItems: "center" },
-  icon: { width: 22, height: 22, marginLeft: 18, marginRight: 16 },
-  tallRow: { height: 62 },
-  cover: {
-    width: 42,
-    height: 42,
-    marginLeft: 12,
-    marginRight: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconSub: {
-    color: "rgba(255,255,255,0.5)",
-    fontSize: 13,
-    marginTop: 2,
-    paddingRight: 16,
-  },
-  iconBody: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
-  iconLabel: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "600",
-    paddingRight: 16,
-  },
-  sep: {
-    borderTopWidth: HAIR,
-    borderTopColor: "rgba(255,255,255,0.1)",
-  },
-  pressed: { backgroundColor: "rgba(255,255,255,0.07)" },
-  label: { color: "#fff", fontSize: 17, fontWeight: "500" },
-  destructive: { color: RED },
+  tilePressed: { backgroundColor: "rgba(255,255,255,0.16)" },
+  tileWash: { opacity: 0.2 },
+  tileLabel: { fontSize: 12, fontWeight: "500" },
 });
