@@ -1,8 +1,7 @@
 import type LottieView from "lottie-react-native";
 import { useEffect, useMemo, useRef } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, {
-  cancelAnimation,
   Easing,
   FadeIn,
   FadeOut,
@@ -10,7 +9,6 @@ import Animated, {
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withTiming,
 } from "react-native-reanimated";
 
@@ -121,7 +119,7 @@ function Sleeper({ size, run, mix, settle }: LayerProps) {
 
 const danceFor = createDancePicker();
 
-// Energetic songs use the full dance; other moods keep a grounded listening pose.
+// The mood picks the dance, and every one plays as its artist made it. Sad songs get the quiet sad cat instead.
 function Dancer({
   size,
   run,
@@ -132,44 +130,18 @@ function Dancer({
   const ref = useRef<LottieView>(null);
   const vibe = useCurrentSongEmotion();
   const color = useSetting<CatColor>("catColor", "orange");
-  const lively = vibe === "hype";
+  const sad = vibe === "sad";
   const index = useMemo(() => danceFor(track, vibe), [track, vibe]);
   const dance = DANCES[index];
-  const danceScale = dance.scale ?? 1;
-  const sway = useSharedValue(0);
 
   useEffect(() => {
-    if (!run || lively || vibe === "sad") {
-      cancelAnimation(sway);
-      sway.set(0);
-      return;
-    }
-    sway.set(withRepeat(
-      withTiming(1, {
-        duration: vibe === "love" ? 1800 : 2800,
-        easing: Easing.inOut(Easing.sin),
-      }),
-      -1,
-      true,
-    ));
-    return () => cancelAnimation(sway);
-  }, [run, lively, vibe, sway]);
-
-  const swayStyle = useAnimatedStyle(() => ({
-    transform: [
-      { rotate: `${sway.get() * (vibe === "love" ? 3 : 1.5)}deg` },
-      { scale: danceScale },
-    ],
-  }));
-
-  useEffect(() => {
-    if (run && lively) {
+    if (run && !sad) {
       ref.current?.resume();
       return;
     }
     const id = setTimeout(() => ref.current?.pause(), FADE_MS);
     return () => clearTimeout(id);
-  }, [run, lively, index]);
+  }, [run, sad, index]);
 
   const style = useAnimatedStyle(() => {
     const m = mix.get();
@@ -180,29 +152,33 @@ function Dancer({
   return (
     <Animated.View style={[styles.layer, style]}>
       <Animated.View
-        key={vibe === "sad" ? "sad" : dance.id}
+        key={sad ? "sad" : dance.id}
         entering={FadeIn.duration(FADE_MS)}
         exiting={FadeOut.duration(FADE_MS)}
-        style={[styles.layer, { alignItems: "center", justifyContent: "flex-end" }]}
+        style={[
+          styles.layer,
+          { alignItems: "center", justifyContent: "flex-end" },
+        ]}
       >
-        {vibe === "sad" ? (
+        {sad ? (
           <Cat mood="sad" size={size * 0.75} color={color} active={run} />
         ) : (
-          <Animated.View
+          <View
             style={[
               styles.layer,
-              swayStyle,
-              { top: size * dance.lift, transformOrigin: "50% 100%" },
+              {
+                top: size * dance.lift,
+                transform: [{ scale: dance.scale ?? 1 }],
+              },
             ]}
           >
             <Lottie
               ref={ref}
               source={dance.load()}
               size={size}
-              autoPlay={run && lively}
-              progress={lively ? undefined : 0.25}
+              autoPlay={run}
             />
-          </Animated.View>
+          </View>
         )}
       </Animated.View>
     </Animated.View>

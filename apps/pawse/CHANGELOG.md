@@ -4,6 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+- **Fixed: the cat on the progress bar stood still for most songs.** It dances to every song again, with calmer dances for calm songs. Sad songs keep the quiet sad cat.
+
 ## [1.18.3] - 2026-12-23
 
 - **Fixed: pulling the video down could leave it hanging lower on the page,** smaller, after a trip to full screen.
