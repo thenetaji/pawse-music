@@ -14,8 +14,8 @@ export type Dance = {
   box?: [number, number, number, number];
   /** Drawn walking left; the bar moves right. */
   flip?: boolean;
-  /** What a pause shows: the sleeping cat unless set, the sleeping capybara, or the same picture held still. */
-  rest?: "capybara" | "still";
+  /** Who sleeps during a pause: the cat unless set. */
+  rest?: "capybara";
 };
 
 // How much of the square a cropped drawing may fill, matched to the older dances.
@@ -139,98 +139,82 @@ export const DANCES: Dance[] = [
     id: "corgi",
     load: () => require("../../../../assets/cats/dances/corgi.json"),
     box: [0.256, 0.263, 0.487, 0.425],
-    rest: "still",
     flip: true,
   },
   {
     id: "puppy",
     load: () => require("../../../../assets/cats/dances/puppy.json"),
     box: [0.081, 0.15, 0.819, 0.75],
-    rest: "still",
   },
   {
     id: "fox",
     load: () => require("../../../../assets/cats/dances/fox.json"),
     box: [0.044, 0.119, 0.819, 0.756],
-    rest: "still",
   },
   {
     id: "shiba",
     load: () => require("../../../../assets/cats/dances/shiba.json"),
     box: [0.056, 0.031, 0.8, 0.912],
-    rest: "still",
   },
   {
     id: "bunny",
     load: () => require("../../../../assets/cats/dances/bunny.json"),
     box: [0.281, 0.031, 0.475, 0.912],
-    rest: "still",
   },
   {
     id: "goose",
     load: () => require("../../../../assets/cats/dances/goose.json"),
     box: [0.069, 0, 0.863, 1],
-    rest: "still",
   },
   {
     id: "sloth",
     load: () => require("../../../../assets/cats/dances/sloth.json"),
     box: [0.188, 0.081, 0.619, 0.756],
-    rest: "still",
   },
   {
     id: "penguin",
     load: () => require("../../../../assets/cats/dances/penguin.json"),
     box: [0.181, 0.144, 0.644, 0.656],
-    rest: "still",
   },
   {
     id: "panda",
     load: () => require("../../../../assets/cats/dances/panda.json"),
     box: [0.319, 0.263, 0.35, 0.45],
-    rest: "still",
   },
   {
     id: "boombox",
     load: () => require("../../../../assets/cats/dances/boombox.json"),
     box: [0.131, 0.306, 0.8, 0.419],
-    rest: "still",
   },
   {
     id: "ufo",
     load: () => require("../../../../assets/cats/dances/ufo.json"),
     box: [0.006, 0.212, 0.988, 0.581],
-    rest: "still",
   },
   {
     id: "rocket",
     load: () => require("../../../../assets/cats/dances/rocket.json"),
     box: [0.244, 0.338, 0.569, 0.35],
-    rest: "still",
   },
   {
     id: "ghost",
     load: () => require("../../../../assets/cats/dances/ghost.json"),
     box: [0.188, 0.194, 0.631, 0.594],
-    rest: "still",
   },
   {
     id: "robot",
     load: () => require("../../../../assets/cats/dances/robot.json"),
     box: [0.231, 0.125, 0.537, 0.644],
-    rest: "still",
   },
   {
     id: "avocado",
     load: () => require("../../../../assets/cats/dances/avocado.json"),
     box: [0.163, 0.181, 0.644, 0.688],
-    rest: "still",
   },
   {
     id: "skateboard",
     load: () => require("../../../../assets/cats/dances/skateboard.json"),
     box: [0.131, 0.3, 0.738, 0.406],
-    rest: "still",
   },
   { id: "kitten" },
 ];

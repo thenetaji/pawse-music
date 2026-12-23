@@ -41,7 +41,7 @@ const SLEEPERS: Record<"cat" | "capybara", Dance> = {
 
 /**
  * Who is on the progress bar and Home: the song's mood picks, and each song brings another one. A pause crossfades to
- * a sleeper, or holds the picture still. Both stay loaded, so there is never an empty frame.
+ * a sleeper. Both stay loaded, so there is never an empty frame.
  */
 export function LottieCat({
   size,
@@ -60,11 +60,9 @@ export function LottieCat({
   const vibe = useCurrentSongEmotion();
   const index = useMemo(() => danceFor(track, vibe), [track, vibe]);
   const dance = DANCES[index];
-  const sleeper =
-    dance.rest === "still" ? undefined : SLEEPERS[dance.rest ?? "cat"];
-  const awake = playing || !sleeper;
+  const sleeper = SLEEPERS[dance.rest ?? "cat"];
   const run = visible && !calm;
-  const mix = useSharedValue(awake ? 1 : 0);
+  const mix = useSharedValue(playing ? 1 : 0);
   const intro = useSharedValue(0);
   const settle = calm ? 0 : SETTLE;
 
@@ -74,28 +72,26 @@ export function LottieCat({
 
   useEffect(() => {
     mix.set(
-      withTiming(awake ? 1 : 0, {
+      withTiming(playing ? 1 : 0, {
         duration: calm ? CALM_FADE_MS : FADE_MS,
         easing: Easing.inOut(Easing.quad),
       }),
     );
-  }, [awake, calm, mix]);
+  }, [playing, calm, mix]);
 
   const rootStyle = useAnimatedStyle(() => ({ opacity: intro.get() }));
 
   // Rebuilt when Reduce motion changes, so each starts from its first frame.
   return (
     <Animated.View style={[{ width: size, height: size }, rootStyle]}>
-      {sleeper ? (
-        <Sleeper
-          key={`${sleeper.id}:${calm ? "still" : "live"}`}
-          dance={sleeper}
-          size={size}
-          run={run && !playing}
-          mix={mix}
-          settle={settle}
-        />
-      ) : null}
+      <Sleeper
+        key={`${sleeper.id}:${calm ? "still" : "live"}`}
+        dance={sleeper}
+        size={size}
+        run={run && !playing}
+        mix={mix}
+        settle={settle}
+      />
       <Dancer
         key={calm ? "still" : "live"}
         dance={dance}
