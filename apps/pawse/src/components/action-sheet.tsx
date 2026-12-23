@@ -542,9 +542,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // At least a square cover; a video's picture is wider.
   cover: {
-    width: 42,
-    height: 42,
+    minWidth: 42,
+    minHeight: 42,
     marginLeft: 12,
     marginRight: -4,
     marginVertical: 10,
