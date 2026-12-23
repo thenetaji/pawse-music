@@ -227,8 +227,11 @@ export function nextDance(current: number, random = Math.random): number {
 
 // Which ones suit a song's mood. Sad and chill songs only get the calm ones, so nobody laughs through a heartbreak.
 const CALM = ["moon", "night", "mochi", "poses", "box"];
-const FOR_VIBE: Record<Vibe, string[]> = {
-  sad: ["moon", "night", "capy-cry"],
+/** "tears" is a song that is clearly sad, not just found in a sad playlist. */
+export type DanceMood = Vibe | "tears";
+const FOR_VIBE: Record<DanceMood, string[]> = {
+  tears: ["moon", "night", "capy-cry"],
+  sad: ["moon", "night"],
   vibe: [...CALM, "blink", "capy-soak", "shiba", "sloth", "ghost", "ufo"],
   love: ["mochi", "poses", "rainbow", "capy-love", "bunny", "lucky", "panda"],
   hype: [
@@ -274,13 +277,15 @@ export const QUIET_DANCES = ["moon", "night", "mochi", "poses"];
 
 /** A dance that fits the mood and isn't the one showing; any other dance when the mood has no second choice. */
 export function danceFor(
-  vibe: Vibe,
+  vibe: DanceMood,
   current: number,
   quiet = false,
   random = Math.random,
 ): number {
   const ids =
-    quiet && vibe !== "hype" && vibe !== "sad" ? QUIET_DANCES : FOR_VIBE[vibe];
+    quiet && vibe !== "hype" && vibe !== "sad" && vibe !== "tears"
+      ? QUIET_DANCES
+      : FOR_VIBE[vibe];
   const fits = DANCES.map((d, i) => (ids.includes(d.id) ? i : -1)).filter(
     (i) => i >= 0 && i !== current,
   );
@@ -312,7 +317,11 @@ export function placed(dance: Dance, size: number) {
 export function createDancePicker(random = Math.random) {
   const picks = new Map<string, number>();
   let last = -1;
-  return (track: string | undefined, vibe: Vibe, quiet = false): number => {
+  return (
+    track: string | undefined,
+    vibe: DanceMood,
+    quiet = false,
+  ): number => {
     const key = `${track ?? "idle"}:${vibe}:${quiet ? "quiet" : "day"}`;
     let index = picks.get(key);
     if (index === undefined) {

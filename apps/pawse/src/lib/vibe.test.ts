@@ -1,4 +1,4 @@
-import { songVibe } from "./vibe";
+import { clearlySad, songVibe } from "./vibe";
 
 const t = (title: string, album?: string) => ({
   id: "x",
@@ -46,4 +46,10 @@ describe("song-specific emotion evidence", () => {
     expect(songVibe(t("Song"), "Workout", { lists: ["sad"] })).toBe("sad");
     expect(songVibe(t("Song"), undefined, { lists: ["chill"] })).toBe("vibe");
   });
+});
+
+it("takes a sad playlist as a hint, not as a clearly sad song", () => {
+  expect(clearlySad(t("Song"), { lists: ["sad"] })).toBe(false);
+  expect(clearlySad(t("Song"), { tags: ["melancholic"] })).toBe(true);
+  expect(clearlySad(t("Someone Like You (Sad Version)"))).toBe(true);
 });

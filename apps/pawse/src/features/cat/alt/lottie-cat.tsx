@@ -14,7 +14,7 @@ import Animated, {
 
 import sleep from "../../../../assets/cats/sleep.json";
 import { Lottie } from "../../../components/lottie";
-import { useCurrentSongEmotion } from "../song-emotion";
+import { useCurrentSongEmotion, useTearful } from "../song-emotion";
 import { useCatCalm, useCatVisible } from "../use-cat-motion";
 import { createDancePicker, DANCES, type Dance, placed } from "./dances";
 
@@ -58,7 +58,9 @@ export function LottieCat({
   const visible = useCatVisible();
   const calm = useCatCalm();
   const vibe = useCurrentSongEmotion();
-  const index = useMemo(() => danceFor(track, vibe), [track, vibe]);
+  const tearful = useTearful();
+  const mood = vibe === "sad" && tearful ? "tears" : vibe;
+  const index = useMemo(() => danceFor(track, mood), [track, mood]);
   const dance = DANCES[index];
   const sleeper = SLEEPERS[dance.rest ?? "cat"];
   const run = visible && !calm;

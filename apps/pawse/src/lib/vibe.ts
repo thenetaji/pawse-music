@@ -34,8 +34,17 @@ const SOURCES: [Exclude<Vibe, "groove">, RegExp][] = [
   ["hype", /\b(workout|energi[sz]e|party|gym|pump|run(ning)?|hype)\b/i],
 ];
 
-const match = (text: string, cues = WORDS): Exclude<Vibe, "groove"> | undefined =>
+const match = (
+  text: string,
+  cues = WORDS,
+): Exclude<Vibe, "groove"> | undefined =>
   cues.find(([, pattern]) => pattern.test(text))?.[0];
+
+/** The song's own title or tags say it is sad; a sad playlist alone is only a hint. */
+export const clearlySad = (track?: Track, evidence: SongEvidence = {}) =>
+  !!track &&
+  (match(track.title) === "sad" ||
+    match((evidence.tags ?? []).join(" ")) === "sad");
 
 /** Song-specific cues beat the queue's mood; unknown songs keep a neutral fallback. */
 export function songVibe(
