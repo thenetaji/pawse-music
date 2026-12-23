@@ -2,7 +2,6 @@ import { bestThumbnail, type Track } from "@pawse/music-core";
 import type { Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Share, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { captureRef } from "react-native-view-shot";
 
@@ -12,7 +11,6 @@ import { allPlays } from "../../data/journal";
 import type { JournalPlay } from "../../data/journal-types";
 import { listeningStats, useLibrary } from "../../data/library";
 import { push } from "../../lib/nav";
-import { rowEnter } from "../../lib/row-enter";
 import { autoplayOn, useSetting } from "../../lib/settings";
 import { playTapped } from "../../lib/tap-play";
 import { display } from "../../lib/type";
@@ -195,41 +193,38 @@ export default function StatsPage() {
 
         {has ? <Text style={styles.section}>Top songs</Text> : null}
         {stats.topSongs.map((s, i) => (
-          <Animated.View
+          // No entrance animation: the order changes once the journal loads, and a row still moving in keeps its old place.
+          <PressScale
             key={s.track.id}
-            entering={rowEnter(FadeInDown.delay(i * 30))}
+            onPress={() => {
+              const list = stats.topSongs.filter((x) => x.playable);
+              const at = list.indexOf(s);
+              if (at < 0) return;
+              playTapped(
+                list.map((x) => x.track),
+                at,
+                {
+                  radio: autoplayOn(),
+                  source: { type: "library", title: "Your top songs" },
+                },
+              );
+            }}
+            scaleTo={0.98}
+            style={styles.row}
           >
-            <PressScale
-              onPress={() => {
-                const list = stats.topSongs.filter((x) => x.playable);
-                const at = list.indexOf(s);
-                if (at < 0) return;
-                playTapped(
-                  list.map((x) => x.track),
-                  at,
-                  {
-                    radio: autoplayOn(),
-                    source: { type: "library", title: "Your top songs" },
-                  },
-                );
-              }}
-              scaleTo={0.98}
-              style={styles.row}
-            >
-              <Text style={[styles.rank, i < 3 && { color: accent }]}>
-                {i + 1}
+            <Text style={[styles.rank, i < 3 && { color: accent }]}>
+              {i + 1}
+            </Text>
+            <Artwork thumbnails={s.track.thumbnails} size={48} radius={7} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.title} numberOfLines={1}>
+                {s.track.title}
               </Text>
-              <Artwork thumbnails={s.track.thumbnails} size={48} radius={7} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.title} numberOfLines={1}>
-                  {s.track.title}
-                </Text>
-                <Text style={styles.sub} numberOfLines={1}>
-                  {s.plays} plays · {Math.round(s.minutes)} min
-                </Text>
-              </View>
-            </PressScale>
-          </Animated.View>
+              <Text style={styles.sub} numberOfLines={1}>
+                {s.plays} plays · {Math.round(s.minutes)} min
+              </Text>
+            </View>
+          </PressScale>
         ))}
         {has ? <Text style={styles.section}>Top artists</Text> : null}
         {stats.topArtists.map((a, i) => (

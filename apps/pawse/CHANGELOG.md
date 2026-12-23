@@ -7,6 +7,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 - **Fixed: the cat on the progress bar stood still for most songs.** It dances to every song again, with calmer dances for calm songs.
 - **23 new characters on the progress bar:** more cats, a capybara that laughs, relaxes and, for clearly sad songs, cries, a corgi, a fox, a goose, a panda, a UFO, a boombox and more. Each song brings another one that fits its mood, Home shows the same one, and a sleeping cat takes over when you pause. The cat choice in Settings is gone; Mochi stays everywhere else.
 - **Fixed: the custom feed on Videos was empty.** Type what you want to watch, such as "space documentaries, lo-fi", and the feed fills with it and keeps going. Clear the box to go back to the one you made on YouTube.
+- **Fixed: Top songs in your stats could draw songs over each other** and leave gaps.
 - For you skips pages where you've watched everything, instead of looking empty.
 
 ## [1.18.3] - 2026-12-23
