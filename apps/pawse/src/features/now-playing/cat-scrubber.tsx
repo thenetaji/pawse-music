@@ -9,21 +9,18 @@ import Animated, {
 import { motionDefaults } from "../../lib/device-tier";
 import { haptic } from "../../lib/haptics";
 import { useSetting } from "../../lib/settings";
-import { AltCat } from "../cat/alt/alt-cat";
-import { useCatKind } from "../cat/alt/cat-kind";
-import { Cat, type CatColor, type CatMood } from "../cat/cat";
+import { LottieCat } from "../cat/alt/lottie-cat";
 import { BestPartChip } from "./best-chip";
 import { QualityChip } from "./quality-chip";
 
 const CAT = 50;
-// The other cats are drawn a little differently, so each gets the size that stands it on the wire.
-const ALT_SIZE = { lottie: 72, kitten: 58 } as const;
+// Drawn a little larger than its touch area, so it stands on the wire.
+const DRAWN = 72;
+const JUMP_MS = 1500;
 
 type Props = {
   position: number;
   duration: number;
-  mood: CatMood;
-  cups: [string, string];
   playing: boolean;
   trackId?: string;
   /** Where the song's most replayed part starts. */
@@ -47,13 +44,12 @@ function startPurr() {
   shared.purr = setInterval(haptic.soft, 140);
 }
 const stopPurr = () => clearInterval(shared.purr);
+
 // The progress line is a wire the cat sits on. Drag or tap the wire to seek; tap, double-tap or hold the cat to play.
 export function CatScrubber({
   best,
   position,
   duration,
-  mood,
-  cups,
   playing,
   trackId,
   onSeek,
@@ -61,11 +57,8 @@ export function CatScrubber({
 }: Props) {
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
-  const [react, setReact] = useState<CatMood | null>(null);
+  const [jump, setJump] = useState(false);
   const showCat = useSetting("catWire", motionDefaults.catWire);
-  const kind = useCatKind();
-  const color = useSetting<CatColor>("catColor", "orange");
-  const idle = useSetting<CatMood>("mochiIdle", "sleep");
   const lift = useSharedValue(0);
 
   const frac =
@@ -79,11 +72,6 @@ export function CatScrubber({
     width > 0 ? Math.min(1, Math.max(0, px / width)) * duration : 0;
   const nearCat = (px: number) =>
     showCat && Math.abs(px - (catLeft + CAT / 2)) < CAT * 0.75;
-
-  const flash = (m: CatMood, ms: number) => {
-    setReact(m);
-    setTimeout(() => setReact((r) => (r === m ? null : r)), ms);
-  };
 
   const pan = Gesture.Pan()
     .runOnJS(true)
@@ -112,7 +100,6 @@ export function CatScrubber({
     .onEnd((e) => {
       if (nearCat(e.x)) {
         haptic.light();
-        flash("meow", 900);
       } else {
         haptic.tick();
         onSeek(toSec(e.x));
@@ -126,7 +113,8 @@ export function CatScrubber({
     .onEnd((e) => {
       if (!nearCat(e.x)) return;
       haptic.success();
-      flash("happy", 1500);
+      setJump(true);
+      setTimeout(() => setJump(false), JUMP_MS);
       onLike();
     });
 
@@ -136,13 +124,9 @@ export function CatScrubber({
     .hitSlop({ top: 24, bottom: 16 })
     .onStart((e) => {
       if (!nearCat(e.x)) return;
-      setReact("purr");
       startPurr();
     })
-    .onFinalize(() => {
-      stopPurr();
-      setReact((r) => (r === "purr" ? null : r));
-    });
+    .onFinalize(stopPurr);
 
   const gesture = Gesture.Race(pan, Gesture.Exclusive(hold, doubleTap, tap));
   // Closing the player mid-hold must not leave the purr haptic running.
@@ -154,8 +138,6 @@ export function CatScrubber({
       { scale: 1 + lift.value * 0.18 },
     ],
   }));
-  const shownMood: CatMood =
-    drag !== null ? "curious" : (react ?? (mood === "sleep" ? idle : mood));
 
   return (
     <View>
@@ -181,25 +163,14 @@ export function CatScrubber({
               pointerEvents="none"
               style={[styles.cat, { left: catLeft }, catStyle]}
             >
-              {kind === "mochi" ? (
-                <Cat
-                  mood={shownMood}
-                  size={CAT}
-                  cups={cups}
-                  color={color}
-                  live
+              <View style={styles.drawn}>
+                <LottieCat
+                  size={DRAWN}
+                  playing={playing}
+                  track={trackId}
+                  jump={jump}
                 />
-              ) : (
-                <View style={styles.alt}>
-                  <AltCat
-                    kind={kind}
-                    size={ALT_SIZE[kind]}
-                    playing={playing}
-                    liked={shownMood === "happy"}
-                    track={trackId}
-                  />
-                </View>
-              )}
+              </View>
             </Animated.View>
           ) : (
             <View pointerEvents="none" style={[styles.knob, { left: x - 7 }]} />
@@ -246,7 +217,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FF1684",
   },
   cat: { position: "absolute", bottom: 1, width: CAT, height: CAT },
-  alt: {
+  drawn: {
     position: "absolute",
     top: 0,
     right: 0,

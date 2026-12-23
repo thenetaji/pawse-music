@@ -381,9 +381,9 @@ export class YouTubeVideo {
     return this.isSignedIn() ? { ...popular, standIn: true } : popular;
   }
 
-  /** One topic's popular videos this week, the signed-out stand-in for a chip; `home` loads its next page. */
-  async topic(q: string): Promise<VideoFeed> {
-    return this.topicsHome([{ q }]);
+  /** Popular videos this week on one topic, or several mixed; `home` loads the next page. */
+  async topic(q: string | string[]): Promise<VideoFeed> {
+    return this.topicsHome([q].flat().map((t) => ({ q: t })));
   }
 
   /** One popular-this-week search per topic, interleaved; YouTube serves signed-out visitors no home feed. */

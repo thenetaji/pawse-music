@@ -15,6 +15,8 @@ const PER_SEED = 8;
 // Each page also takes the newest uploads of a couple of followed channels.
 const CHANNELS_PER_PAGE = 2;
 const PER_CHANNEL_UPLOADS = 4;
+// Signed in, how many pages with nothing new to skip in a row.
+const EMPTY_PAGES = 3;
 const PAGE_CAP = 2;
 const FEED_CAP = 5;
 // Related videos join the seeds, so later pages reach beyond what you watched.
@@ -84,8 +86,16 @@ export async function forYou(continuation?: string): Promise<VideoFeed> {
   const watched = new Set(useWatched.getState().list.map((w) => w.id));
   // A token that isn't ours is YouTube's own, from a page saved earlier.
   if (ytv.isSignedIn() || (continuation && !continuation.startsWith(PREFIX))) {
-    const feed = await ytv.home(continuation);
-    const items = feed.items.filter((v) => !watched.has(v.id) && playable(v));
+    const fresh = (f: VideoFeed) =>
+      f.items.filter((v) => !watched.has(v.id) && playable(v));
+    let feed = await ytv.home(continuation);
+    const chips = feed.chips;
+    // A page of only watched videos would look like an empty feed, so go on to the next.
+    for (let i = 0; i < EMPTY_PAGES && !fresh(feed).length; i++) {
+      if (!feed.continuation) break;
+      feed = { ...(await ytv.home(feed.continuation)), chips };
+    }
+    const items = fresh(feed);
     if (continuation) return { ...feed, items };
     const ordered = keepRank(items, seenNow());
     remember(

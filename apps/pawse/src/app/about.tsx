@@ -23,7 +23,15 @@ const LICENSES = [
   ["Lyrics", "LRCLIB, Lyrics+, BetterLyrics, Unison, KuGou"],
   ["AutoEq headphone corrections, bs2b crossfeed", "MIT"],
   [
-    "Dancing cats: Alice, MereCalm, Vika Hysar, JuanMakes, Christine Somkunwar, Abdul Latif, Нуртилек Орозов, Julio, Denys Zavalii, Agung Setya Nugraha, Lucia Sepulveda, Mohammad Saiduzzaman Sayed, Miroslav",
+    "Dancing cats: Alice, MereCalm, Vika Hysar, JuanMakes, Christine Somkunwar, Abdul Latif, Нуртилек Орозов, Julio, Denys Zavalii, Agung Setya Nugraha, Lucia Sepulveda, Mohammad Saiduzzaman Sayed, Miroslav, KABIRI APPS, Lenora Sunflower, Bashir, Stefan Lamprecht, Aan Hamdani, wa.__.wa",
+    "Lottie Simple License",
+  ],
+  [
+    "Capybara: Илья. Corgi: XAV. Puppy: MA. Fox: Jignesh Gajjar. Shiba: Jodie. Bunny: Robin Rabby. Goose: James. Sloth: Ridwan Ridun. Penguin: Apps for kids. Panda: Nguyen",
+    "Lottie Simple License",
+  ],
+  [
+    "Boombox: Louisa. UFO: Manzar. Rocket: Eda. Ghost: Horsetech services. Robot: Oshie. Avocado: Chitta Shanmukha. Skateboard: Mak",
     "Lottie Simple License",
   ],
   ["Pixel kitten: Segel", "CC0"],

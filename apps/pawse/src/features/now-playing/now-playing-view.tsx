@@ -8,13 +8,12 @@ import {
   getProgress,
   type PlayerSnapshot,
   usePlayerSelect,
-  usePlayerStore,
   useProgress,
 } from "@pawse/player";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PixelRatio, Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -38,7 +37,6 @@ import { Marquee } from "../../components/marquee";
 import { GrabHandle } from "../../components/pull-to-close";
 import { useBusy } from "../../components/spinner";
 import { useDataSaverActive } from "../../data/downloads";
-import { useLibrary } from "../../data/library";
 import { levelsAvailable } from "../../lib/audio-fx";
 import {
   COVER_PX,
@@ -56,8 +54,6 @@ import { useSongArt } from "../../lib/song-art";
 import { useSongBest } from "../../lib/song-best";
 import { display } from "../../lib/type";
 import { useSettled } from "../../lib/use-settled";
-import { useSongEmotion } from "../cat/song-emotion";
-import type { CatMood } from "../cat/cat";
 import { WatchIcon } from "../shell/icons";
 import { SyncedVideo } from "../video/synced-video";
 import { AirPlay } from "./airplay";
@@ -399,9 +395,6 @@ export function NowPlayingView(p: NowPlayingProps) {
               <View style={{ width: side }}>
                 <Scrubber
                   track={p.track}
-                  liked={p.liked}
-                  sourceTitle={p.context?.title}
-                  cups={[palette.accent, palette.accentDeep]}
                   onSeek={p.onSeek}
                   onLike={() => !p.liked && like()}
                 />
@@ -729,9 +722,6 @@ export function NowPlayingView(p: NowPlayingProps) {
 
         <Scrubber
           track={p.track}
-          liked={p.liked}
-          sourceTitle={p.context?.title}
-          cups={[palette.accent, palette.accentDeep]}
           onSeek={p.onSeek}
           onLike={() => !p.liked && like()}
         />
@@ -827,30 +817,21 @@ export function NowPlayingView(p: NowPlayingProps) {
 // Status and progress are read here, so their frequent changes re-render only the wire and its cat.
 function Scrubber({
   track,
-  liked,
-  sourceTitle,
-  cups,
   onSeek,
   onLike,
 }: {
   track?: Track;
-  liked: boolean;
-  sourceTitle?: string;
-  cups: [string, string];
   onSeek: (sec: number) => void;
   onLike: () => void;
 }) {
   const status = usePlayerSelect((s) => s.status);
   const { position, duration } = useProgress();
-  const mood = useCatMood(status, liked, track, sourceTitle);
   const best = useSongBest(track);
   return (
     <CatScrubber
       best={best}
       position={position}
       duration={duration || track?.durationSec || 0}
-      mood={mood}
-      cups={cups}
       playing={status === "playing" || status === "buffering"}
       trackId={track?.id}
       onSeek={onSeek}
@@ -966,55 +947,6 @@ function Btn({
       <Animated.View style={style}>{children}</Animated.View>
     </Pressable>
   );
-}
-
-// Dance to the song's mood while playing, sleep when paused, yawn on resume, a hop on like, excited for a new artist.
-function useCatMood(
-  status: NowPlayingStatus,
-  liked: boolean,
-  track?: Track,
-  sourceTitle?: string,
-): CatMood {
-  const [flash, setFlash] = useState<CatMood | null>(null);
-  const emotion = useSongEmotion(track, sourceTitle);
-  const fading = usePlayerStore((s) => s.sleepFading);
-  const prev = useRef({ liked, id: track?.id, status });
-  // The flash timer outlives later dep changes (loading -> playing right after a skip would otherwise strand it).
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => {
-    const was = prev.current;
-    let next: CatMood | null = null;
-    if (liked && !was.liked && was.id === track?.id) next = "happy";
-    else if (track?.id !== was.id) {
-      const artist = track?.artists[0]?.name;
-      const known =
-        !!artist &&
-        useLibrary
-          .getState()
-          .history.slice(1)
-          .some((h) => h.track.artists[0]?.name === artist);
-      next = artist && !known ? "excited" : "curious";
-    } else if (status === "playing" && was.status === "paused") next = "yawn";
-    prev.current = { liked, id: track?.id, status };
-    if (!next) return;
-    setFlash(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(
-      () => setFlash(null),
-      next === "happy" || next === "excited"
-        ? 1600
-        : next === "yawn"
-          ? 1400
-          : 900,
-    );
-  }, [liked, track, status]);
-  if (fading) return "sleep";
-  if (status === "playing" && emotion === "sad") return "sad";
-  if (flash && !(flash === "excited" && emotion === "groove")) return flash;
-  if (status === "playing") return emotion === "groove" ? "listening" : emotion;
-  if (status === "paused" || status === "idle") return "sleep";
-  return "curious";
 }
 
 const styles = StyleSheet.create({

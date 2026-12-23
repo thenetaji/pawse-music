@@ -229,14 +229,8 @@ function index(cat: string): Entry[] {
     { group: "look", label: "Your cat", words: `name colour fur ${cat} mochi` },
     {
       group: "look",
-      label: "Cat on Now Playing",
-      words: "dancing kitten pixel lottie mochi cat",
-      when: native,
-    },
-    {
-      group: "look",
-      label: `${cat} on the progress bar`,
-      words: "cat mochi wire",
+      label: "Dancer on the progress bar",
+      words: "cat mochi wire dancing kitten capybara animal now playing",
     },
     {
       group: "look",

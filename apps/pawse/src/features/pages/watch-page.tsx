@@ -27,11 +27,13 @@ import {
 import { subscriptionsFeed } from "../../data/channels";
 import { useLibrary } from "../../data/library";
 import { useVideoFilter } from "../../lib/block";
+import { CUSTOM_FEED, customFeed, isCustomChip } from "../../lib/custom-feed";
 import { ytv } from "../../lib/engine";
 import { forYou } from "../../lib/for-you";
 import { useHomeSections } from "../../lib/home-sections";
 import { push } from "../../lib/nav";
 import { useSessionLost } from "../../lib/session-state";
+import { setSetting, useSetting } from "../../lib/settings";
 import { display } from "../../lib/type";
 import { useResource } from "../../lib/use-resource";
 import { videoColumns } from "../../lib/video-columns";
@@ -39,7 +41,7 @@ import { useHasSubs } from "../home/home-blocks";
 import { MindfulToday } from "../mindful/mindful-ui";
 import { useAccent } from "../now-playing/now-palette";
 
-/** Subscriptions, For you, or a topic chip by its title. */
+/** Subscriptions, For you, your custom feed, or a topic chip by its title. */
 type Feed = "home" | "subs" | (string & {});
 // Signed out, YouTube sends no chips; these stand in, each its popular videos this week.
 const TOPICS = [
@@ -86,12 +88,22 @@ export default function WatchPage({
   const forYouFeed = useResource<VideoFeed>("watch:home", () => forYou(), {
     keep: true,
   });
+  const sent = forYouFeed.data?.chips ?? [];
   const chips: FeedChip[] = account
-    ? (forYouFeed.data?.chips ?? [])
+    ? sent.filter((c) => !isCustomChip(c.title))
     : TOPICS.map((t) => ({ title: t, token: "" }));
+  const custom = feed === CUSTOM_FEED;
+  const customToken = account
+    ? sent.find((c) => isCustomChip(c.title))?.token
+    : undefined;
+  const ask = useSetting("customFeed", "");
   const chip = chips.find((c) => c.title === feed);
 
-  const key = query ? `watch:q:${query}` : `watch:${feed}`;
+  const key = query
+    ? `watch:q:${query}`
+    : custom
+      ? `watch:custom:${ask}`
+      : `watch:${feed}`;
   const first = useResource<Page>(
     key,
     () =>
@@ -101,9 +113,11 @@ export default function WatchPage({
           ? subscriptionsFeed()
           : feed === "home"
             ? forYou()
-            : chip?.token
-              ? ytv.home(chip.token)
-              : ytv.topic(feed),
+            : custom
+              ? customFeed(ask, customToken)
+              : chip?.token
+                ? ytv.home(chip.token)
+                : ytv.topic(feed),
     { keep: !query },
   );
   // Later pages belong to the first page they followed, so a refresh drops them.
@@ -113,14 +127,10 @@ export default function WatchPage({
   });
   const [busy, setBusy] = useState(false);
   const retryAt = useRef(0);
-  const extra =
-    more.key === key && more.base === first.data
-      ? more
-      : { key, items: [], continuation: undefined };
+  const paged = !!first.data && more.key === key && more.base === first.data;
+  const extra = paged ? more : { key, items: [], continuation: undefined };
   const items = [...(first.data?.items ?? []), ...extra.items];
-  const cont = extra.items.length
-    ? extra.continuation
-    : first.data?.continuation;
+  const cont = paged ? extra.continuation : first.data?.continuation;
   // Subscriptions, topics and searches page to the end; suggestions stop after one page.
   const endless = feed !== "home" || suggest || !!query;
 
@@ -134,7 +144,9 @@ export default function WatchPage({
         ? subscriptionsFeed(cont)
         : feed === "home"
           ? forYou(cont)
-          : ytv.home(cont);
+          : custom
+            ? customFeed(ask, customToken, cont)
+            : ytv.home(cont);
     next
       .then((r) =>
         setMore({
@@ -195,8 +207,8 @@ export default function WatchPage({
         render: renderFeedRow,
         footer: !first.data ? null : busy ? (
           <SkeletonShelves count={1} />
-        ) : !query && (!endless || !cont) ? (
-          <CaughtUp note="That's everything for now. No Shorts, no endless feed." />
+        ) : !query && unique.length && (!endless || !cont) ? (
+          <CaughtUp note="That's everything for now." />
         ) : null,
       }}
     >
@@ -252,6 +264,12 @@ export default function WatchPage({
             accent={accent}
             onPress={() => setFeed("home")}
           />
+          <Chip
+            label={CUSTOM_FEED}
+            on={custom}
+            accent={accent}
+            onPress={() => setFeed(CUSTOM_FEED)}
+          />
           {chips.map((c) => (
             <Chip
               key={c.title}
@@ -262,6 +280,9 @@ export default function WatchPage({
             />
           ))}
         </ScrollView>
+      ) : null}
+      {custom && !query ? (
+        <AskField key={ask} ask={ask} accent={accent} />
       ) : null}
       {query ? (
         <Text style={styles.note} numberOfLines={1}>
@@ -290,7 +311,13 @@ export default function WatchPage({
         unique.length ? null : (
           <CatState
             kind="empty"
-            message={query ? "No videos for that." : "Nothing new to watch."}
+            message={
+              query || (custom && ask)
+                ? "No videos for that."
+                : custom
+                  ? "Type what you want to watch, and this feed fills with it."
+                  : "Nothing new to watch."
+            }
           />
         )
       ) : first.error ? (
@@ -304,6 +331,70 @@ export default function WatchPage({
         <SkeletonShelves />
       )}
     </Screen>
+  );
+}
+
+const IDEAS = [
+  "Space documentaries",
+  "Live music sessions",
+  "Street food",
+  "Football highlights",
+  "Tech reviews",
+];
+
+/** What the custom feed is about; a comma mixes several topics. */
+function AskField({ ask, accent }: { ask: string; accent: string }) {
+  const [text, setText] = useState(ask);
+  const save = (v: string) => {
+    setSetting("customFeed", v.trim());
+    Keyboard.dismiss();
+  };
+  return (
+    <>
+      <View style={[styles.field, styles.ask]}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          onSubmitEditing={() => save(text)}
+          placeholder="Space documentaries, lo-fi, cooking"
+          placeholderTextColor="rgba(255,255,255,0.4)"
+          accessibilityLabel="What your custom feed shows"
+          returnKeyType="done"
+          selectionColor={accent}
+          style={styles.input}
+        />
+        {text ? (
+          <Pressable
+            hitSlop={10}
+            accessibilityLabel="Clear"
+            onPress={() => {
+              setText("");
+              save("");
+            }}
+            style={styles.clear}
+          >
+            <CloseGlyph size={10} weight={3.2} color="#000" />
+          </Pressable>
+        ) : null}
+      </View>
+      {ask ? null : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+        >
+          {IDEAS.map((t) => (
+            <Chip
+              key={t}
+              label={t}
+              on={false}
+              accent={accent}
+              onPress={() => save(t)}
+            />
+          ))}
+        </ScrollView>
+      )}
+    </>
   );
 }
 
@@ -373,6 +464,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: "rgba(255,255,255,0.1)",
   },
+  ask: { marginTop: 14 },
   input: { flex: 1, color: "#fff", fontSize: 16, height: 40 },
   clear: {
     width: 20,

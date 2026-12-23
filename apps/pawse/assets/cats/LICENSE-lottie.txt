@@ -12,6 +12,63 @@ Applies to dance.json and sleep.json in this folder:
               https://lottiefiles.com/free-animation/sleeping-cat-breathing-loop-dPo784b3lF
               Cropped to a square around the cat.
 
+Also under this licence, unchanged, in dances/:
+
+  hello.json       "Cat - Happy" by KABIRI APPS
+                   https://lottiefiles.com/animations/cat-happy-YqH2vg7oaw
+  blink.json       "Happy cat" by Lenora Sunflower
+                   https://lottiefiles.com/animations/happy-cat-IXceO6o1qT
+  tabby.json       "Cat Walk" by Bashir
+                   https://lottiefiles.com/animations/cat-walk-WOW5pB91yO
+  walker.json      "cat walking" by Stefan Lamprecht
+                   https://lottiefiles.com/animations/cat-walking-7Fw16fjIY8
+  lucky.json       "Maneki Neko" by aan hamdani
+                   https://lottiefiles.com/animations/maneki-neko-vHTwQDyxaC
+  roll.json        "rolling cat animation" by wa.__.wa
+                   https://lottiefiles.com/animations/rolling-cat-animation-RDG4RMCcjv
+  capy-laugh.json  "Capybara Crush — 12 Animated Stickers" by Илья
+                   https://lottiefiles.com/animations/capybara-crush-12-animated-stickers-hug-4-KuINvKi6mf
+  capy-love.json   "Capybara Crush — 12 Animated Stickers" by Илья
+                   https://lottiefiles.com/animations/capybara-crush-12-animated-stickers-kiss-3-dzeoCzrt35
+  capy-soak.json   "Capybara Crush — 12 Animated Stickers" by Илья
+                   https://lottiefiles.com/animations/capybara-crush-12-animated-stickers-in-love-7-NHxETIVdqJ
+  capy-cry.json    "Capybara Crush — 12 Animated Stickers" by Илья
+                   https://lottiefiles.com/animations/capybara-crush-12-animated-stickers-together-11-MNMXzXdi8N
+  capy-sleep.json  "Capybara Crush — 12 Animated Stickers" by Илья
+                   https://lottiefiles.com/animations/capybara-crush-12-animated-stickers-tears-12-OesjC0Cqk5
+  corgi.json       "Cute Doggie" by XAV
+                   https://lottiefiles.com/animations/cute-doggie-SqP9Oa2ylD
+  puppy.json       "dog" by MA
+                   https://lottiefiles.com/animations/dog-7Sg7PTVmBD
+  fox.json         "Happy FOX" by jignesh gajjar
+                   https://lottiefiles.com/animations/happy-fox-Ta961jz30m
+  shiba.json       "Shiba Coffee-relax" by Jodie
+                   https://lottiefiles.com/animations/shiba-coffee-relax-B45AGLHZjl
+  bunny.json       "rabbit happy" by Robin Rabby
+                   https://lottiefiles.com/animations/rabbit-happy-eCvLjLf2fI
+  goose.json       "Goose Walking" by James
+                   https://lottiefiles.com/animations/goose-walking-hnaIWKrFhb
+  sloth.json       "Sloth doing meditation" by Ridwan Ridun
+                   https://lottiefiles.com/animations/sloth-doing-meditation-VwgVfhsoRF
+  penguin.json     "Penguin" by Apps for kids
+                   https://lottiefiles.com/animations/penguin-suoTc6cgYl
+  panda.json       "panda" by Nguyen
+                   https://lottiefiles.com/animations/panda-GGolTEYlHH
+  boombox.json     "Boombox animation" by Louisa
+                   https://lottiefiles.com/animations/boombox-animation-iMfCXvSTAi
+  ufo.json         "ufo" by Manzar
+                   https://lottiefiles.com/animations/ufo-P5W5tTVQsN
+  rocket.json      "rocket" by Eda
+                   https://lottiefiles.com/animations/edi-a7Dg7YWAX9
+  ghost.json       "ghost" by Horsetech services
+                   https://lottiefiles.com/animations/ghost-v3-Y43G8vD4QX
+  robot.json       "robot alt happy" by Oshie
+                   https://lottiefiles.com/animations/robot-alt-happy-g7vsb3xpm1
+  avocado.json     "Avocado Fruit Exercise Animation" by chitta shanmukha
+                   https://lottiefiles.com/animations/avocado-fruit-exercise-animation-bKOA7FLp9h
+  skateboard.json  "skateboard" by Mak
+                   https://lottiefiles.com/animations/skateboard-7tVzPaIPRj
+
 These changes make the files derivative works, which the licence below says
 must be distributed under the same terms. kitten.png is a different work (see
 LICENSE-kitten.txt) and is not covered by this licence.

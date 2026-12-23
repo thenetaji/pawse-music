@@ -12,6 +12,6 @@ export function GestureCat({
   flip?: boolean;
 }) {
   const d = DANCES.find((x) => x.id === dance);
-  if (!d) return null;
+  if (!d?.load) return null;
   return <Lottie source={d.load()} size={size} flip={flip} autoPlay />;
 }

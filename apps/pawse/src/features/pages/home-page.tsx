@@ -46,10 +46,7 @@ import { display } from "../../lib/type";
 import { refreshResources, useResource } from "../../lib/use-resource";
 import { videoColumns } from "../../lib/video-columns";
 import { wrappedYear } from "../../lib/wrapped";
-import { useCatKind } from "../cat/alt/cat-kind";
 import { LottieCat } from "../cat/alt/lottie-cat";
-import { Cat, type CatColor } from "../cat/cat";
-import { useCurrentSongEmotion } from "../cat/song-emotion";
 import { ContinueCard, VideoShelf, YourPeople } from "../home/home-blocks";
 import { MoodChips } from "../home/mood-chips";
 import { Pinned } from "../home/pinned";
@@ -622,25 +619,13 @@ function Mixes() {
 }
 const MIX = ["#FF5A7A", "#8B7CFF", "#2ED3A2", "#FF9F43", "#38B6FF", "#F5D547"];
 
-// The dancing cat follows the player: the song's dance while music plays, asleep otherwise.
+// The same one as on Now Playing's progress bar.
 function HomeCat() {
-  const color = useSetting<CatColor>("catColor", "orange");
-  const kind = useCatKind();
   const playing = usePlayerSelect(
     (s) => s.status === "playing" || s.status === "buffering",
   );
   const track = usePlayerSelect((s) => s.current?.id);
-  const emotion = useCurrentSongEmotion();
-  if (kind === "lottie")
-    return <LottieCat size={40} playing={playing} track={track} />;
-  return (
-    <Cat
-      mood={!playing ? "sleep" : emotion === "groove" ? "listening" : emotion}
-      size={40}
-      color={color}
-      beatMs={900}
-    />
-  );
+  return <LottieCat size={40} playing={playing} track={track} />;
 }
 
 function CatLine() {

@@ -20,11 +20,6 @@ import {
   Toggle,
 } from "../../components/settings-rows";
 import { PressScale, Screen } from "../../components/ui";
-import {
-  CAT_KINDS,
-  DEFAULT_CAT_KIND,
-  useCatKind,
-} from "../../features/cat/alt/cat-kind";
 import { Cat, type CatColor } from "../../features/cat/cat";
 import { IslandStylePicker } from "../../features/island/island-style-picker";
 import { useAccent } from "../../features/now-playing/now-palette";
@@ -60,8 +55,6 @@ export default function LookSettings() {
   const accent = useAccent();
   const catName = useSetting("catName", "Mochi");
   const catColor = useSetting<CatColor>("catColor", "orange");
-  const kind = useCatKind();
-  const who = kind === "mochi" ? catName : "The cat";
   const pawseIsland = useSetting("pawseIsland", false);
   const androidPill = useSetting("androidPill", false);
 
@@ -128,19 +121,11 @@ export default function LookSettings() {
       </Section>
 
       <Section title="Cat">
-        {CAT_KINDS.length > 1 ? (
-          <Pick
-            k="catKind"
-            label="Cat on Now Playing"
-            hint="Mochi's wardrobe and streaks stay with Mochi"
-            def={DEFAULT_CAT_KIND}
-            options={CAT_KINDS}
-          />
-        ) : null}
         <Toggle
           k="catWire"
-          label={`${who} on the progress bar`}
-          tip={`${who} now rides the progress bar in Now Playing`}
+          label="Dancer on the progress bar"
+          hint="Cats, animals and more, picked to fit each song"
+          tip="A dancer now rides the progress bar in Now Playing"
           def={motionDefaults.catWire}
         />
         <Toggle
@@ -150,12 +135,7 @@ export default function LookSettings() {
           tip="Pawse now shows in the Dynamic Island while music plays"
           def={false}
         />
-        {kind === "mochi" ? (
-          <Link
-            label={`${catName}'s wardrobe`}
-            onPress={() => push("/mochi")}
-          />
-        ) : null}
+        <Link label={`${catName}'s wardrobe`} onPress={() => push("/mochi")} />
       </Section>
       {Platform.OS === "ios" && pawseIsland ? (
         <Section title="Dynamic Island">

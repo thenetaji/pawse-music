@@ -1,5 +1,5 @@
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import type LottieView from "lottie-react-native";
-import { useEffect, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
@@ -14,11 +14,13 @@ import Animated, {
 
 import sleep from "../../../../assets/cats/sleep.json";
 import { Lottie } from "../../../components/lottie";
-import { useSetting } from "../../../lib/settings";
-import { Cat, type CatColor } from "../cat";
 import { useCurrentSongEmotion } from "../song-emotion";
 import { useCatCalm, useCatVisible } from "../use-cat-motion";
-import { createDancePicker, DANCES } from "./dances";
+import { createDancePicker, DANCES, type Dance, placed } from "./dances";
+
+const KittenCat = lazy(() =>
+  import("./kitten-cat").then((m) => ({ default: m.KittenCat })),
+);
 
 const FADE_MS = 400;
 const CALM_FADE_MS = 250;
@@ -26,20 +28,43 @@ const INTRO_MS = 450;
 // How much the cat that is fading out shrinks, and the one fading in grows from.
 const SETTLE = 0.06;
 
-// Dances while music plays and sleeps when it's paused. Both stay loaded and trade places with a crossfade, so there is never an empty frame.
+const danceFor = createDancePicker();
+
+const SLEEPERS: Record<"cat" | "capybara", Dance> = {
+  cat: { id: "sleep", load: () => sleep, lift: 0 },
+  capybara: {
+    id: "capy-sleep",
+    load: () => require("../../../../assets/cats/dances/capy-sleep.json"),
+    box: [0.031, 0.05, 0.931, 0.881],
+  },
+};
+
+/**
+ * Who is on the progress bar and Home: the song's mood picks, and each song brings another one. A pause crossfades to
+ * a sleeper, or holds the picture still. Both stay loaded, so there is never an empty frame.
+ */
 export function LottieCat({
   size,
   playing,
   track,
+  jump = false,
 }: {
   size: number;
   playing: boolean;
   track?: string;
+  /** Just liked: the pixel kitten jumps. */
+  jump?: boolean;
 }) {
   const visible = useCatVisible();
   const calm = useCatCalm();
+  const vibe = useCurrentSongEmotion();
+  const index = useMemo(() => danceFor(track, vibe), [track, vibe]);
+  const dance = DANCES[index];
+  const sleeper =
+    dance.rest === "still" ? undefined : SLEEPERS[dance.rest ?? "cat"];
+  const awake = playing || !sleeper;
   const run = visible && !calm;
-  const mix = useSharedValue(playing ? 1 : 0);
+  const mix = useSharedValue(awake ? 1 : 0);
   const intro = useSharedValue(0);
   const settle = calm ? 0 : SETTLE;
 
@@ -49,58 +74,80 @@ export function LottieCat({
 
   useEffect(() => {
     mix.set(
-      withTiming(playing ? 1 : 0, {
+      withTiming(awake ? 1 : 0, {
         duration: calm ? CALM_FADE_MS : FADE_MS,
         easing: Easing.inOut(Easing.quad),
       }),
     );
-  }, [playing, calm, mix]);
+  }, [awake, calm, mix]);
 
   const rootStyle = useAnimatedStyle(() => ({ opacity: intro.get() }));
-  const box = { width: size, height: size };
 
   // Rebuilt when Reduce motion changes, so each starts from its first frame.
   return (
-    <Animated.View style={[box, rootStyle]}>
-      <Sleeper
-        key={calm ? "still" : "live"}
-        size={size}
-        run={run && !playing}
-        mix={mix}
-        settle={settle}
-      />
+    <Animated.View style={[{ width: size, height: size }, rootStyle]}>
+      {sleeper ? (
+        <Sleeper
+          key={`${sleeper.id}:${calm ? "still" : "live"}`}
+          dance={sleeper}
+          size={size}
+          run={run && !playing}
+          mix={mix}
+          settle={settle}
+        />
+      ) : null}
       <Dancer
         key={calm ? "still" : "live"}
+        dance={dance}
         size={size}
         run={run && playing}
         mix={mix}
         settle={settle}
-        track={track}
+        jump={jump}
       />
     </Animated.View>
   );
 }
 
 type LayerProps = {
+  dance: Dance;
   size: number;
   run: boolean;
   mix: SharedValue<number>;
   settle: number;
 };
 
-function Sleeper({ size, run, mix, settle }: LayerProps) {
+/** One picture, playing while `run`; it keeps moving through the fade before it stops. */
+function Picture({
+  dance,
+  size,
+  run,
+}: Pick<LayerProps, "dance" | "size" | "run">) {
   const ref = useRef<LottieView>(null);
-
-  // Keeps breathing while it fades out, then stops.
   useEffect(() => {
     if (run) {
-      ref.current?.play();
+      ref.current?.resume();
       return;
     }
     const id = setTimeout(() => ref.current?.pause(), FADE_MS);
     return () => clearTimeout(id);
   }, [run]);
+  if (!dance.load) return null;
+  const { picture, left, top } = placed(dance, size);
+  return (
+    <View style={{ position: "absolute", left, top }}>
+      <Lottie
+        ref={ref}
+        source={dance.load()}
+        size={picture}
+        flip={dance.flip}
+        autoPlay={run}
+      />
+    </View>
+  );
+}
 
+function Sleeper({ dance, size, run, mix, settle }: LayerProps) {
   // The cat underneath stays solid until the one on top is half there, so nothing shows through in between.
   const style = useAnimatedStyle(() => {
     const m = mix.get();
@@ -109,75 +156,40 @@ function Sleeper({ size, run, mix, settle }: LayerProps) {
       transform: [{ scale: 1 - settle * m }],
     };
   });
-
   return (
     <Animated.View style={[styles.layer, style]}>
-      <Lottie ref={ref} source={sleep} size={size} />
+      <Picture dance={dance} size={size} run={run} />
     </Animated.View>
   );
 }
 
-const danceFor = createDancePicker();
-
-// The mood picks the dance, and every one plays as its artist made it. Sad songs get the quiet sad cat instead.
 function Dancer({
+  dance,
   size,
   run,
   mix,
   settle,
-  track,
-}: LayerProps & { track?: string }) {
-  const ref = useRef<LottieView>(null);
-  const vibe = useCurrentSongEmotion();
-  const color = useSetting<CatColor>("catColor", "orange");
-  const sad = vibe === "sad";
-  const index = useMemo(() => danceFor(track, vibe), [track, vibe]);
-  const dance = DANCES[index];
-
-  useEffect(() => {
-    if (run && !sad) {
-      ref.current?.resume();
-      return;
-    }
-    const id = setTimeout(() => ref.current?.pause(), FADE_MS);
-    return () => clearTimeout(id);
-  }, [run, sad, index]);
-
+  jump,
+}: LayerProps & { jump: boolean }) {
   const style = useAnimatedStyle(() => {
     const m = mix.get();
-    const scale = 1 - settle * (1 - m);
-    return { opacity: m, transform: [{ scale }] };
+    return { opacity: m, transform: [{ scale: 1 - settle * (1 - m) }] };
   });
-
   return (
     <Animated.View style={[styles.layer, style]}>
       <Animated.View
-        key={sad ? "sad" : dance.id}
+        key={dance.id}
         entering={FadeIn.duration(FADE_MS)}
         exiting={FadeOut.duration(FADE_MS)}
-        style={[
-          styles.layer,
-          { alignItems: "center", justifyContent: "flex-end" },
-        ]}
+        style={styles.layer}
       >
-        {sad ? (
-          <Cat mood="sad" size={size * 0.75} color={color} active={run} />
+        {dance.load ? (
+          <Picture dance={dance} size={size} run={run} />
         ) : (
-          <View
-            style={[
-              styles.layer,
-              {
-                top: size * dance.lift,
-                transform: [{ scale: dance.scale ?? 1 }],
-              },
-            ]}
-          >
-            <Lottie
-              ref={ref}
-              source={dance.load()}
-              size={size}
-              autoPlay={run}
-            />
+          <View style={styles.kitten}>
+            <Suspense fallback={null}>
+              <KittenCat size={size * 0.8} playing={run} liked={jump} />
+            </Suspense>
           </View>
         )}
       </Animated.View>
@@ -185,7 +197,7 @@ function Dancer({
   );
 }
 
-// Both cats stand on the bottom edge, so scaling and leaning pivot there.
+// Everyone stands on the bottom edge, so scaling pivots there.
 const styles = StyleSheet.create({
   layer: {
     position: "absolute",
@@ -195,4 +207,5 @@ const styles = StyleSheet.create({
     left: 0,
     transformOrigin: "50% 100%",
   },
+  kitten: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
 });
