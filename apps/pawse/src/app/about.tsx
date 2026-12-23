@@ -27,7 +27,7 @@ const LICENSES = [
     "Lottie Simple License",
   ],
   [
-    "Capybara: Илья. Corgi: XAV. Puppy: MA. Fox: Jignesh Gajjar. Shiba: Jodie. Bunny: Robin Rabby. Goose: James. Sloth: Ridwan Ridun. Penguin: Apps for kids. Panda: Nguyen",
+    "Capybara: Илья. Corgi: XAV. Puppy: MA. Fox: Jignesh Gajjar. Shiba: Jodie. Bunny: Selvakumar SS. Goose: James. Sloth: Ridwan Ridun. Penguin: Apps for kids. Panda: Nguyen",
     "Lottie Simple License",
   ],
   [

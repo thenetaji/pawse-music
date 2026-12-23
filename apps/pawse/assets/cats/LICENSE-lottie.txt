@@ -44,8 +44,8 @@ Also under this licence, unchanged, in dances/:
                    https://lottiefiles.com/animations/happy-fox-Ta961jz30m
   shiba.json       "Shiba Coffee-relax" by Jodie
                    https://lottiefiles.com/animations/shiba-coffee-relax-B45AGLHZjl
-  bunny.json       "rabbit happy" by Robin Rabby
-                   https://lottiefiles.com/animations/rabbit-happy-eCvLjLf2fI
+  bunny.json       "rabbit" by Selvakumar SS
+                   https://lottiefiles.com/animations/rabbit-j6gerAZIbI
   goose.json       "Goose Walking" by James
                    https://lottiefiles.com/animations/goose-walking-hnaIWKrFhb
   sloth.json       "Sloth doing meditation" by Ridwan Ridun

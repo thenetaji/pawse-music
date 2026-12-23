@@ -159,7 +159,7 @@ export const DANCES: Dance[] = [
   {
     id: "bunny",
     load: () => require("../../../../assets/cats/dances/bunny.json"),
-    box: [0.281, 0.031, 0.475, 0.912],
+    box: [0.21, 0.32, 0.56, 0.68],
   },
   {
     id: "goose",
