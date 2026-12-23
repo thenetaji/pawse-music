@@ -19,7 +19,7 @@ Work top to bottom, one item at a time. Tick an item (`[x]`) in the same commit 
 - [x] 15. Remove the wake-up alarm; shorter Experimental page.
 - [x] 17. Full screen turn: one video view for both shapes, the rest of the app keeps its upright layout. Needs a check on the phone.
 - [x] 18. Launch animation: the paw over the black start. The moment before the app's code runs is still black until a native build.
-- [ ] 19. Next native build: the paw in the system splash (in app.json), so there is no black before the animation.
+- [x] 19. The paw in the system splash (1.18.3), so there is no black before the animation.
 - [x] 20. Fixed the video stuck pulled down after full screen, and search stuck on its first page.
 - [x] 21. Library: bigger pictures, icons for the built-in lists. Search stays in the bottom bar for now.
 - [x] 22. Channel page like YouTube's.
