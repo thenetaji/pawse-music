@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { View } from "react-native";
 
 import { clearCache, useCached } from "../data/downloads";
@@ -13,7 +14,14 @@ export function DownloadOptions({ manage }: { manage?: boolean }) {
     <View style={{ marginTop: 8 }}>
       <Section title="Downloads">
         {manage ? (
-          <Link label="Manage downloads" onPress={() => push("/downloads")} />
+          <Link
+            label="Manage downloads"
+            onPress={() => {
+              // Settings is a sheet; the page opens in the tabs under it.
+              if (router.canDismiss()) router.dismissAll();
+              push("/downloads");
+            }}
+          />
         ) : null}
         <Pick
           k="downloadQuality"

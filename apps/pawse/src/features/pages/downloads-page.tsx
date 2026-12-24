@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { showSheet } from "../../components/action-sheet";
 import { Artwork } from "../../components/artwork";
+import { useBottomSpace } from "../../components/page";
 import {
   DownloadOptions,
   formatBytes,
@@ -59,6 +60,7 @@ import { TopGlow } from "./top-glow";
 export default function DownloadsPage() {
   const insets = useSafeAreaInsets();
   const accent = useAccent();
+  const bottom = useBottomSpace();
   const online = useOnline();
   const entries = useDownloadEntries();
   const pictures = useVideoEntries();
@@ -292,7 +294,7 @@ export default function DownloadsPage() {
           key="kept"
           data={cached.list}
           keyExtractor={(c) => c.track.id}
-          contentContainerStyle={{ paddingBottom: 60 }}
+          contentContainerStyle={{ paddingBottom: bottom }}
           ListHeaderComponent={header}
           ListEmptyComponent={
             <CatState
@@ -332,7 +334,7 @@ export default function DownloadsPage() {
           key="saved"
           data={shown}
           keyExtractor={(d) => d.id}
-          contentContainerStyle={{ paddingBottom: 60 }}
+          contentContainerStyle={{ paddingBottom: bottom }}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
           ListFooterComponent={footer}

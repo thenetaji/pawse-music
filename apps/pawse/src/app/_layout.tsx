@@ -180,7 +180,6 @@ export default function RootLayout() {
                   />
                   <Stack.Screen name="sign-in" options={modal} />
                   <Stack.Screen name="import" options={modal} />
-                  <Stack.Screen name="downloads" options={modal} />
                   <Stack.Screen name="share-card" options={modal} />
                   <Stack.Screen
                     name="wrapped"

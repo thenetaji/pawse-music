@@ -4,6 +4,10 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.7] - 2026-12-24
+
+- **Fixed: Downloads still opened as a pop-up sheet.** It opens as a page like albums do, with the tab bar and player.
+
 ## [1.18.6] - 2026-12-24
 
 - **Fixed: a downloaded song could still try the internet,** so it wouldn't play on a connection that was up but not working.
