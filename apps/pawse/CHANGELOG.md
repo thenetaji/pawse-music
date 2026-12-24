@@ -4,6 +4,8 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.6] - 2026-12-24
+
 - **Fixed: a downloaded song could still try the internet,** so it wouldn't play on a connection that was up but not working.
 - **Downloads looks like an album:** a cover, Play and Shuffle, and the whole page scrolls.
 ## [1.18.5] - 2026-12-24
