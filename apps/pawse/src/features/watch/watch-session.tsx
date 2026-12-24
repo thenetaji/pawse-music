@@ -256,6 +256,8 @@ export function WatchSession({ id }: { id: string }) {
     why?: string;
     /** Asking again won't help (private, removed, blocked here): no Try again, only Next. */
     final?: boolean;
+    /** A bot check: the song may still play, so Listen is offered. */
+    bot?: boolean;
     /** Made ready again while paused: it waits for play. */
     hold?: boolean;
     take?: number;
@@ -327,6 +329,7 @@ export function WatchSession({ id }: { id: string }) {
   // A fresh stream after an error, picking up where it stopped.
   const retry = () => {
     haptic.light();
+    if (ytv.isResting()) ytv.startNewSession();
     freshStream();
   };
   const holding = useRef(false);
@@ -1121,6 +1124,11 @@ export function WatchSession({ id }: { id: string }) {
                 <Text style={styles.offlineText}>Try again</Text>
               </PressScale>
             )}
+            {loaded?.bot && v && !offlineCopy ? (
+              <PressScale onPress={listen} style={styles.offlineBtn}>
+                <Text style={styles.offlineText}>Listen instead</Text>
+              </PressScale>
+            ) : null}
             {offlineCopy ? (
               <PressScale onPress={playOffline} style={styles.offlineBtn}>
                 <Text style={styles.offlineText}>Play the downloaded copy</Text>
@@ -1633,7 +1641,7 @@ const Thumb = ({
 
 // YouTube's own reason, said plainly, like its player does; a generic line when there's none.
 // Reasons that won't change by asking again (private, removed, blocked here) are final: no Try again.
-function whyNot(e: Error): { why?: string; final?: boolean } {
+function whyNot(e: Error): { why?: string; final?: boolean; bot?: boolean } {
   if (!(e instanceof StreamError)) return {};
   switch (e.code) {
     case "age_restricted":
@@ -1652,6 +1660,7 @@ function whyNot(e: Error): { why?: string; final?: boolean } {
     case "blocked":
       return isBotAnswer(e) || isYouTubeResting(e)
         ? {
+            bot: true,
             why: "YouTube is checking for bots on this connection. Try again in a few minutes, or switch between Wi‑Fi and mobile data.",
           }
         : {};

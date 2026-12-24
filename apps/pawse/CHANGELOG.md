@@ -4,6 +4,11 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.5] - 2026-12-24
+
+- **Fixed: Try again did nothing after YouTube's bot check.** Pawse now tries once more with a new session by itself, and Try again starts another one. A video that's still blocked offers Listen instead.
+- **Fixed: For you on Videos kept opening on the same videos** when signed in. Ones you haven't been shown come first.
+
 ## [1.18.4] - 2026-12-24
 
 - **4K without the hunt.** Phones that decode AV1 in hardware now offer 1440p and 4K on their own, on iPhone and Android. Settings → Videos → 1440p and 4K turns it off, or on for other phones.

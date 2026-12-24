@@ -157,6 +157,8 @@ const MIN = 60_000;
 const BENCH_MS = 15 * MIN;
 /** No stream asks after a resolve ends on a bot check: asking again only deepens the flag. Longer each time in a row. */
 const REST_MS = [5 * MIN, 15 * MIN, 30 * MIN];
+/** How often a bot check may be answered with a new session, which is all a rest can be cut short for. */
+const NEW_SESSION_MS = MIN;
 
 export class YouTubeVideo {
   hl: string;
@@ -175,6 +177,8 @@ export class YouTubeVideo {
   private readonly benched = new Map<string, number>();
   private restUntil = 0;
   private rests = 0;
+  private newSessionAt = 0;
+  private newSession = false;
   private readonly channels = new Map<string, ChannelItem>();
 
   constructor(options: YouTubeVideoOptions = {}) {
@@ -686,6 +690,8 @@ export class YouTubeVideo {
   ): Promise<VideoStream> {
     this.lastResolveAttempts = [];
     if (this.isResting()) throw restingError();
+    const fresh = this.newSession;
+    this.newSession = false;
     const cfg = await this.config();
     const clients = await this.clients.get();
     const now = Date.now();
@@ -699,7 +705,10 @@ export class YouTubeVideo {
           clients: list,
           hl: this.hl,
           gl: this.gl,
-          visitorData: cfg.visitorData ?? this.visitorData,
+          // Without one YouTube hands out a new visitor; the saved one keeps the feed it learned.
+          visitorData: fresh
+            ? undefined
+            : (cfg.visitorData ?? this.visitorData),
           verify: options.verify ?? true,
           maxHeight: options.maxHeight,
           audioTrack: options.audioTrack,
@@ -724,6 +733,8 @@ export class YouTubeVideo {
       this.rests = 0;
       return stream;
     } catch (e) {
+      if (isBotAnswer(e) && !this.rests && this.startNewSession())
+        return this.resolveStream(videoId, options);
       // The next video resolving in the background can hit the same check: it counts once.
       if (isBotAnswer(e) && !this.isResting()) {
         this.restUntil =
@@ -733,6 +744,20 @@ export class YouTubeVideo {
       }
       throw e;
     }
+  }
+
+  /**
+   * Ends a bot check's rest and makes the next stream ask as a new visitor with a new PO token. At most once a
+   * minute, since asking again and again only deepens the flag; false when it's too soon.
+   */
+  startNewSession(): boolean {
+    if (Date.now() - this.newSessionAt < NEW_SESSION_MS) return false;
+    this.newSessionAt = Date.now();
+    this.restUntil = 0;
+    this.benched.clear();
+    this.newSession = true;
+    this.opts.poToken?.reportRejected?.();
+    return true;
   }
 
   /** True while video streams wait out a bot check. */

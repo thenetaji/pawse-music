@@ -38,7 +38,7 @@ function setup(answers: unknown[]) {
   const v = new YouTubeVideo({ fetch, clientsConfigUrl: null });
   const play = () =>
     v.resolveStream("dQw4w9WgXcQ", { verify: false }).catch((e: Error) => e);
-  return { asked, play, answers };
+  return { asked, play, answers, v };
 }
 
 let now = Date.UTC(2026, 10, 3);
@@ -60,11 +60,11 @@ it("tries a token-free client after two bot checks, then skips the refused ones"
   expect(t.asked).toHaveLength(2);
 });
 
-it("rests after a resolve ends on a bot check, without asking YouTube again", async () => {
+it("asks once more as a new session, then rests without asking YouTube", async () => {
   const t = setup([botCheck]);
   expect(await t.play()).toMatchObject({ code: "blocked" });
   const asked = t.asked.length;
-  expect(asked).toBe(3);
+  expect(asked).toBe(6);
 
   now += 4 * MIN;
   expect(isYouTubeResting(await t.play())).toBe(true);
@@ -73,4 +73,16 @@ it("rests after a resolve ends on a bot check, without asking YouTube again", as
   now += 2 * MIN;
   t.answers.splice(0, 1, playable);
   expect(await t.play()).toMatchObject({ video: expect.anything() });
+});
+
+it("lets a Try again end the rest, but not twice in a minute", async () => {
+  const t = setup([botCheck]);
+  await t.play();
+  expect(t.v.startNewSession()).toBe(false);
+
+  now += 2 * MIN;
+  expect(t.v.startNewSession()).toBe(true);
+  t.answers.splice(0, 1, playable);
+  expect(await t.play()).toMatchObject({ video: expect.anything() });
+  expect(t.v.startNewSession()).toBe(false);
 });

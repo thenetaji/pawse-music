@@ -4,7 +4,7 @@ import { followedChannels } from "../data/channels";
 import { ytv } from "../data/clients";
 import { kv } from "../data/storage";
 import { useWatched } from "../data/watched";
-import { keepRank, noteShown, orderFeed, type Seen } from "./for-you-order";
+import { noteShown, orderFeed, type Seen } from "./for-you-order";
 import { learnsFromWatching } from "./learn";
 import { playable } from "./playable";
 
@@ -15,8 +15,9 @@ const PER_SEED = 8;
 // Each page also takes the newest uploads of a couple of followed channels.
 const CHANNELS_PER_PAGE = 2;
 const PER_CHANNEL_UPLOADS = 4;
-// Signed in, how many pages with nothing new to skip in a row.
-const EMPTY_PAGES = 3;
+// Signed in, how many more pages to ask for when too little on the first is new.
+const MORE_PAGES = 3;
+const ENOUGH_NEW = 12;
 const PAGE_CAP = 2;
 const FEED_CAP = 5;
 // Related videos join the seeds, so later pages reach beyond what you watched.
@@ -86,23 +87,28 @@ export async function forYou(continuation?: string): Promise<VideoFeed> {
   const watched = new Set(useWatched.getState().list.map((w) => w.id));
   // A token that isn't ours is YouTube's own, from a page saved earlier.
   if (ytv.isSignedIn() || (continuation && !continuation.startsWith(PREFIX))) {
-    const fresh = (f: VideoFeed) =>
+    const usable = (f: VideoFeed) =>
       f.items.filter((v) => !watched.has(v.id) && playable(v));
     let feed = await ytv.home(continuation);
     const chips = feed.chips;
-    // A page of only watched videos would look like an empty feed, so go on to the next.
-    for (let i = 0; i < EMPTY_PAGES && !fresh(feed).length; i++) {
+    let items = usable(feed);
+    const offered = new Set(continuation ? [] : seenNow().recent);
+    // YouTube repeats itself between opens, so go further until enough of it hasn't been shown.
+    const wanted = continuation ? 1 : ENOUGH_NEW;
+    for (let i = 0; i < MORE_PAGES; i++) {
+      if (items.filter((v) => !offered.has(v.id)).length >= wanted) break;
       if (!feed.continuation) break;
-      feed = { ...(await ytv.home(feed.continuation)), chips };
+      feed = await ytv.home(feed.continuation);
+      const had = new Set(items.map((v) => v.id));
+      items = [...items, ...usable(feed).filter((v) => !had.has(v.id))];
     }
-    const items = fresh(feed);
-    if (continuation) return { ...feed, items };
-    const ordered = keepRank(items, seenNow());
+    if (continuation) return { ...feed, chips, items };
+    const ordered = orderFeed(items, seenNow());
     remember(
       ordered.map((v) => v.id),
       true,
     );
-    return { ...feed, items: ordered };
+    return { ...feed, chips, items: ordered };
   }
 
   const first = !continuation;
