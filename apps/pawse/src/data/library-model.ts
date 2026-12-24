@@ -137,8 +137,10 @@ export type Settings = {
   homeSections: { id: string; on: boolean }[] | null;
   /** "auto", or the tallest height to play by default. */
   videoPreferred: "auto" | number;
-  /** Offer 1440p and 4K (AV1) in the player; for phones that decode AV1 in hardware. */
+  /** The old 4K switch, off by default; only an "on" is still read. */
   videoHigher: boolean;
+  /** Offer 1440p and 4K (AV1); null follows what the phone decodes in hardware. */
+  videoUhd: boolean | null;
   /** The Song and Video switch at the top of the player. */
   videoInPlayer: boolean;
   /** The player shows the song's video (Video side of the switch). */
@@ -224,6 +226,7 @@ export const DEFAULT_SETTINGS: Settings = {
   homeSections: null,
   videoPreferred: "auto",
   videoHigher: false,
+  videoUhd: null,
   videoInPlayer: true,
   npVideo: false,
   videoCalm: false,

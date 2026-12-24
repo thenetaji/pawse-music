@@ -191,8 +191,12 @@ const videoManager = createDownloadManager(videoIndex, videoLive, {
   ...fileDeps(videoDir),
   saveArt: async () => undefined,
   async resolve(track) {
-    const s = await ytv.resolveStream(track.id, { maxHeight: 4320 });
     const max = videoHeights.getState().h[track.id] ?? VIDEO_HEIGHT;
+    // Above 1080p is AV1 only. Decided by the height asked for, so a resumed file stays the same one.
+    const s = await ytv.resolveStream(track.id, {
+      maxHeight: 4320,
+      av1: max > 1080,
+    });
     const fits = s.variants.filter((p) => (p.height ?? 0) <= max);
     const top = fits[0]?.height;
     // The tallest that fits; at that height 30 fps when there's a choice, as it's half the size.

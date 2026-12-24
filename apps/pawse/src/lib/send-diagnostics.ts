@@ -27,6 +27,7 @@ const SETTINGS = [
   "videos",
   "videoPreferred",
   "videoHigher",
+  "videoUhd",
   "videoInPlayer",
   "skipSponsors",
   "skipNonMusic",

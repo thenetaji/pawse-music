@@ -1,5 +1,6 @@
 import { Platform, StyleSheet, Text, View } from "react-native";
 
+import { hardwareAv1 } from "../../../modules/pawse-codecs";
 import { showSheet } from "../../components/action-sheet";
 import { VideoCommunity } from "../../components/addon-settings";
 import { ThumbsDown, ThumbsUp } from "../../components/glyphs";
@@ -32,7 +33,9 @@ function VideoSettings() {
   const videos = useSetting("videos", true);
   const blocked = useBlockedCount();
   const focus = useSetting("focusMode", false);
-  const higher = useSetting("videoHigher", false);
+  const old4k = useSetting("videoHigher", false);
+  const auto4k = old4k || hardwareAv1;
+  const higher = useSetting("videoUhd", auto4k);
   const dislikes = useSetting("showDislikes", true);
   return (
     <>
@@ -65,10 +68,14 @@ function VideoSettings() {
             />
             {Platform.OS !== "web" ? (
               <Toggle
-                k="videoHigher"
-                label="Higher qualities (AV1)"
-                hint="Adds 1440p and 4K to Video quality"
-                def={false}
+                k="videoUhd"
+                label="1440p and 4K"
+                hint={
+                  hardwareAv1
+                    ? "On, because this phone decodes them in hardware"
+                    : "This phone can't decode them in hardware, so they may stutter"
+                }
+                def={auto4k}
               />
             ) : null}
             <Toggle k="videoAutoplay" label="Play the next video" def={false} />
@@ -141,7 +148,7 @@ function VideoSettings() {
       </Section>
       <Foot>
         {videos
-          ? "Videos from YouTube in Home, Search and the player, never Shorts. Auto picks the quality as your connection allows. Higher qualities add 1440p and 4K as AV1, which only phones that decode AV1 in hardware (iPhone 15 Pro and newer, recent Android flagships) play smoothly; the rest may stutter and drain the battery. Focus mode leaves out comments, counts, suggestions and autoplay. The Song and Video switch shows a song’s video in the player, in time with the music. Sponsor skips come from SponsorBlock, honest titles from DeArrow, and dislike counts are estimates from Return YouTube Dislike. Signed out, YouTube learns from the videos you watch here, with no account, to suggest more like them; Reset starts it over, and incognito never sends anything."
+          ? "Videos from YouTube in Home, Search and the player, never Shorts. Auto picks the quality as your connection allows. 1440p and 4K are on for phones that decode AV1 in hardware; on others they may stutter and drain the battery. Focus mode leaves out comments, counts, suggestions and autoplay. The Song and Video switch shows a song’s video in the player, in time with the music. Sponsor skips come from SponsorBlock, honest titles from DeArrow, and dislike counts are estimates from Return YouTube Dislike. Signed out, YouTube learns from the videos you watch here, with no account, to suggest more like them; Reset starts it over, and incognito never sends anything."
           : "Pawse shows music only."}
       </Foot>
     </>

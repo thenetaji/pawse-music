@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 
+import { hardwareAv1 } from "../../modules/pawse-codecs";
 import { useLibrary } from "../data/library";
 
 // YouTube's H.264 stops at 1080p; 1440p and 4K come as AV1, which only some players decode in hardware.
@@ -30,9 +31,10 @@ if (
     .catch(() => {});
 }
 
-/** Whether 1440p and 4K (AV1) are offered. The browser says for itself; the phone apps have no way to ask
- * the hardware, so it's the "Higher qualities (AV1)" setting, off until you turn it on. */
-export const higherQualities = (): boolean =>
-  Platform.OS === "web"
-    ? browserAv1
-    : !!useLibrary.getState().settings.videoHigher;
+/** Whether 1440p and 4K (AV1) are offered. The browser says for itself; on a phone it's the setting, which
+ * follows the hardware until you choose. */
+export const higherQualities = (): boolean => {
+  if (Platform.OS === "web") return browserAv1;
+  const { videoUhd, videoHigher } = useLibrary.getState().settings;
+  return videoUhd ?? (videoHigher || hardwareAv1);
+};

@@ -58,6 +58,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 import { SheetNote, showSheet } from "../../components/action-sheet";
+import { ChannelAvatar, openChannels } from "../../components/channel-avatar";
 import { CloseGlyph, DeArrowMark } from "../../components/glyphs";
 import { ArcSpinner } from "../../components/spinner";
 import { showToast } from "../../components/toast";
@@ -109,7 +110,6 @@ import {
 import { isLowData } from "../../lib/quality";
 import { startLevels, stopLevels } from "../../lib/screen-levels";
 import { setSetting, useSetting } from "../../lib/settings";
-import { ChannelAvatar, openChannels } from "../../components/channel-avatar";
 import { toggleSubscription } from "../../lib/subscribe";
 import { display } from "../../lib/type";
 import { useSideways, useUprightInsets } from "../../lib/upright";
@@ -941,7 +941,7 @@ export function WatchSession({ id }: { id: string }) {
     const sizes = new Map<number, number | undefined>();
     for (const p of st?.variants ?? []) {
       const h = p.height ?? 0;
-      if (h > 1080 || (sizes.has(h) && (p.fps ?? 30) > 30)) continue;
+      if (sizes.has(h) && (p.fps ?? 30) > 30) continue;
       sizes.set(
         h,
         p.contentLength && st?.audio.contentLength

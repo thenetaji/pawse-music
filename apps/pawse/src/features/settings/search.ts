@@ -149,8 +149,8 @@ function index(cat: string): Entry[] {
     },
     {
       group: "videos",
-      label: "Higher qualities (AV1)",
-      words: "4k 1440p",
+      label: "1440p and 4K",
+      words: "4k 1440p av1",
       when: videos && native,
     },
     {
