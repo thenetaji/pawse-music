@@ -11,6 +11,15 @@
       "iconURL": "https://raw.githubusercontent.com/thenetaji/pawse-music/main/apps/pawse/assets/images/icon.png",
       "versions": [
         {
+          "version": "1.18.4",
+          "buildVersion": "11804",
+          "date": "2026-12-24",
+          "downloadURL": "https://github.com/thenetaji/pawse-music/releases/download/v1.18.4/Pawse.ipa",
+          "size": 26944587,
+          "minOSVersion": "16.4",
+          "localizedDescription": "• 4K without the hunt. Phones that decode AV1 in hardware now offer 1440p and 4K on their own, on iPhone and Android. Settings → Videos → 1440p and 4K turns it off, or on for other phones.\n• Video downloads go up to 4K on those phones, not just 1080p.\n• Fixed: the cat on the progress bar stood still for most songs. It dances to every song again, with calmer dances for calm songs.\n• 23 new characters on the progress bar: more cats, a capybara that laughs, relaxes and, for clearly sad songs, cries, a corgi, a fox, a goose, a panda, a UFO, a boombox and more. Each song brings another one that fits its mood, Home shows the same one, and a sleeping cat takes over when you pause. The cat choice in Settings is gone; Mochi stays everywhere else.\n• Fixed: the custom feed on Videos was empty. Type what you want to watch, such as \"space documentaries, lo-fi\", and the feed fills with it and keeps going. Clear the box to go back to the one you made on YouTube.\n• Fixed: Top songs in your stats could draw songs over each other and leave gaps.\n• Fixed: chapter pictures were cut off and sat under the chapter names.\n• For you skips pages where you've watched everything, instead of looking empty."
+        },
+        {
           "version": "1.18.3",
           "buildVersion": "11803",
           "date": "2026-12-23",
