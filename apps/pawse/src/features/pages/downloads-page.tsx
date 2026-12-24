@@ -1,5 +1,6 @@
+import type { Track } from "@pawse/music-core";
+import { player } from "@pawse/player";
 import { Image } from "expo-image";
-import { router } from "expo-router";
 import { memo, useMemo, useState } from "react";
 import {
   FlatList,
@@ -46,11 +47,13 @@ import {
 import { rightClick } from "../../lib/context-menu";
 import { haptic } from "../../lib/haptics";
 import { push } from "../../lib/nav";
-import { display } from "../../lib/type";
 import { playTapped } from "../../lib/tap-play";
+import { display } from "../../lib/type";
 import { showTrackActions } from "../library/track-actions";
-import { MoreGlyph } from "../now-playing/icons";
+import { MoreGlyph, PlayGlyph } from "../now-playing/icons";
 import { useAccent } from "../now-playing/now-palette";
+import { BackButton, ShuffleGlyph } from "./collection";
+import { TopGlow } from "./top-glow";
 
 // Only the rows and the summary read live progress; the page itself changes when a download starts, ends or fails.
 export default function DownloadsPage() {
@@ -94,9 +97,20 @@ export default function DownloadsPage() {
     (d) => d.state === "queued" && d.waiting,
   )?.waiting;
   const kept = cached.list.map((c) => c.track);
+  const shuffle = () => {
+    if (!done.length) return;
+    player.setShuffle(true);
+    void player.play(
+      done.map((d) => d.track),
+      Math.floor(Math.random() * done.length),
+      { source: { type: "library", title: "Downloads" } },
+    );
+    if (tab === "videos") push("/now-playing");
+  };
   const playAt = (id: string) => {
     const i = done.findIndex((d) => d.id === id);
     if (i < 0) return;
+    player.setShuffle(false);
     playTapped(
       done.map((d) => d.track),
       i,
@@ -148,26 +162,51 @@ export default function DownloadsPage() {
       })),
     });
 
-  return (
-    <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
-      <View style={styles.head}>
+  // The cover is made of what's on the page, like an album's.
+  const covers = (tab === "kept" ? kept : shown.map((d) => d.track)).slice(
+    0,
+    4,
+  );
+  const header = (
+    <View>
+      <TopGlow height={450} />
+      <View style={[styles.hero, { paddingTop: insets.top + 50 }]}>
+        <Cover tracks={covers} />
         <Text style={styles.h1}>Downloads</Text>
-        <Pressable hitSlop={10} onPress={() => router.back()}>
-          <Text style={styles.done}>Done</Text>
-        </Pressable>
+        <Summary
+          songs={songs.filter(isDone).length}
+          videos={videos.filter(isDone).length}
+          offline={!online}
+        />
+        {waiting ? (
+          <Text style={styles.waiting}>
+            {waiting === "wifi"
+              ? "Downloads start when you're on Wi-Fi."
+              : "Downloads start when you're back online."}
+          </Text>
+        ) : null}
+        <View style={styles.actions}>
+          <PressScale
+            onPress={() =>
+              tab === "kept"
+                ? playTapped(kept, 0, {
+                    source: { type: "library", title: "Kept offline" },
+                  })
+                : done.length && playAt(done[0].id)
+            }
+            style={[styles.btn, styles.primary]}
+          >
+            <PlayGlyph size={18} color="#000" />
+            <Text style={[styles.btnText, { color: "#000" }]}>Play</Text>
+          </PressScale>
+          {tab === "kept" ? null : (
+            <PressScale onPress={shuffle} style={styles.btn}>
+              <ShuffleGlyph />
+              <Text style={styles.btnText}>Shuffle</Text>
+            </PressScale>
+          )}
+        </View>
       </View>
-      <Summary
-        songs={songs.filter(isDone).length}
-        videos={videos.filter(isDone).length}
-        offline={!online}
-      />
-      {waiting ? (
-        <Text style={styles.waiting}>
-          {waiting === "wifi"
-            ? "Downloads start when you're on Wi-Fi."
-            : "Downloads start when you're back online."}
-        </Text>
-      ) : null}
       <View style={styles.tabs}>
         <Chip
           label={`Songs ${songs.length}`}
@@ -210,24 +249,58 @@ export default function DownloadsPage() {
         </View>
       ) : null}
       {tab === "kept" ? (
+        <Text style={styles.note}>
+          Songs you finish are kept here ({formatBytes(cached.bytes)}), so your
+          favourites play without internet. The least played go first when space
+          runs out.
+        </Text>
+      ) : failed ? (
+        <PressScale onPress={retryDownloads} style={styles.retry}>
+          <Text style={styles.btnText}>Retry {failed}</Text>
+        </PressScale>
+      ) : null}
+    </View>
+  );
+  const footer = (
+    <View>
+      {tab !== "kept" && shown.length ? (
+        <Pressable
+          onPress={() =>
+            showSheet({
+              actions: [
+                {
+                  label: "Delete all downloads",
+                  destructive: true,
+                  onPress: removeAllDownloads,
+                },
+              ],
+            })
+          }
+          style={styles.wipe}
+        >
+          <Text style={styles.wipeText}>Delete all downloads</Text>
+        </Pressable>
+      ) : null}
+      <DownloadOptions />
+    </View>
+  );
+
+  return (
+    <View style={styles.root}>
+      {tab === "kept" ? (
         <FlatList
+          key="kept"
           data={cached.list}
           keyExtractor={(c) => c.track.id}
           contentContainerStyle={{ paddingBottom: 60 }}
-          ListHeaderComponent={
-            <Text style={styles.note}>
-              Songs you finish are kept here ({formatBytes(cached.bytes)}), so
-              your favourites play without internet. The least played go first
-              when space runs out.
-            </Text>
-          }
+          ListHeaderComponent={header}
           ListEmptyComponent={
             <CatState
               kind="empty"
               message="Nothing kept yet. Finish a few songs on Wi-Fi."
             />
           }
-          ListFooterComponent={<DownloadOptions />}
+          ListFooterComponent={footer}
           renderItem={({ item, index }) => (
             <Pressable
               onPress={() =>
@@ -254,46 +327,15 @@ export default function DownloadsPage() {
             </Pressable>
           )}
         />
-      ) : null}
-      {tab !== "kept" && shown.length ? (
-        <View style={styles.actions}>
-          <PressScale
-            onPress={() => done.length && playAt(done[0].id)}
-            style={[styles.btn, { backgroundColor: "#fff" }]}
-          >
-            <Text style={[styles.btnText, { color: "#000" }]}>Play all</Text>
-          </PressScale>
-          {failed ? (
-            <PressScale onPress={retryDownloads} style={styles.btn}>
-              <Text style={styles.btnText}>Retry {failed}</Text>
-            </PressScale>
-          ) : (
-            <PressScale
-              onPress={() =>
-                showSheet({
-                  actions: [
-                    {
-                      label: "Delete all downloads",
-                      destructive: true,
-                      onPress: removeAllDownloads,
-                    },
-                  ],
-                })
-              }
-              style={styles.btn}
-            >
-              <Text style={styles.btnText}>Delete all</Text>
-            </PressScale>
-          )}
-        </View>
-      ) : null}
-      {tab !== "kept" ? (
+      ) : (
         <FlatList
+          key="saved"
           data={shown}
           keyExtractor={(d) => d.id}
           contentContainerStyle={{ paddingBottom: 60 }}
           keyboardShouldPersistTaps="handled"
-          ListFooterComponent={<DownloadOptions />}
+          ListHeaderComponent={header}
+          ListFooterComponent={footer}
           ListEmptyComponent={
             <CatState
               kind="empty"
@@ -320,7 +362,27 @@ export default function DownloadsPage() {
             />
           )}
         />
-      ) : null}
+      )}
+      <BackButton />
+    </View>
+  );
+}
+
+/** Four covers in a square, or the first one alone when there are fewer. */
+function Cover({ tracks }: { tracks: Track[] }) {
+  return (
+    <View style={styles.cover}>
+      {tracks.length >= 4 ? (
+        tracks.map((t) => (
+          <Artwork key={t.id} thumbnails={t.thumbnails} size={118} radius={0} />
+        ))
+      ) : (
+        <Artwork
+          thumbnails={tracks[0]?.thumbnails ?? []}
+          size={236}
+          radius={0}
+        />
+      )}
     </View>
   );
 }
@@ -494,15 +556,24 @@ const styles = StyleSheet.create({
     ...display("700"),
   },
   root: { flex: 1, backgroundColor: "#000" },
-  head: {
+  hero: { alignItems: "center", paddingHorizontal: 20, paddingBottom: 4 },
+  cover: {
+    width: 236,
+    height: 236,
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
+    flexWrap: "wrap",
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: "#16151b",
   },
-  h1: { color: "#fff", fontSize: 34, ...display("800"), letterSpacing: -0.8 },
-  done: { color: "#fff", fontSize: 17, fontWeight: "600" },
-  summary: { paddingHorizontal: 20, marginTop: 4 },
+  h1: {
+    color: "#fff",
+    fontSize: 25,
+    ...display("800"),
+    letterSpacing: -0.5,
+    marginTop: 18,
+  },
+  summary: { marginTop: 4 },
   tabs: { flexDirection: "row", gap: 8, paddingHorizontal: 20, marginTop: 14 },
   note: {
     color: "rgba(255,255,255,0.5)",
@@ -514,20 +585,34 @@ const styles = StyleSheet.create({
   sumText: { color: "rgba(255,255,255,0.55)", fontSize: 14, fontWeight: "600" },
   actions: {
     flexDirection: "row",
+    justifyContent: "center",
     gap: 10,
-    paddingHorizontal: 16,
-    marginTop: 14,
-    marginBottom: 8,
+    marginTop: 18,
+    alignSelf: "stretch",
   },
   btn: {
     flex: 1,
+    maxWidth: 200,
     height: 46,
-    borderRadius: 14,
+    borderRadius: 23,
+    flexDirection: "row",
+    gap: 8,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.12)",
   },
+  primary: { backgroundColor: "#fff" },
   btnText: { color: "#fff", fontSize: 15, ...display("800") },
+  retry: {
+    alignSelf: "center",
+    marginTop: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  wipe: { alignItems: "center", paddingVertical: 16 },
+  wipeText: { color: "#FF8A9A", fontSize: 14, fontWeight: "600" },
   row: {
     flexDirection: "row",
     alignItems: "center",

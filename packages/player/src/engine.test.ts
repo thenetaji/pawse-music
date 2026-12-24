@@ -987,3 +987,43 @@ test("turning Autoplay off for a queue stops a radio at its last song", async ()
   expect(s.radio).toBe(false);
   expect(s.endless).toBe(false);
 });
+
+it("plays a saved copy instead of a stream looked up online before it was saved", async () => {
+  const saved = new Set<string>();
+  const resolve = jest.fn(async (t: Pick<Track, "id">) => ({
+    url: `https://cdn/${t.id}`,
+    mimeType: "audio/mp4",
+    bitrate: 128_000,
+    expiresAt: Date.now() + 3_600_000,
+    via: "youtube:test",
+  }));
+  await setupPlayer({
+    resolver: { resolve },
+    local: (id) =>
+      saved.has(id)
+        ? {
+            url: `file:///${id}`,
+            mimeType: "audio/mp4",
+            bitrate: 0,
+            expiresAt: Date.UTC(2100, 0, 1),
+            via: "local",
+          }
+        : undefined,
+  });
+  const track: Track = {
+    id: "a",
+    source: "youtube",
+    title: "A",
+    thumbnails: [],
+    artists: [],
+    kind: "song",
+  };
+  await player.play([track]);
+  saved.add("a");
+  resolve.mockClear();
+  await player.play([track]);
+
+  const native = jest.requireMock("@rntp/player").__native;
+  expect(JSON.stringify(native.queue[0].url)).toContain("file:///a");
+  expect(resolve).not.toHaveBeenCalled();
+});

@@ -10,7 +10,7 @@ import { Platform } from "react-native";
 
 import { startAccountSync } from "../data/account";
 import { resolver, yt } from "../data/clients";
-import "../data/downloads";
+import { localStream } from "../data/downloads";
 import "../data/signals";
 import { useLibrary } from "../data/library";
 import { kv } from "../data/storage";
@@ -66,6 +66,7 @@ export function startEngine() {
         resolver.resolve(t, o).then((st) => withPlaylist(t.id, st)),
     },
     catalog: yt,
+    local: localStream,
     storage: playerStorage,
     pauseOnDisconnect: settings().pauseOnDisconnect,
     radioContinue: () => autoplayOn(),

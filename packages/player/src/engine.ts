@@ -271,7 +271,17 @@ async function loadStreams(): Promise<void> {
   }
 }
 
+/** The saved copy to play, remembered in place of any online stream; undefined when there is none or it failed. */
+function savedCopy(id: string): ResolvedStream | undefined {
+  const st = opts?.local?.(id);
+  if (!st || failedVia.get(id)?.has(st.via)) return;
+  if (streams.get(id)?.url !== st.url) remember(id, st);
+  return st;
+}
+
 function resolveStream(track: Track, force = false): Promise<ResolvedStream> {
+  const saved = !force && savedCopy(track.id);
+  if (saved) return Promise.resolve(saved);
   const cached = streams.get(track.id);
   const failed = failedVia.get(track.id);
   if (!force && cached && isFresh(cached.expiresAt) && !failed?.has(cached.via))
@@ -362,6 +372,7 @@ const playlistOf = (st: ResolvedStream) =>
   playlistsOff ? undefined : st.playlist;
 
 function mediaItem(key: string, track: Track): MediaItem {
+  savedCopy(track.id);
   const st = streams.get(track.id);
   const ok = st && isFresh(st.expiresAt);
   if (ok) live.set(key, st.expiresAt);
@@ -408,8 +419,12 @@ async function ensureReady(
   const key = keys[i];
   const track = tracks[i];
   if (!track) return false;
+  // The queue can still hold an online address for a song that has since been saved.
+  const saved = savedCopy(track.id);
+  const outdated = !!saved && nativeLoaded && live.get(key) !== saved.expiresAt;
   if (
     !force &&
+    !outdated &&
     (nativeLoaded
       ? isFresh(live.get(key))
       : isFresh(streams.get(track.id)?.expiresAt))
@@ -1920,8 +1935,13 @@ async function resume(): Promise<void> {
   if (!nativeLoaded) return goTo(s.index, ++navGen);
   wantPlay = true;
   const key = s.keys[s.index];
-  // A long pause can outlive the URL, and an errored item needs a new one.
-  if (!isFresh(live.get(key)) || nativeState === PlaybackState.Error)
+  // A long pause can outlive the URL, an errored item needs a new one, and a saved copy replaces both.
+  const saved = savedCopy(s.tracks[s.index].id);
+  if (
+    !isFresh(live.get(key)) ||
+    nativeState === PlaybackState.Error ||
+    (saved && live.get(key) !== saved.expiresAt)
+  )
     await swapCurrent(live.has(key));
   else {
     TrackPlayer.play();

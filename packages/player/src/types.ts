@@ -14,6 +14,8 @@ export interface KeyValueStore {
 export interface SetupOptions {
   resolver: StreamResolver;
   catalog?: Pick<Catalog, "upNext">;
+  /** The copy saved on this phone, if there is one. It beats a stream looked up online earlier. */
+  local?: (id: string) => ResolvedStream | undefined;
   storage?: KeyValueStore;
   onPlayed?: (track: Track, playedSec: number) => void;
   /** Pause when headphones disconnect; read once at setup (native option). */
