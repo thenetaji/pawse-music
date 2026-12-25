@@ -49,9 +49,11 @@ import {
 import { yt, ytv } from "../../lib/engine";
 import { useFocus } from "../../lib/focus";
 import { useRegion } from "../../lib/locale";
+import { onTabReselect } from "../../lib/nav";
 import { rowEnter } from "../../lib/row-enter";
 import { useSetting } from "../../lib/settings";
 import { display } from "../../lib/type";
+import { useAppWindow } from "../../lib/upright";
 import { useResource } from "../../lib/use-resource";
 import { useAccent } from "../now-playing/now-palette";
 import {
@@ -77,15 +79,14 @@ import {
   SongRow,
   TopResult,
 } from "../search/search-rows";
-import { useAppWindow } from "../../lib/upright";
 
 type Tile = { title: string; params: string; color?: string };
 type Video = VideoSearchResults["items"][number];
 
-// A few of each kind in the All tab; "See all" opens the rest under its own chip.
+// The first of each kind in the All tab; "See all" opens the rest under its own chip, and videos carry on below.
 const PEEK = {
-  songs: 4,
-  videos: 5,
+  songs: 8,
+  videos: 4,
   albums: 3,
   artists: 3,
   playlists: 3,
@@ -107,6 +108,11 @@ export default function SearchPage() {
   const bottom = useBottomSpace();
   const accent = useAccent();
   const input = useRef<TextInput>(null);
+  // A second tap on the Search tab goes straight to typing.
+  useEffect(
+    () => onTabReselect((t) => t === "search" && input.current?.focus()),
+    [],
+  );
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind>("all");
@@ -207,7 +213,10 @@ export default function SearchPage() {
           >
             <Pressable
               onPress={() => input.current?.focus()}
-              style={[styles.field, suggesting && styles.fieldOn]}
+              style={[
+                styles.field,
+                suggesting && [styles.fieldOn, { borderColor: accent }],
+              ]}
             >
               <Svg
                 width={17}
@@ -377,7 +386,7 @@ function Suggestions({
         <QueryRow key={s} text={s} onPick={onPick} onFill={onFill} />
       ))}
       {data?.items.length ? <View style={styles.divider} /> : null}
-      {(data?.items ?? []).slice(0, 5).map((i) => (
+      {(data?.items ?? []).slice(0, 8).map((i) => (
         <EntityRow key={`${i.type}:${i.id}`} item={i} onOpen={onLeave} />
       ))}
       {loading && !data ? <SkeletonRows count={4} /> : null}
@@ -740,7 +749,9 @@ function AllResults({
         (i) => i.type !== top?.type || i.id !== top?.id,
       );
     const section = (c: Kind, more: boolean, extra: Row[] = []) => {
-      const list = part(c).slice(0, PEEK[c as keyof typeof PEEK]);
+      // With videos off, songs are all there is to scroll, so the whole first page shows.
+      const most = c === "songs" && !ytOn ? 20 : PEEK[c as keyof typeof PEEK];
+      const list = part(c).slice(0, most);
       if (!list.length && !extra.length) return;
       rows.push({ k: "head", title: SECTION[c], to: more ? c : undefined });
       for (const item of list)
@@ -783,6 +794,11 @@ function AllResults({
       rows.push({ k: "head", title: SECTION.channels, to: "channels" });
       rows.push(...chans.map((item): Row => ({ k: "yt", item })));
     }
+    const rest = yv.items.filter((x) => x.type === "video").slice(PEEK.videos);
+    if (ytOn && rest.length) {
+      rows.push({ k: "head", title: "More videos" });
+      rows.push(...rest.map((item): Row => ({ k: "yt", item })));
+    }
   }
   if (!rows.length) return <CatState kind="empty" message={EMPTY} />;
   return (
@@ -791,14 +807,14 @@ function AllResults({
       keyExtractor={rowId}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      onEndReached={flat ? yv.loadMore : undefined}
+      onEndReached={ytOn ? yv.loadMore : undefined}
       onEndReachedThreshold={0.8}
       contentContainerStyle={{
         paddingTop: flat ? 12 : 0,
         paddingBottom: bottom,
       }}
       ListFooterComponent={
-        flat ? (
+        ytOn ? (
           <ListFoot
             loading={yv.loadingMore}
             failed={yv.failedMore}
@@ -850,23 +866,26 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    height: Platform.OS === "android" ? 48 : 44,
-    borderRadius: Platform.OS === "android" ? 24 : 13,
-    paddingLeft: Platform.OS === "android" ? 16 : 12,
-    paddingRight: Platform.OS === "android" ? 12 : 8,
+    height: 52,
+    borderRadius: 26,
+    paddingLeft: 18,
+    paddingRight: 12,
+    // Always drawn, so focusing colours it without moving the text.
+    borderWidth: 1.5,
+    borderColor: "transparent",
     backgroundColor: "rgba(255,255,255,0.1)",
   },
   fieldOn: { backgroundColor: "rgba(255,255,255,0.14)" },
   input: {
     flex: 1,
+    minWidth: 0,
     color: "#fff",
     fontSize: 17,
     paddingVertical: 0,
-    height: 44,
+    height: 48,
     // Android TextInput adds font padding and top-aligns its text inside the taller field.
     ...Platform.select({
       android: {
-        height: 48,
         fontSize: 16,
         includeFontPadding: false,
         textAlignVertical: "center" as const,

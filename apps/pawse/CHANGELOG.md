@@ -4,6 +4,11 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.9] - 2026-12-25
+
+- **Many more search results.** All shows eight songs and keeps loading videos as you scroll.
+- **A bigger search bar** that lights up while you type, with more suggestions under it. Tap the Search tab again to start typing.
+
 ## [1.18.8] - 2026-12-25
 
 - **Search: All shows the same songs as Songs,** without the stray remixes and clips.
