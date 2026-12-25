@@ -392,8 +392,11 @@ export function WatchSession({ id }: { id: string }) {
   const v = d?.video;
   // SponsorBlock's highlight when someone marked one; else the moment YouTube says is most replayed.
   const heatBest = bestFromHeat(d?.heat, v?.durationSec);
-  const highlight =
-    crowdHighlight ?? (heatBest !== undefined ? { at: heatBest } : undefined);
+  // Only music has a "best part"; on other videos the peak is rarely the point.
+  const highlight = v?.music
+    ? (crowdHighlight ??
+      (heatBest !== undefined ? { at: heatBest } : undefined))
+    : undefined;
   const sponsorSpots = useSponsorSpots(id, src?.stream.captions);
   // YouTube's own summary answers signed-in accounts only.
   const summaryOn = useSetting("aiSummary", true);

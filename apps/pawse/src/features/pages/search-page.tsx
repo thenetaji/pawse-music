@@ -533,6 +533,11 @@ const rowKey = (i: CatalogItem) => `${i.type}:${i.id}`;
 const ytKey = (v: Video) => `${v.type}:${v.id}`;
 const EMPTY = "Nothing for that. Try other words.";
 
+const asPage = (r: Awaited<ReturnType<typeof yt.search>>) => ({
+  items: r.items ?? r.shelves.flatMap((s) => s.items),
+  cont: r.continuation,
+});
+
 // One YouTube Music filter: songs, albums, artists or playlists, paging in as you reach the bottom.
 function MusicList({
   query,
@@ -543,10 +548,6 @@ function MusicList({
   filter: "songs" | "albums" | "artists" | "playlists";
   bottom: number;
 }) {
-  const asPage = (r: Awaited<ReturnType<typeof yt.search>>) => ({
-    items: r.items ?? r.shelves.flatMap((s) => s.items),
-    cont: r.continuation,
-  });
   const p = usePaged<CatalogItem>(
     `page:${filter}:${query}`,
     rowKey,
@@ -697,6 +698,10 @@ function AllResults({
   const music = useResource(`search:all:${query}`, () =>
     yt.search(query, "all"),
   );
+  // The same list, from the same cache, as the Songs chip: the unfiltered answer mixes in remixes and clips.
+  const songList = useResource(`page:songs:${query}`, () =>
+    yt.search(query, "songs").then(asPage),
+  );
   const yv = useYouTubeSearch(query, undefined, videos);
   const ytOn = videos && !yv.error;
   // YouTube files music as music; two of its first eight videos being music, or YouTube Music's best
@@ -708,7 +713,14 @@ function AllResults({
       2 ||
     namesMatch(query, topMusic);
   const groups = groupShelves(music.data?.shelves ?? []);
-  const top = music.data?.top ?? [...groups.values()][0]?.[0];
+  const songs = (songList.data?.items ?? []).filter((i) => i.type === "track");
+  // YouTube's best match stands when it's the artist or album you named; otherwise the first real song.
+  const top =
+    topMusic &&
+    (topMusic.type === "artist" || topMusic.type === "album") &&
+    namesMatch(query, topMusic)
+      ? topMusic
+      : (songs[0] ?? topMusic ?? [...groups.values()][0]?.[0]);
   useEffect(() => {
     if (music.data && musical) rememberSearchArt(query, top);
   }, [music.data, musical, query, top]);
@@ -724,7 +736,7 @@ function AllResults({
   if (flat) rows.push(...yv.items.map((item): Row => ({ k: "yt", item })));
   else {
     const part = (c: Kind) =>
-      (groups.get(c) ?? []).filter(
+      (c === "songs" ? songs : (groups.get(c) ?? [])).filter(
         (i) => i.type !== top?.type || i.id !== top?.id,
       );
     const section = (c: Kind, more: boolean, extra: Row[] = []) => {
@@ -773,7 +785,6 @@ function AllResults({
     }
   }
   if (!rows.length) return <CatState kind="empty" message={EMPTY} />;
-  const songs = [...(groups.get("songs") ?? [])];
   return (
     <FlatList
       data={rows}

@@ -924,6 +924,20 @@ export function heatOf(json: unknown): Heat | undefined {
   return undefined;
 }
 
+// "Music in this video" also shows on vlogs with a licensed backing track, so it doesn't count.
+const MUSIC_TITLE =
+  /\b(official (music )?(video|audio)|music video|lyric(al)? video|video song|full song|audio jukebox)\b/i;
+// Labels upload film songs under a plain verified badge and a title that never says "video".
+const MUSIC_LABEL = /\b(music|records|recordings|t-series|saregama)\b|vevo$/i;
+/** A watch page carries no music tag: an artist's, label's or "- Topic" channel, or a title that says so. */
+const isMusicPage = (title: string, owner: Node | undefined, runs: Node[]) =>
+  /BADGE_STYLE_TYPE_VERIFIED_ARTIST/.test(
+    JSON.stringify(owner?.badges ?? []),
+  ) ||
+  / - Topic$/.test(String(runs[0]?.text ?? "")) ||
+  MUSIC_LABEL.test(String(runs[0]?.text ?? "")) ||
+  MUSIC_TITLE.test(title);
+
 export function parseVideoDetail(json: unknown, id: string): VideoDetail {
   const results = arr(
     dig(
@@ -958,10 +972,12 @@ export function parseVideoDetail(json: unknown, id: string): VideoDetail {
         dig(b, "metadataBadgeRenderer", "style") ===
         "BADGE_STYLE_TYPE_LIVE_NOW",
     ) || undefined;
+  const title =
+    text(primary?.title) || (micro?.title as string | undefined) || "";
   const video: VideoItem = {
     type: "video",
     id,
-    title: text(primary?.title) || (micro?.title as string | undefined) || "",
+    title,
     // A video posted together has no title or thumbnail here, only a joined line and the list of channels.
     channel: withCollaborators(
       channelOf(
@@ -980,6 +996,7 @@ export function parseVideoDetail(json: unknown, id: string): VideoDetail {
     ),
     thumbnails: thumbs.length ? thumbs : fallbackThumb(id),
     ...(live ? { live: true } : {}),
+    ...(isMusicPage(title, owner, ownerRuns) ? { music: true } : {}),
   };
   const related = onlyVideos(
     collect(

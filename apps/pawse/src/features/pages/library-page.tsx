@@ -51,6 +51,7 @@ import { useDownloadEntries, useOfflineTracks } from "../../data/downloads";
 import { listeningStats, useLibrary } from "../../data/library";
 import { useSmartPlaylists } from "../../data/recommend";
 import { useWatched, type Watched } from "../../data/watched";
+import { rightClick } from "../../lib/context-menu";
 import { haptic } from "../../lib/haptics";
 import { setIncognito, useIncognito } from "../../lib/incognito";
 import { go, push } from "../../lib/nav";
@@ -707,7 +708,12 @@ function HistoryStrip({
                   radio: autoplayOn(),
                 })
               }
-              onLongPress={() => showTrackActions(x.track)}
+              onLongPress={() =>
+                showTrackActions(x.track, { inHistory: true })
+              }
+              {...rightClick(() =>
+                showTrackActions(x.track, { inHistory: true }),
+              )}
             >
               <Artwork
                 thumbnails={x.track.thumbnails}

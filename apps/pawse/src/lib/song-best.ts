@@ -33,5 +33,7 @@ export function useSongBest(track?: Track): number | undefined {
     video && video !== id ? `video:${video}` : null,
     () => ytv.video(video!),
   );
+  // A track of kind "video" can be any video played as audio.
+  if (track?.kind === "video" && !own.data?.video.music) return undefined;
   return ownBest ?? fits(other.data?.heat, track?.durationSec);
 }

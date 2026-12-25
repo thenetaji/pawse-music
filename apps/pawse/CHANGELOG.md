@@ -4,6 +4,13 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.8] - 2026-12-25
+
+- **Search: All shows the same songs as Songs,** without the stray remixes and clips.
+- **Bigger pinned playlists, albums and videos** on Home.
+- **Remove from history** on a song in the Library's History row (press and hold).
+- **Best part only shows on music and music videos.**
+
 ## [1.18.7] - 2026-12-24
 
 - **Fixed: Downloads still opened as a pop-up sheet.** It opens as a page like albums do, with the tab bar and player.

@@ -38,6 +38,7 @@ import {
   useDownload,
 } from "../../data/downloads";
 import { useLibrary } from "../../data/library";
+import { removeWatched } from "../../data/watched";
 import { isPinned, togglePin } from "../../data/pins";
 import { haptic } from "../../lib/haptics";
 import { push } from "../../lib/nav";
@@ -54,6 +55,15 @@ import { openWatch } from "../watch/store";
 import { showPlaylistPicker } from "./playlist-tools";
 import { showSongInfo } from "./song-info";
 
+// Every play of it, or an older one would put it straight back; it leaves Top 50 and Stats too.
+function forgetSong(id: string) {
+  const lib = useLibrary.getState();
+  haptic.light();
+  for (const p of lib.history)
+    if (p.track.id === id) lib.removeFromHistory(p.at);
+  removeWatched(id);
+}
+
 // Menu icons share one size and a lighter stroke than the 18 px glyphs.
 const I = 22;
 const W = 1.8;
@@ -63,6 +73,8 @@ export function showTrackActions(
   opts?: {
     fromPlayer?: boolean;
     removable?: boolean;
+    /** Opened from a History row: adds "Remove from history". */
+    inHistory?: boolean;
     /** Set on a playlist you can edit: adds "Remove from this playlist". */
     onRemove?: () => void;
   },
@@ -266,6 +278,16 @@ export function showTrackActions(
               destructive: true,
               icon: (c: string) => <MinusGlyph size={I} weight={W} color={c} />,
               onPress: opts.onRemove,
+            },
+          ]
+        : []),
+      ...(opts?.inHistory
+        ? [
+            {
+              label: "Remove from history",
+              destructive: true,
+              icon: (c: string) => <TrashGlyph size={I} weight={W} color={c} />,
+              onPress: () => forgetSong(track.id),
             },
           ]
         : []),

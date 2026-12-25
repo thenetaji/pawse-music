@@ -15,6 +15,47 @@ const run = (text: string, browseId?: string) => ({
   ...(browseId ? { navigationEndpoint: { browseEndpoint: { browseId } } } : {}),
 });
 
+it("marks a watch page as music by its channel or title only", () => {
+  const page = (title: string, channel: string, badge?: string) =>
+    parseVideoDetail(
+      {
+        contents: {
+          twoColumnWatchNextResults: {
+            results: {
+              results: {
+                contents: [
+                  {
+                    videoPrimaryInfoRenderer: { title: { runs: [run(title)] } },
+                  },
+                  {
+                    videoSecondaryInfoRenderer: {
+                      owner: {
+                        videoOwnerRenderer: {
+                          title: { runs: [run(channel)] },
+                          badges: badge
+                            ? [{ metadataBadgeRenderer: { style: badge } }]
+                            : [],
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+      "mainmainmai",
+    ).video.music;
+  expect(page("Song", "Artist", "BADGE_STYLE_TYPE_VERIFIED_ARTIST")).toBe(true);
+  expect(page("Song", "Artist - Topic")).toBe(true);
+  expect(page("Song (Official Music Video)", "Label")).toBe(true);
+  expect(page("Song - Film | Cast", "Sony Music India")).toBe(true);
+  expect(
+    page("I tried the new phone", "Tech", "BADGE_STYLE_TYPE_VERIFIED"),
+  ).toBe(undefined);
+});
+
 const videoRenderer = (id: string, extra: Record<string, unknown> = {}) => ({
   videoRenderer: {
     videoId: id,

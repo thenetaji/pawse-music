@@ -160,7 +160,7 @@ export function VideoCommunity() {
         <Toggle
           k="sbExtras"
           label="Best part and community chapters"
-          hint="Jump to a video's best part; chapters from viewers"
+          hint="Jump to a music video's best part; chapters from viewers"
           def
         />
       </Section>

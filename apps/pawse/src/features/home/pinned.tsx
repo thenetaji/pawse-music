@@ -13,6 +13,10 @@ import { go } from "../../lib/nav";
 import { display } from "../../lib/type";
 import { openWatch } from "../watch/store";
 
+// Large enough that two fill a phone's width, like covers rather than shortcuts.
+const TILE = 168;
+const WIDE = 280;
+
 const open = (p: Pin) => {
   switch (p.kind) {
     case "video":
@@ -69,15 +73,15 @@ export function Pinned() {
           >
             {p.kind === "video" ? (
               <Image
-                source={bestThumbnail(p.thumbnails, 480)}
+                source={bestThumbnail(p.thumbnails, 720)}
                 style={styles.thumb}
                 contentFit="cover"
               />
             ) : (
               <Artwork
                 thumbnails={p.thumbnails}
-                size={120}
-                radius={12}
+                size={TILE}
+                radius={14}
                 round={p.kind === "channel" || p.kind === "artist"}
                 seed={p.title}
               />
@@ -94,18 +98,18 @@ export function Pinned() {
 
 const styles = StyleSheet.create({
   row: { paddingHorizontal: 16, gap: 12 },
-  tile: { width: 120 },
-  wide: { width: 214 },
+  tile: { width: TILE },
+  wide: { width: WIDE },
   thumb: {
-    width: 214,
-    height: 120,
-    borderRadius: 12,
+    width: WIDE,
+    aspectRatio: 16 / 9,
+    borderRadius: 14,
     backgroundColor: "#16151b",
   },
   title: {
     color: "#fff",
-    fontSize: 13.5,
-    lineHeight: 17,
+    fontSize: 15,
+    lineHeight: 19,
     marginTop: 7,
     ...display("700"),
   },
