@@ -227,6 +227,7 @@ export default function HistoryPage() {
               <TrackRow
                 track={item.track}
                 removable
+                big
                 subtitle={[
                   // The lead artist only, so the time and play count stay visible.
                   item.track.artists[0]?.name,

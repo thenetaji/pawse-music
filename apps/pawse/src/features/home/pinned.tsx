@@ -13,9 +13,9 @@ import { go } from "../../lib/nav";
 import { display } from "../../lib/type";
 import { openWatch } from "../watch/store";
 
-// Large enough that two fill a phone's width, like covers rather than shortcuts.
-const TILE = 168;
-const WIDE = 280;
+// Covers, not shortcuts: one fills most of a phone's width and the next one peeks in.
+const TILE = 236;
+const WIDE = 320;
 
 const open = (p: Pin) => {
   switch (p.kind) {
@@ -108,9 +108,9 @@ const styles = StyleSheet.create({
   },
   title: {
     color: "#fff",
-    fontSize: 15,
-    lineHeight: 19,
-    marginTop: 7,
+    fontSize: 16.5,
+    lineHeight: 21,
+    marginTop: 8,
     ...display("700"),
   },
 });

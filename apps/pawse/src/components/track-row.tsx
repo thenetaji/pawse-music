@@ -28,6 +28,8 @@ type Props = {
   /** A place in a ranked list, shown beside the cover. */
   rank?: number;
   showArt?: boolean;
+  /** A larger cover and title, for History. */
+  big?: boolean;
   subtitle?: string;
   /** Off inside horizontal carousels, where a sideways swipe should scroll. */
   swipeable?: boolean;
@@ -44,6 +46,7 @@ export const TrackRow = memo(function TrackRow({
   index,
   rank,
   showArt = true,
+  big,
   subtitle,
   swipeable = true,
   removable,
@@ -75,9 +78,13 @@ export const TrackRow = memo(function TrackRow({
       ) : null}
       {showArt ? (
         <View>
-          <Artwork thumbnails={track.thumbnails} size={50} radius={7} />
+          <Artwork
+            thumbnails={track.thumbnails}
+            size={big ? 76 : 50}
+            radius={big ? 10 : 7}
+          />
           {current ? (
-            <View style={styles.overlay}>
+            <View style={[styles.overlay, big && { borderRadius: 10 }]}>
               <EqBars color="#fff" playing={playing} />
             </View>
           ) : null}
@@ -92,7 +99,7 @@ export const TrackRow = memo(function TrackRow({
         </View>
       )}
       <View style={styles.text}>
-        <Title current={current} explicit={!!track.explicit}>
+        <Title current={current} explicit={!!track.explicit} big={big}>
           {track.title}
         </Title>
         <View style={styles.subRow}>
@@ -101,7 +108,7 @@ export const TrackRow = memo(function TrackRow({
           ) : dl.state === "downloading" ? (
             <Percent value={dl.progress} />
           ) : null}
-          <Text style={styles.sub} numberOfLines={1}>
+          <Text style={[styles.sub, big && styles.bigSub]} numberOfLines={1}>
             {sub}
           </Text>
         </View>
@@ -153,10 +160,12 @@ export const TrackRow = memo(function TrackRow({
 function Title({
   current,
   explicit,
+  big,
   children,
 }: {
   current: boolean;
   explicit: boolean;
+  big?: boolean;
   children: string;
 }) {
   const body = (
@@ -166,18 +175,27 @@ function Title({
     </>
   );
   return current ? (
-    <AccentTitle>{body}</AccentTitle>
+    <AccentTitle big={big}>{body}</AccentTitle>
   ) : (
-    <Text style={styles.title} numberOfLines={1}>
+    <Text style={[styles.title, big && styles.bigTitle]} numberOfLines={1}>
       {body}
     </Text>
   );
 }
 
-function AccentTitle({ children }: { children: React.ReactNode }) {
+function AccentTitle({
+  big,
+  children,
+}: {
+  big?: boolean;
+  children: React.ReactNode;
+}) {
   const accent = useAccent();
   return (
-    <Text style={[styles.title, { color: accent }]} numberOfLines={1}>
+    <Text
+      style={[styles.title, big && styles.bigTitle, { color: accent }]}
+      numberOfLines={1}
+    >
       {children}
     </Text>
   );
@@ -305,6 +323,8 @@ const styles = StyleSheet.create({
   subRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
   sub: { flexShrink: 1, color: "rgba(255,255,255,0.5)", fontSize: 13.5 },
   pct: { fontSize: 11, ...display("800") },
+  bigTitle: { fontSize: 17.5 },
+  bigSub: { fontSize: 14.5 },
   more: {
     width: 30,
     height: 30,

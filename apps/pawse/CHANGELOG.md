@@ -7,6 +7,7 @@ All notable changes to Pawse (called Flow before 0.4.0). The format follows [Kee
 ## [1.18.10] - 2026-12-26
 
 - **Fixed: search videos had no channel picture.** Tap it to open the channel; where YouTube sends none you get the initial.
+- **Bigger pinned playlists, albums and videos** on Home, and bigger songs in History.
 
 ## [1.18.9] - 2026-12-25
 
