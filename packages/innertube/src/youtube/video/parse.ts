@@ -339,7 +339,8 @@ export function parseLockup(l: Node): VideoItem | undefined {
               name,
               ...(avatar.length ? { avatar } : {}),
             },
-            meta.image,
+            // The collaborators hang off the byline here; search results have no picture at all.
+            meta,
           ),
         }
       : {}),
@@ -550,7 +551,26 @@ export function parseHistory(json: unknown): VideoHistory {
 
 export function parseVideoSearch(json: unknown): VideoSearchResults {
   const { items, continuation } = collect(json);
-  return { items, ...(continuation ? { continuation } : {}) };
+  return {
+    items: shareAvatars(items),
+    ...(continuation ? { continuation } : {}),
+  };
+}
+
+// Search's newer video rows name the channel without its picture; other rows on the page may have it.
+function shareAvatars(items: VideoSearchResults["items"]) {
+  const known = new Map<string, Thumbnail[]>();
+  for (const x of items) {
+    const c =
+      x.type === "video" ? x.channel : x.type === "channel" ? x : undefined;
+    if (c?.id && c.avatar?.length) known.set(c.id, c.avatar);
+  }
+  return items.map((x) => {
+    if (x.type !== "video" || !x.channel?.id || x.channel.avatar?.length)
+      return x;
+    const avatar = known.get(x.channel.id);
+    return avatar ? { ...x, channel: { ...x.channel, avatar } } : x;
+  });
 }
 
 const findText = (

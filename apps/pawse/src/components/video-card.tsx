@@ -330,7 +330,7 @@ export const VideoCard = memo(function VideoCard({
     >
       <Thumb v={video} src={pic} bleed={!tile} />
       <View style={[styles.info, !tile && styles.infoPad]}>
-        {video.channel?.avatar && !hideChannel ? (
+        {(video.channel?.id || video.channel?.avatar) && !hideChannel ? (
           <PressScale onPress={() => openChannels(video.channel)} hitSlop={6}>
             <ChannelAvatar channel={video.channel} size={36} />
           </PressScale>
